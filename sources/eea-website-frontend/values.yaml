@@ -139,6 +139,15 @@ volto:
     failureThreshold: 4
     successThreshold: 2
 
+# Release notes committed into this chart by the release-notes agent
+# (eea/release-notes-agent) under release-notes/. When release-notes/MANIFEST.json
+# exists, MANIFEST.json and RELEASE_NOTES.md are mounted read-only into the
+# Volto container and shown to logged-in users by the release banner
+# (@eeacms/volto-banner). Without the files nothing changes.
+releaseNotes:
+  enabled: true
+  mountPath: /app/release-notes
+
 ragFactsCheck:
   enabled: false
   image:
@@ -162,7 +171,7 @@ ragFactsCheck:
     # llm-toolkit's edenai deployment (model: edenai/openai/gpt-mini-latest).
     LLM_MODEL: "edenai"
     LLM_TEMPERATURE: "0.1"
-    LLM_MAX_TOKENS: "1024"
+    LLM_MAX_TOKENS: "1024" # betterleaks:allow (token limit, not a secret)
     # Seconds per judge call. Keep it under the probe timeouts below.
     LLM_TIMEOUT: "120"
     # 1 turns chain-of-thought off, roughly halving judge latency on reasoning

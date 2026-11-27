@@ -1,0 +1,13 @@
+{{- if include "appl.releaseNotesEnabled" . }}
+# Only the manifest and the curated notes are shipped to the pod; the full
+# technical CHANGELOG.md stays in the chart repository.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "appl.fullname" . }}-release-notes
+  labels:
+    {{- include "appl.labels" . | nindent 4 }}
+    component: volto
+data:
+  {{- (.Files.Glob "release-notes/{MANIFEST.json,RELEASE_NOTES.md}").AsConfig | nindent 2 }}
+{{- end }}
