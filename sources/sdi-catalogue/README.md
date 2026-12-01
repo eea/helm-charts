@@ -156,6 +156,9 @@ own filesystem store.
 
 ## Releases
 
+### Version 0.14.15 - 01 December 2026
+- Update the INSPIRE validator to 2026.1.1 [Juan Luis Rodriguez Ponce - [`0f08488a7`](https://github.com/eea/helm-charts/commit/0f08488a725c20d5e56be700b0cbaedb2feb2cfd)]
+
 ### Version 0.14.14 - 19 November 2026
 - Update sdi-apache to 1.0.16 (httpd 2.4.71) [Juan Luis Rodriguez Ponce - [`0ab0809ca`](https://github.com/eea/helm-charts/commit/0ab0809ca88b323ab8bcf75b6054b515827e308e)]
 
