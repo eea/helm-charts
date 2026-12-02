@@ -15,22 +15,17 @@ spec:
     - Ingress
     - Egress
   ingress:
-    # Allow ingress controller access
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: kube-system
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: rke2-ingress-nginx
-    # Allow same namespace access
+    # LDAP and LDAPS (the pod's ports, which the service's ports lead to),
+    # from this namespace. Clients elsewhere go in additionalIngress.
     - from:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: {{ .Release.Namespace }}
       ports:
         - protocol: TCP
-          port: {{ .Values.service.port }}
+          port: 389
+        - protocol: TCP
+          port: 636
     {{- with .Values.networkPolicy.additionalIngress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}

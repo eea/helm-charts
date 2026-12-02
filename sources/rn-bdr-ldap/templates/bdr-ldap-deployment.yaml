@@ -83,8 +83,6 @@ spec:
 
         resources:
           {{- toYaml .Values.resources | nindent 10 }}
-        securityContext:
-          {{- toYaml .Values.securityContext | nindent 12 }}
 
         volumeMounts:
         - mountPath: /var/lib/ldap
