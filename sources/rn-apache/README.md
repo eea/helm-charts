@@ -10,6 +10,9 @@ Network Policy:
 
 ## Releases
 
+### Version 0.3.1 - 02 December 2026
+- Allow ingress on http from any source in networkpolicy [Olimpiu Rob - [`ab8c749b3`](https://github.com/eea/helm-charts/commit/ab8c749b3fbde0ac01b8829de4f1a15f17b1fda3)]
+
 ### Version 0.3.0 - 27 October 2026
 - Automated release of [eeacms/apache:2.4-3.5](https://github.com/eea/eea.docker.apache/releases) [EEA Jenkins - [`d8013acc3`](https://github.com/eea/helm-charts/commit/d8013acc3b7081ad21c72fae4a389c099a2f7527)]
 
