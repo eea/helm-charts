@@ -10,6 +10,9 @@ Network Policy:
 
 ## Releases
 
+### Version 0.1.3 - 02 December 2026
+- Removed duplicated securityContext, fixed networkpolicy [Olimpiu Rob - [`542a0a9f8`](https://github.com/eea/helm-charts/commit/542a0a9f8f9373ea1d7bb6ee5d90451653ddd755)]
+
 - ### Version 0.1.2
   - Added network policy support.
 
