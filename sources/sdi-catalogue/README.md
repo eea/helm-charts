@@ -157,6 +157,9 @@ own filesystem store.
 
 ## Releases
 
+### Version 0.14.17 - 02 December 2026
+- Add validator.image to set the INSPIRE validator image [Juan Luis Rodriguez Ponce - [`23396a1a6`](https://github.com/eea/helm-charts/commit/23396a1a652f0e636a134309cf62f5dedd635bcc)]
+
 ### Version 0.14.16 - 02 December 2026
 - Set GEONETWORK_INTERNAL_URL on the datahub container so nginx serves the sitemap from GN5 [Juan Luis Rodriguez Ponce - [`7decaff21`](https://github.com/eea/helm-charts/commit/7decaff219f6b772b76dd6f784f8355f599734f3)]
 
