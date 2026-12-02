@@ -32,6 +32,10 @@ spec:
         # Same host as the UI, so the GN5 context path is enough
         - name: GEONETWORK_API_URL
           value: {{ .Values.gn5.webapp_context | quote }}
+        # nginx proxies /sitemap.xml to GN5 here. Its resolver ignores DNS
+        # search domains, so the service name must be fully qualified.
+        - name: GEONETWORK_INTERNAL_URL
+          value: {{ printf "http://gn5.%s.svc.cluster.local:8080%s" .Release.Namespace .Values.gn5.webapp_context | quote }}
         ports:
         - containerPort: 8080
         resources:
