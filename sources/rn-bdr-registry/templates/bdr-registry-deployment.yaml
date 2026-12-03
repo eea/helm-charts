@@ -31,6 +31,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
@@ -56,7 +57,7 @@ spec:
               value: {{ .Values.service.port | quote }}
             {{- if .Values.inlineEnv }}
             - name: TZ
-              value: {{ .Values.timezone }}
+              value: {{ .Values.timezone | quote }}
             - name: ADMIN_ALL_BDR_TABLES
               value: {{ .Values.adminAllBdrTables | quote }}
             - name: ALLOWED_HOSTS
@@ -125,6 +126,9 @@ spec:
               value: {{ .Values.ldapEditPassword | quote }}
             - name: SENTRY_DSN
               value: {{ .Values.sentryDsn | quote }}
+            {{- /* the image falls back to a SECRET_KEY published in it */}}
+            - name: SECRET_KEY
+              value: {{ required "secretKey is required with inlineEnv (Django SECRET_KEY; the image's fallback is public)" .Values.secretKey | quote }}
             - name: SITE_URL
               value: {{ .Values.siteUrl | quote }}
             - name: STATIC_ROOT

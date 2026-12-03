@@ -9,7 +9,7 @@ metadata:
 spec:
   containers:
     - name: wget
-      image: busybox
+      image: busybox:1.38.0
       command: ['wget']
-      args: ['{{ include "appl.fullname" . }}:{{ .Values.service.port }}']
+      args: ['-q', '-O', '/dev/null', '-T', '10', 'http://{{ include "appl.fullname" . }}:{{ .Values.service.port }}/']
   restartPolicy: Never

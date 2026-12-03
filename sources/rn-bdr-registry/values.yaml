@@ -44,7 +44,8 @@ databasesHost: ""
 databasesName: ""
 databasesPassword: ""
 databasesUser: ""
-debug: "True"
+# Django DEBUG: never "True" in production (it shows tracebacks and settings)
+debug: "False"
 emailBackend: post_office.EmailBackend
 emailHost: postfix
 emailPort: "25"
@@ -57,6 +58,9 @@ hdvEmailFrom: HDV-test-monitoring@replace.me
 ldapEditDn: ""
 ldapEditPassword: ""
 sentryDsn: ""
+# Django SECRET_KEY, required with inlineEnv (the image's fallback is public).
+# With inlineEnv: false, the envFrom Secret must provide SECRET_KEY.
+secretKey: ""
 siteUrl: /registry/
 staticRoot: /bdrreg/static
 staticUrl: /registry-static/
@@ -65,6 +69,8 @@ useZopeLogin: "True"
 
 serviceAccount:
   create: false
+  # The pod does not mount the token either way (the app never calls the API)
+  automount: false
   annotations: {}
   name: ""
 
@@ -72,20 +78,29 @@ serviceAccount:
 networkPolicy:
   # -- Enable network policy
   enabled: false
+  # -- Extra ingress rules (the default admits the release namespace only)
   additionalIngress: []
-  # -- Additional ingress rules
+  # -- Extra egress rules
   additionalEgress: []
-  # -- Additional egress rules
+  # -- Other NetworkPolicy spec keys (not podSelector, policyTypes, ingress, egress)
   spec: {}
 
 podAnnotations: {}
 podLabels: {}
 
 podSecurityContext:
-  {}
-  # fsGroup: 2000
+  seccompProfile:
+    type: RuntimeDefault
 
-securityContext: {}
+# The image has no non-root user: its setup script writes localsettings.py
+# into the root-owned app directory and collectstatic into the static volume,
+# then runs gunicorn on a port above 1024. Root without any capabilities is
+# enough for that.
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
 
 service:
   type: ClusterIP

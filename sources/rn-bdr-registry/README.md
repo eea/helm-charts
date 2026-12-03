@@ -2,11 +2,16 @@
 
 BDR Registry Service Chart for BDR
 
+Security:
+- `podSecurityContext` / `securityContext` - The image has no non-root user; it runs as root with all capabilities dropped, no privilege escalation and RuntimeDefault seccomp. The service-account token is not mounted.
+- `secretKey` - Django `SECRET_KEY`. Required with `inlineEnv` (the image falls back to a key published in it); with `inlineEnv: false`, the `envFrom` Secret must provide `SECRET_KEY`.
+- `debug` - Django `DEBUG`. Defaults to `"False"`; never enable it in production.
+
 Network Policy:
-- `networkPolicy.enabled` - Enable network policy. Defaults to false.
+- `networkPolicy.enabled` - Enable network policy. Defaults to false. Ingress is admitted from the release namespace only (users reach the registry through Apache).
 - `networkPolicy.additionalIngress` - Additional ingress rules to be added to the default ones. Defaults to [].
 - `networkPolicy.additionalEgress` - Additional egress rules to be added to the default ones. Defaults to [].
-- `networkPolicy.spec` - Additional network policy specifications to be merged with the policy. **Note**: Defining `ingress` or `egress` in spec will completely override the default rules and `additional*` rules. Defaults to {}.
+- `networkPolicy.spec` - Other NetworkPolicy spec keys; `podSelector`, `policyTypes`, `ingress` and `egress` are rejected (use the `additional*` lists). Defaults to {}.
 
 External configuration:
 - `envFrom` - Extra `envFrom` sources (ConfigMap/Secret references) added to the container. Kubernetes applies them in order, so later entries override earlier ones. Defaults to [].

@@ -1,4 +1,9 @@
 {{- if .Values.networkPolicy.enabled }}
+{{- range $k := list "podSelector" "policyTypes" "ingress" "egress" }}
+{{- if hasKey ($.Values.networkPolicy.spec | default dict) $k }}
+{{- fail (printf "networkPolicy.spec.%s would duplicate a key the chart renders; use networkPolicy.additionalIngress / additionalEgress for extra rules" $k) }}
+{{- end }}
+{{- end }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -15,15 +20,8 @@ spec:
     - Ingress
     - Egress
   ingress:
-    # Allow ingress controller access
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: kube-system
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: rke2-ingress-nginx
-    # Allow same namespace access
+    # Same namespace only: users reach the registry through Apache; a direct
+    # route from an ingress controller goes in additionalIngress
     - from:
         - namespaceSelector:
             matchLabels:
