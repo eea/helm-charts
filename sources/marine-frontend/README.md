@@ -10,6 +10,9 @@ This chart deployes the Wise Marine frontend app
 
 ## Releases
 
+### Version 1.51.4 - 03 December 2026
+- manual release marine-frontend:3.28.0.beta.01 [laszlocseh - [`52cc76862`](https://github.com/eea/helm-charts/commit/52cc76862710a1bbb93cacc4f9676e9519d97c47)]
+
 ### Version 1.51.2 - 26 November 2026
 - Automated release of nginx:1.31.10 [Valentina Balan - [`d983c3d96`](https://github.com/eea/helm-charts/commit/d983c3d96270d7400eec81c96387f3c0e6d76583)]
 
