@@ -65,6 +65,9 @@ rn-varnish: # Assuming you named your rn-varnish subchart "rn-varnish"
 
 ## Releases
 
+### Version 0.10.1 - 03 December 2026
+- Run as non-root with all capabilities dropped, tmpfs workdir, fix VARNISH_BERESP_KEEP, quote env values, port and policy fixes, pin helm test [Olimpiu Rob - [`afbae8a1e`](https://github.com/eea/helm-charts/commit/afbae8a1effe92d44099008d2c80954f1150076a)]
+
 ### Version 0.10.0 - 16 November 2026
 - Automated release of [eeacms/reportek-varnish:9.1-1.2](https://github.com/eea/eea.docker.varnish-reportek/releases) [EEA Jenkins - [`75a7b518c`](https://github.com/eea/helm-charts/commit/75a7b518ca82b62aa2c053a7c5045401ed231be4)]
 
