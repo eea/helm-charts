@@ -2,8 +2,6 @@
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
 
-replicaCount: 1
-
 image:
   repository: eeacms/reportek.zeoserver
   pullPolicy: IfNotPresent
@@ -26,17 +24,22 @@ serviceAccount:
 podAnnotations: {}
 
 podSecurityContext:
-  fsGroup: 500
+  fsGroup: 1000
   fsGroupChangePolicy: "OnRootMismatch"
+  seccompProfile:
+    type: RuntimeDefault
 
+# The image runs as the zeo user (1000:1000) and its entrypoint creates
+# /data/filestorage and /data/blobstorage itself. Numeric IDs are needed for
+# runAsNonRoot to be checked against the image's named user.
 securityContext:
-  {}
-  # capabilities:
-  #   drop:
-  #   - ALL
-  # readOnlyRootFilesystem: true
-  # runAsNonRoot: true
-  # runAsUser: 1000
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
 
 service:
   type: ClusterIP
@@ -51,15 +54,26 @@ storageName: zeodata
 accessMode: ReadWriteOnce
 
 timezone: Europe/Copenhagen
-zeoUid: 500
-zeoGid: 500
+# Only used when the container starts as root (the entrypoint then remaps the
+# zeo user and chowns /data). With the default securityContext it runs as
+# 1000:1000 and these are ignored; keep them equal to runAsUser/runAsGroup.
+zeoUid: 1000
+zeoGid: 1000
 zeoPackKeepOld: true
 
 # Network Policy configuration
 networkPolicy:
   # -- Enable network policy
   enabled: true
+  # -- Extra ingress rules, appended to the same-namespace rule on 8100
+  additionalIngress: []
+  # -- Egress rules; ZEO needs none, so egress is denied by default
+  additionalEgress: []
+  # -- Other NetworkPolicy spec keys (not podSelector, policyTypes, ingress, egress)
   spec: {}
+
+# Seconds ZEO gets to close the storage (and write Data.fs.index) on shutdown
+terminationGracePeriodSeconds: 120
 
 startupProbe:
   tcpSocket:

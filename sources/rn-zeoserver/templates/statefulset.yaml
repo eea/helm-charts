@@ -22,7 +22,10 @@ spec:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: zeoserver
     spec:
-      terminationGracePeriodSeconds: 10
+      # ZEO writes Data.fs.index on shutdown; if it is killed first, the next
+      # start rebuilds the index by scanning the whole Data.fs
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      automountServiceAccountToken: false
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -30,18 +33,6 @@ spec:
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
-      initContainers:
-      - name: init-storage
-        image: busybox:stable
-        command:
-          [
-            "sh",
-            "-c",
-            "mkdir -p /data/filestorage /data/blobstorage",
-          ]
-        volumeMounts:
-          - mountPath: /data
-            name: {{ .Values.storageName }}
       containers:
       - name: {{ .Chart.Name }}
         securityContext:
@@ -50,12 +41,12 @@ spec:
         imagePullPolicy: {{ .Values.image.pullPolicy }}
         ports:
           - name: zeo
-            containerPort: {{ .Values.service.port }}
+            containerPort: 8100
             protocol: TCP
 
         env:
         - name: TZ
-          value: {{ .Values.timezone }}
+          value: {{ .Values.timezone | quote }}
 
         - name: ZEO_UID
           value: '{{ .Values.zeoUid }}'

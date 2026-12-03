@@ -8,8 +8,9 @@ metadata:
     "helm.sh/hook": test
 spec:
   containers:
-    - name: wget
-      image: busybox
-      command: ['wget']
-      args: ['{{ include "appl.fullname" . }}:{{ .Values.service.port }}']
+    # ZEO is not HTTP: only check that the port accepts connections
+    - name: tcp-check
+      image: busybox:1.38.0
+      command: ['nc']
+      args: ['-z', '-w', '5', '{{ include "appl.fullname" . }}', '{{ .Values.service.port }}']
   restartPolicy: Never

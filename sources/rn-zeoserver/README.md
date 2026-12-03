@@ -6,15 +6,20 @@ Zeoserver is the Zope server for Reportek
 
 ## Configuration
 
+- `image.repository`, `image.tag` - ZEO image; the tag defaults to the chart appVersion.
 - `accessMode` - Access mode for PVC. Defaults to ReadWriteOnce.
 - `timezone` - Time zone.
 - `storage` - Size of the persistent volume claim.
 - `storageName` - Name of the persistent volume claim.
-- `zeoUid` - UID of the user running the ZEO server. Defaults to 500.
-- `zeoGid` - GID of the user running the ZEO server. Defaults to 500.
+- `podSecurityContext` - Pod security context. Defaults to fsGroup 1000 (OnRootMismatch) and the RuntimeDefault seccomp profile.
+- `securityContext` - Container security context. Defaults to non-root 1000:1000, no privilege escalation, all capabilities dropped. The image's entrypoint creates `/data/filestorage` and `/data/blobstorage` itself.
+- `zeoUid` / `zeoGid` - UID/GID the entrypoint remaps the zeo user to; only used if the container starts as root. Default 1000, matching the image and `securityContext`.
 - `zeoPackKeepOld` - Keep old pack files. Defaults to true.
-- `networkPolicy.enabled` - Enable network policy. Defaults to true.
-- `networkPolicy.spec` - Additional network policy specifications. Defaults to {}.
+- `terminationGracePeriodSeconds` - Time ZEO gets to close the storage and write `Data.fs.index` on shutdown. Defaults to 120; if ZEO is killed first, the next start rebuilds the index from `Data.fs`.
+- `networkPolicy.enabled` - Enable network policy. Defaults to true: ingress on 8100 from the release namespace, no egress.
+- `networkPolicy.additionalIngress` - Extra ingress rules. Defaults to [].
+- `networkPolicy.additionalEgress` - Egress rules. Defaults to [] (deny all).
+- `networkPolicy.spec` - Other NetworkPolicy spec keys; `podSelector`, `policyTypes`, `ingress` and `egress` are rejected. Defaults to {}.
 
 ## Releases
 
