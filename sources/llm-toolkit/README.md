@@ -361,6 +361,9 @@ helm delete llm-toolkit
 
 ## Releases
 
+### Version 0.5.8 - 3 December 2026
+- LiteLLM image upgraded from v1.104.2 to v1.112.1 (latest stable)
+
 ### Version 0.5.7 - 26 November 2026
 - LiteLLM now starts with `--timeout_worker_healthcheck` (new value `litellm.workerHealthcheckTimeout`, default `90`): uvicorn 0.51 SIGKILLs a worker that does not answer its startup health-check ping within `timeout_worker_healthcheck` (5s default), but a spawned worker only answers after it has fully re-imported the LiteLLM app, which exceeds 5s on cold/slow nodes, so every worker died in a silent crash loop at `num_workers > 1`
 
