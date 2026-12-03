@@ -25,21 +25,31 @@ serviceAccount:
 podAnnotations: {}
 podLabels: {}
 
-podSecurityContext: {}
-  # fsGroup: 2000
+podSecurityContext:
+  seccompProfile:
+    type: RuntimeDefault
 
-securityContext: {}
-  # capabilities:
-  #   drop:
-  #   - ALL
-  # readOnlyRootFilesystem: true
-  # runAsNonRoot: true
-  # runAsUser: 1000
+# The image runs as zope-www (1000:1000) and only writes /tmp and
+# $LC_HOME/var. Numeric IDs are needed for runAsNonRoot to be checked
+# against the image's named user.
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
 
 # Network Policy configuration
 networkPolicy:
   # -- Enable network policy
   enabled: true
+  # -- Extra ingress rules, appended to the same-namespace rule on 5000
+  additionalIngress: []
+  # -- Egress rules; the converters need none, so egress is denied by default
+  additionalEgress: []
+  # -- Other NetworkPolicy spec keys (not podSelector, policyTypes, ingress, egress)
   spec: {}
 
 service:

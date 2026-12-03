@@ -1,4 +1,9 @@
 {{- if .Values.networkPolicy.enabled }}
+{{- range $k := list "podSelector" "policyTypes" "ingress" "egress" }}
+{{- if hasKey ($.Values.networkPolicy.spec | default dict) $k }}
+{{- fail (printf "networkPolicy.spec.%s would duplicate a key the chart renders; use networkPolicy.additionalIngress / additionalEgress for extra rules" $k) }}
+{{- end }}
+{{- end }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -22,14 +27,18 @@ spec:
               kubernetes.io/metadata.name: {{ .Release.Namespace }}
       ports:
         - protocol: TCP
-          port: {{ .Values.service.port }}
+          # the container port (gunicorn binds 5000)
+          port: 5000
     {{- with .Values.networkPolicy.additionalIngress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
+  {{- with .Values.networkPolicy.additionalEgress }}
   egress:
-    {{- with .Values.networkPolicy.additionalEgress }}
     {{- toYaml . | nindent 4 }}
-    {{- end }}
+  {{- else }}
+  # The converters run locally and make no outbound connections
+  egress: []
+  {{- end }}
   {{- with .Values.networkPolicy.spec }}
     {{- toYaml . | nindent 2 }}
   {{- end }}

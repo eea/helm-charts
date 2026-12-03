@@ -7,14 +7,15 @@ The Reportek local converters is an addon Product for local conversions scripts.
 ## Configuration
 
 - `timezone` - Time zone.
+- `podSecurityContext` / `securityContext` - Default: RuntimeDefault seccomp; non-root 1000:1000 (the image user `zope-www`), no privilege escalation, all capabilities dropped.
 - `networkPolicy.enabled` - Enable network policy. Defaults to true.
 - `networkPolicy.additionalIngress` - Additional ingress rules to be added to the default ones. Defaults to [].
-- `networkPolicy.additionalEgress` - Additional egress rules to be added to the default ones. Defaults to [].
-- `networkPolicy.spec` - Additional network policy specifications to be merged with the policy. **Note**: Defining `ingress` or `egress` in spec will completely override the default rules and `additional*` rules. Defaults to {}.
+- `networkPolicy.additionalEgress` - Egress rules. Defaults to [] (deny all).
+- `networkPolicy.spec` - Other NetworkPolicy spec keys; `podSelector`, `policyTypes`, `ingress` and `egress` are rejected (use the `additional*` lists). Defaults to {}.
 
 Default network policy includes:
 - Ingress:
-  - Allow access from the same namespace.
+  - Allow access from the same namespace on 5000.
 - Egress:
   - Default deny.
 
