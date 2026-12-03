@@ -36,6 +36,9 @@ ask for the password again for these paths.
 
 ## Releases
 
+### Version 3.45.1 - 03 December 2026
+- release of eeacms/eea-website-frontend:7.6.2-beta.6 [Razvan Miu - [`8336101ca`](https://github.com/eea/helm-charts/commit/8336101ca7a0228bce10c0fc0bad2c5fc13f75ee)]
+
 ### Version 3.45.0 - 26 November 2026
 - Release nginx 1.31.10 [Alin Voinea - [`2e6a0ba33`](https://github.com/eea/helm-charts/commit/2e6a0ba3301ea054653902ff6e4ddecae23d80a4)]
 
