@@ -46,6 +46,9 @@ controller such as External Secrets or SealedSecrets.
 
 ## Releases
 
+### Version 0.2.3 - 03 December 2026
+- Added redisComponent to use for networkpolicy selector [Olimpiu Rob - [`b9fbd5133`](https://github.com/eea/helm-charts/commit/b9fbd5133902584c59a81166e0183c61b9261b88)]
+
 ### Version 0.2.2 - 08 September 2026
 - Added support for envFrom to be used in parent charts [Olimpiu Rob - [`fa9d9fe7`](https://github.com/eea/helm-charts/commit/fa9d9fe72628fe477b56add9251ed6eae0a93670)]
 
