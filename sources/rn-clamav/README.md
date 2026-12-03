@@ -20,6 +20,9 @@ Clamav scanner for Reportek.
 
 ## Releases
 
+### Version 1.0.1 - 03 December 2026
+- run clamd as clamav with minimal capabilities, ship freshclam.conf, tighten policy defaults, fix helm test [Olimpiu Rob - [`497ede53d`](https://github.com/eea/helm-charts/commit/497ede53de657f6a1f70caf2be9516af39786438)]
+
 ### Version 1.0.0 - 07 May 2026
 - Moved to official clamav/clamav image [Olimpiu Rob - [`8315ad4b`](https://github.com/eea/helm-charts/commit/8315ad4b5a38a8a0c538830600a26701354e484a)]
 
