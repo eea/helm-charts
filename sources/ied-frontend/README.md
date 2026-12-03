@@ -10,6 +10,9 @@ This chart deployes the European Industrial Emissions Portal frontend app
 
 ## Releases
 
+### Version 1.48.0 - 03 December 2026
+- release eeacms/ied-frontend:1.4.0 [valentinab25 - [`125ac9cb9`](https://github.com/eea/helm-charts/commit/125ac9cb9cbfe07fb2e153d8ff46da8268a4cb8c)]
+
 ### Version 1.47.2 - 12 November 2026
 - Automated release of [eeacms/plone-varnish:9.1-1.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`3cdf6c49e`](https://github.com/eea/helm-charts/commit/3cdf6c49e38e4761d29222280a03b78b11933092)]
 
