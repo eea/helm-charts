@@ -51,6 +51,9 @@ controller such as External Secrets or SealedSecrets.
 
 ## Releases
 
+### Version 0.2.2 - 03 December 2026
+- Run with all capabilities dropped, DEBUG off by default, namespace-only ingress, require SECRET_KEY in inline mode, pinned helm test [Olimpiu Rob - [`bcacaa8c0`](https://github.com/eea/helm-charts/commit/bcacaa8c09c4c85da82de9d0bdca8a53f9556fde)]
+
 ### Version 0.2.1 - 08 September 2026
 - Added support for envFrom to be used in parent charts [Olimpiu Rob - [`bc68dcfb`](https://github.com/eea/helm-charts/commit/bc68dcfb52d2099e165ebf7bbee8654f6201145e)]
 
