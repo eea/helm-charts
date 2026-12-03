@@ -98,11 +98,11 @@ spec:
     - to:
         - podSelector:
             matchLabels:
-              app.kubernetes.io/component: redis
+              app.kubernetes.io/component: {{ .Values.networkPolicy.redisComponent }}
               app.kubernetes.io/instance: {{ .Release.Name }}
       ports:
         - protocol: TCP
-          port: 6379
+          port: {{ .Values.redisPort | int }}
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0

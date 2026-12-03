@@ -88,6 +88,8 @@ networkPolicy:
   # -- Additional ingress rules
   additionalEgress: []
   # -- Additional egress rules
+  # -- `app.kubernetes.io/component` label of the Redis/Valkey pod (same release) that egress on redisPort is allowed to
+  redisComponent: valkey
   spec: {}
 
 podAnnotations: {}
