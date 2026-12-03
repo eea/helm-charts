@@ -29,6 +29,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
@@ -38,8 +39,9 @@ spec:
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
+            # varnishd listens on VARNISH_HTTP_PORT
             - name: http
-              containerPort: {{ .Values.service.port }}
+              containerPort: {{ .Values.varnishHTTPPort | int }}
               protocol: TCP
           env:
             - name: TZ
@@ -52,35 +54,35 @@ spec:
               value: "{{ .Values.varnishHTTPPort }}"
             {{- with .Values.varnishHTTPSPort }}
             - name: VARNISH_HTTPS_PORT
-              value: "{{- toYaml . }}"
+              value: {{ . | toString | quote }}
             {{- end }}
             {{- with .Values.varnishSize }}
             - name: VARNISH_SIZE
-              value: "{{- toYaml . }}"
+              value: {{ . | toString | quote }}
             {{- end }}
             {{- with .Values.varnishCFGContent }}
             - name: VARNISH_CFG_CONTENT
-              value: "{{- toYaml . }}"
+              value: {{ . | toString | quote }}
             {{- end }}
             {{- with .Values.varnishDNSTTL }}
             - name: VARNISH_DNS_TTL
-              value: "{{- toYaml . }}"
+              value: {{ . | toString | quote }}
             {{- end }}
             {{- with .Values.varnishBERESPTTL }}
             - name: VARNISH_BERESP_TTL
-              value: "{{- toYaml . }}"
+              value: {{ . | toString | quote }}
             {{- end }}
             {{- with .Values.varnishStaticTTL }}
             - name: VARNISH_STATIC_TTL
-              value: "{{- toYaml . }}"
+              value: {{ . | toString | quote }}
             {{- end }}
             {{- with .Values.varnishBERESPGrace }}
             - name: VARNISH_BERESP_GRACE
-              value: "{{- toYaml . }}"
+              value: {{ . | toString | quote }}
             {{- end }}
-            {{- with .Values.varnishBerespKeep }}
+            {{- with .Values.varnishBERESPKeep }}
             - name: VARNISH_BERESP_KEEP
-              value: "{{- toYaml . }}"
+              value: {{ . | toString | quote }}
             {{- end }}
           livenessProbe:
             {{- toYaml .Values.livenessProbe | nindent 12 }}
@@ -88,6 +90,20 @@ spec:
             {{- toYaml .Values.readinessProbe | nindent 12 }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
+          {{- if .Values.workdirTmpfs.enabled }}
+          volumeMounts:
+            - name: workdir
+              mountPath: /var/lib/varnish
+          {{- end }}
+      {{- if .Values.workdirTmpfs.enabled }}
+      volumes:
+        # varnishd's working directory (shared-memory log, compiled VCL) on a
+        # tmpfs, as upstream recommends; it must not be noexec
+        - name: workdir
+          emptyDir:
+            medium: Memory
+            sizeLimit: {{ .Values.workdirTmpfs.sizeLimit }}
+      {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

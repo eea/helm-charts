@@ -52,18 +52,9 @@ networkPolicy:
     #     - protocol: TCP
     #       port: 5000
 
-  # -- Additional network policy specifications to be merged with the policy
+  # -- Other NetworkPolicy spec keys (not podSelector, policyTypes, ingress,
+  # egress: use additionalIngress / additionalEgress for extra rules)
   spec: {}
-    # ingress:
-    #   - from:
-    #       - podSelector:
-    #           matchLabels:
-    #             app: another-app
-    # egress:
-    #   - to:
-    #       - podSelector:
-    #           matchLabels:
-    #             app: another-backend
   backendSelectorLabels: {} # Labels to match the backend pods
     # app: my-backend-app  # Example labels (parent chart should replace these)
     # component: backend
@@ -71,16 +62,31 @@ networkPolicy:
 podAnnotations: {}
 podLabels: {}
 
-podSecurityContext: {}
-  # fsGroup: 2000
+podSecurityContext:
+  seccompProfile:
+    type: RuntimeDefault
 
-securityContext: {}
-  # capabilities:
-  #   drop:
-  #   - ALL
-  # readOnlyRootFilesystem: true
-  # runAsNonRoot: true
-  # runAsUser: 1000
+# The image is USER root, but nothing the chart uses needs it: as the varnish
+# user (1000:1000) the entrypoint still fills the VCL from the VARNISH_* env
+# and varnishd runs without its jail. varnishCFGContent does not work as
+# non-root (the entrypoint overwrites the root-owned default.vcl). Keep
+# varnishHTTPPort at 1024 or above: a non-root process needs NET_BIND_SERVICE
+# for lower ports unless the container runtime allows unprivileged ports.
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+# Varnish's working directory (shared-memory log, compiled VCL) on a tmpfs,
+# as upstream recommends: ~82 MB at the default log size, counted toward the
+# container's memory limit. varnishd refuses to start if it is noexec.
+workdirTmpfs:
+  enabled: true
+  sizeLimit: 256Mi
 
 service:
   type: ClusterIP

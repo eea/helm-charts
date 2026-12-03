@@ -8,8 +8,10 @@ metadata:
     "helm.sh/hook": test
 spec:
   containers:
-    - name: wget
-      image: busybox
-      command: ['wget']
-      args: ['{{ include "appl.fullname" . }}:{{ .Values.service.port }}']
+    # Only checks that Varnish accepts connections, so the test does not
+    # depend on the backend being up
+    - name: tcp-check
+      image: busybox:1.38.0
+      command: ['nc']
+      args: ['-z', '-w', '5', '{{ include "appl.fullname" . }}', '{{ .Values.service.port }}']
   restartPolicy: Never
