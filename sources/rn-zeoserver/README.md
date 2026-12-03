@@ -23,6 +23,9 @@ Zeoserver is the Zope server for Reportek
 
 ## Releases
 
+### Version 0.3.1 - 03 December 2026
+- Run non-root without init container, configurable grace period and policy rules, fix helm test [Olimpiu Rob - [`5977e6e78`](https://github.com/eea/helm-charts/commit/5977e6e785bbfbf54f879826ca4ed2efdf34404f)]
+
 ### Version 0.3.0 - 02 November 2026
 - Updated appVersion to 6.3-1 [Olimpiu Rob - [`640ee2a27`](https://github.com/eea/helm-charts/commit/640ee2a270ec065682c1de5711d01094c34e0059)]
 
