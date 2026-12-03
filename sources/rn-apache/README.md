@@ -24,6 +24,9 @@ Network Policy:
 
 ## Releases
 
+### Version 0.3.2 - 03 December 2026
+- Tighten proxy rewrite patterns, minimal capabilities, TCP liveness, access log to stdout, roll pods on config change, policy guard, pinned helm test [Olimpiu Rob - [`a18d16a1e`](https://github.com/eea/helm-charts/commit/a18d16a1e12cf413d4f3efe9cbb4cf565132079d)]
+
 ### Version 0.3.1 - 02 December 2026
 - Allow ingress on http from any source in networkpolicy [Olimpiu Rob - [`ab8c749b3`](https://github.com/eea/helm-charts/commit/ab8c749b3fbde0ac01b8829de4f1a15f17b1fda3)]
 
