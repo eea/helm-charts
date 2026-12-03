@@ -11,9 +11,10 @@ nameOverride: ""
 fullnameOverride: ""
 
 rootDN: "REPLACEME"
+# rootPW and syncPW end up in the -db Secret. Prefer a hashed rootPW
+# ({SSHA}..., see slappasswd).
 rootPW: "REPLACEME"
 bdrrootDN: "REPLACEME"
-bdrrootPW: "REPLACEME"
 
 debugLevel: 256
 
@@ -34,6 +35,8 @@ storage: 1Gi
 serviceAccount:
   # Specifies whether a service account should be created
   create: true
+  # The pod does not mount the token either way (slapd never calls the API)
+  automount: false
   # Annotations to add to the service account
   annotations: {}
   # The name of the service account to use.
@@ -44,10 +47,11 @@ serviceAccount:
 networkPolicy:
   # -- Enable network policy
   enabled: false
+  # -- Extra ingress rules
   additionalIngress: []
-  # -- Additional ingress rules
+  # -- Extra egress rules
   additionalEgress: []
-  # -- Additional egress rules
+  # -- Other NetworkPolicy spec keys (not podSelector, policyTypes, ingress, egress)
   spec: {}
 
 podAnnotations: {}
@@ -55,15 +59,28 @@ podAnnotations: {}
 podSecurityContext:
   fsGroup: 55
   fsGroupChangePolicy: "OnRootMismatch"
+  seccompProfile:
+    type: RuntimeDefault
 
+# The image's entrypoint must start as root: it writes slapd.conf, moves the
+# image's slapd.d aside, appends the CA certs to the system bundle, copies
+# DB_CONFIG into the volume (and on an LDIF seed, chowns it); slapd then binds
+# 389/636 and drops to the ldap user (55). Only what that needs is kept.
+# Removing any of these fails silently: without them the entrypoint cannot
+# move slapd.d aside and slapd starts on the image's built-in cn=config,
+# ignoring this chart's configuration.
 securityContext:
-  {}
-  # capabilities:
-  #   drop:
-  #   - ALL
-  # readOnlyRootFilesystem: true
-  # runAsNonRoot: true
-  # runAsUser: 1000
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+    add:
+      - NET_BIND_SERVICE  # 389 / 636
+      - SETUID            # slapd -u ldap
+      - SETGID
+      - CHOWN             # mv slapd.d (copy across image layers), seed chown
+      - DAC_OVERRIDE      # write into the ldap-owned volume and slapd.d copy
+      - FOWNER            # preserve modes of the ldap-owned slapd.d files
 
 service:
   type: ClusterIP

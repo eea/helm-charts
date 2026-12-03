@@ -2,11 +2,22 @@
 
 LDAP Service Chart for BDR
 
+## Configuration
+
+- `rootDN` / `rootPW` - Root DN and password of the `o=EIONET,l=Europe` database. Prefer a hashed `rootPW` (`{SSHA}...`, see `slappasswd`).
+- `bdrrootDN` - DN with write access to `ou=Business Reporters` (ACLs).
+- `syncURL` / `syncDN` / `syncPW` / `syncInterval` / `syncreplRid` - syncrepl from the Eionet LDAP.
+- `ldifSeedURL` - Optional LDIF imported on the first start of an empty volume.
+- `storage` - Size of the ReadWriteMany PVC (kept on uninstall). The `bdr` and `eionet` database directories must exist on it.
+- `podSecurityContext` / `securityContext` - The image's entrypoint starts as root (it writes `slapd.conf`, moves the image's `slapd.d` aside, installs the CA certs, copies `DB_CONFIG`), then slapd binds 389/636 and runs as `ldap` (55). The default keeps only NET_BIND_SERVICE, SETUID, SETGID, CHOWN, DAC_OVERRIDE and FOWNER, with RuntimeDefault seccomp and no privilege escalation. **Removing any of them fails silently**: slapd then starts on the image's built-in configuration instead of this chart's.
+
+The database section of the configuration (with `rootpw` and the syncrepl credentials) is rendered into the `<release>-db` Secret; the rest is in the `<release>-conf` ConfigMap. Both reach slapd as env vars read at start, and checksum annotations roll the pod when they change.
+
 Network Policy:
 - `networkPolicy.enabled` - Enable network policy. Defaults to false.
 - `networkPolicy.additionalIngress` - Additional ingress rules to be added to the default ones. Defaults to [].
 - `networkPolicy.additionalEgress` - Additional egress rules to be added to the default ones. Defaults to [].
-- `networkPolicy.spec` - Additional network policy specifications to be merged with the policy. **Note**: Defining `ingress` or `egress` in spec will completely override the default rules and `additional*` rules. Defaults to {}.
+- `networkPolicy.spec` - Other NetworkPolicy spec keys; `podSelector`, `policyTypes`, `ingress` and `egress` are rejected (use the `additional*` lists). Defaults to {}.
 
 ## Releases
 

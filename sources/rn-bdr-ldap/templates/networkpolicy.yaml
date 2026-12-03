@@ -1,4 +1,9 @@
 {{- if .Values.networkPolicy.enabled }}
+{{- range $k := list "podSelector" "policyTypes" "ingress" "egress" }}
+{{- if hasKey ($.Values.networkPolicy.spec | default dict) $k }}
+{{- fail (printf "networkPolicy.spec.%s would duplicate a key the chart renders; use networkPolicy.additionalIngress / additionalEgress for extra rules" $k) }}
+{{- end }}
+{{- end }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
