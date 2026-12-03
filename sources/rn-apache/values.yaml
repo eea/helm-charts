@@ -48,6 +48,9 @@ proxyTimeout: 30
 # The sentry report uri is used to populate the sentry report in the htconf
 sentryReportUri: ""
 timezone: Europe/Copenhagen
+# Access log target. stdout by default, so it shows in kubectl logs and is not
+# a file growing in the container's writable layer (was /var/log/bdr_access).
+accessLog: /proc/self/fd/1
 
 serviceAccount:
   create: false
@@ -59,19 +62,33 @@ podAnnotations: {}
 podLabels: {}
 
 podSecurityContext:
-  {}
-  # fsGroup: 2000
+  seccompProfile:
+    type: RuntimeDefault
 
-securityContext: {}
+# The image's entrypoint and the httpd master must start as root: they write
+# the vhost into the root-owned conf/, chown logs/ to www-data, bind 80/443 and
+# then run the workers as www-data. Only the capabilities that needs are kept.
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+    add:
+      - NET_BIND_SERVICE  # Listen 80 / 443
+      - SETUID            # workers run as www-data
+      - SETGID
+      - CHOWN             # entrypoint: chown -R www-data logs/
+      - DAC_OVERRIDE      # master writes its pid, mutex and SSL cache into the www-data-owned logs/
 
 # Network Policy configuration
 networkPolicy:
   # -- Enable network policy
   enabled: false
+  # -- Extra ingress rules
   additionalIngress: []
-  # -- Additional ingress rules
+  # -- Extra egress rules
   additionalEgress: []
-  # -- Additional egress rules
+  # -- Other NetworkPolicy spec keys (not podSelector, policyTypes, ingress, egress)
   spec: {}
 
 service:
@@ -92,10 +109,14 @@ resources:
   #   memory: 128Mi
 
 # This is to setup the liveness and readiness probes more information can be found here: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
+# Liveness only checks that Apache accepts connections: an HTTP check on /
+# would be proxied to Zope, so a slow or down Zope would get Apache restarted.
 livenessProbe:
-  httpGet:
-    path: /
+  tcpSocket:
     port: http
+  periodSeconds: 20
+  timeoutSeconds: 5
+  failureThreshold: 3
 readinessProbe:
   httpGet:
     path: /

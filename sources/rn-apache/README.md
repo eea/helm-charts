@@ -2,11 +2,25 @@
 
 BDR Apache Chart for BDR
 
+## Configuration
+
+- `serverName` / `serverAdmin` - Used in the vhost and its rewrites.
+- `zopeBackend` - Zope service the catch-all rule proxies to (port 8080).
+- `bdrRegistryUrl` / `bdrRegistryNotificationsUrl` - Targets for `/registry` and `/notifications`, e.g. `http://<service>:<port>`. A trailing `/` is ignored; the rules only forward paths that are empty or start with `/`.
+- `defaultWebformsUrl`, `webforms` - Webforms targets.
+- `registriesHealthChecks` - Exact paths (`/<name>` or `/<name>/`) proxied to fixed URLs.
+- `mailtrap.enabled` / `mailtrap.path` / `mailtrap.service` - Optional `/<path>` proxy to an in-cluster mail catcher.
+- `livenessProbe` - TCP check on the HTTP port by default, so Apache is not restarted when Zope is slow or down (an HTTP check on `/` is proxied to Zope). `readinessProbe` stays an HTTP check on `/`.
+- `accessLog` - Access log target. Defaults to `/proc/self/fd/1` (stdout).
+- `podSecurityContext` / `securityContext` - The image's entrypoint and the httpd master start as root (they write the vhost, chown `logs/`, bind 80/443) and run the workers as `www-data`. The default keeps only NET_BIND_SERVICE, SETUID, SETGID, CHOWN and DAC_OVERRIDE, with RuntimeDefault seccomp and no privilege escalation.
+
+The vhost is passed as an env var and read only at start; a checksum annotation rolls the pods when it changes.
+
 Network Policy:
 - `networkPolicy.enabled` - Enable network policy. Defaults to false.
 - `networkPolicy.additionalIngress` - Additional ingress rules to be added to the default ones. Defaults to [].
 - `networkPolicy.additionalEgress` - Additional egress rules to be added to the default ones. Defaults to [].
-- `networkPolicy.spec` - Additional network policy specifications to be merged with the policy. **Note**: Defining `ingress` or `egress` in spec will completely override the default rules and `additional*` rules. Defaults to {}.
+- `networkPolicy.spec` - Other NetworkPolicy spec keys; `podSelector`, `policyTypes`, `ingress` and `egress` are rejected (use the `additional*` lists). Defaults to {}.
 
 ## Releases
 

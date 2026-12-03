@@ -8,8 +8,9 @@ metadata:
     "helm.sh/hook": test
 spec:
   containers:
-    - name: wget
-      image: busybox
-      command: ['wget']
-      args: ['{{ include "appl.fullname" . }}:{{ .Values.service.port }}']
+    # Only checks that Apache accepts connections: a GET would be proxied to Zope
+    - name: tcp-check
+      image: busybox:1.38.0
+      command: ['nc']
+      args: ['-z', '-w', '5', '{{ include "appl.fullname" . }}', '{{ .Values.service.port }}']
   restartPolicy: Never

@@ -2,6 +2,9 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: {{ include "appl.fullname" . }}-htconf
+  labels:
+    {{- include "appl.labels" . | nindent 4 }}
+    app.kubernetes.io/component: apache
 
 data:
   vh-my-app.conf: |-
@@ -10,7 +13,7 @@ data:
       ServerAdmin {{ .Values.serverAdmin }}
       ServerName {{ .Values.serverName }}
       AddDefaultCharset UTF-8
-      CustomLog /var/log/bdr_access combined
+      CustomLog {{ .Values.accessLog }} combined
 
       # Remove the X-Forwarded-Host header because the ingress controller seems
       # to be copying this value in the HOST header ending up
@@ -46,15 +49,17 @@ data:
       RewriteCond %{QUERY_STRING} ^(.*)file(=|%3D)http(.*)$
       RewriteRule (.*) https://%{SERVER_NAME}? [L]
 
+      # What follows the prefix is empty or starts with "/", so it always
+      # lands in the target's path and never next to its host:port
       RewriteCond %{REQUEST_URI}  !/notifications-static
-      RewriteRule ^/notifications(/|.*)$ {{ .Values.bdrRegistryNotificationsUrl }}$1 [P,NE,L]
+      RewriteRule ^/notifications(/.*)?$ {{ .Values.bdrRegistryNotificationsUrl | trimSuffix "/" }}$1 [P,NE,L]
 
       RewriteCond %{REQUEST_URI}  !/registry-static
-      RewriteRule ^/registry(/|.*)$ {{ .Values.bdrRegistryUrl }}$1 [P,NE,L]
+      RewriteRule ^/registry(/.*)?$ {{ .Values.bdrRegistryUrl | trimSuffix "/" }}$1 [P,NE,L]
 
       {{- range $healthcheck := .Values.registriesHealthChecks }}
       {{- if $healthcheck.enabled }}
-      RewriteRule ^/{{ $healthcheck.name }}(/|.*)$ {{ $healthcheck.url }} [P,NE,L]
+      RewriteRule ^/{{ $healthcheck.name }}/?$ {{ $healthcheck.url }} [P,NE,L]
       {{- end }}
       {{- end }}
 
@@ -67,7 +72,7 @@ data:
       {{- end }}
 
       {{- if .Values.mailtrap.enabled }}
-      RewriteRule ^/{{ .Values.mailtrap.path }}(/|.*)$  http://{{ .Values.mailtrap.service }}$1 [P,L]
+      RewriteRule ^/{{ .Values.mailtrap.path }}(/.*)?$  http://{{ .Values.mailtrap.service }}$1 [P,L]
       {{- end }}
 
       RewriteCond %{REQUEST_URI}  !/registry-static

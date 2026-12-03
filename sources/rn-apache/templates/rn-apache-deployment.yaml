@@ -13,10 +13,12 @@ spec:
       app.kubernetes.io/component: apache
   template:
     metadata:
-      {{- with .Values.podAnnotations }}
       annotations:
+        # The vhost reaches the container as an env var, read only at start
+        checksum/htconf: {{ include (print $.Template.BasePath "/htconf-configmap.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
-      {{- end }}
+        {{- end }}
       labels:
         {{- include "appl.labels" . | nindent 8 }}
         {{- with .Values.podLabels }}
@@ -29,6 +31,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
@@ -38,8 +41,9 @@ spec:
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
+            # httpd.conf in the image: Listen 80
             - name: http
-              containerPort: {{ .Values.service.port }}
+              containerPort: 80
               protocol: TCP
           env:
             - name: TZ
