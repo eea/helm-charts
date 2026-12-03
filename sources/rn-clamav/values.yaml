@@ -24,6 +24,8 @@ streamMaxLength: "2147483648"
 
 # Extra clamd.conf directives appended verbatim to the ConfigMap.
 extraClamdConf: ""
+# Extra freshclam.conf directives appended verbatim to the ConfigMap.
+extraFreshclamConf: ""
 
 # Wait up to 3 minutes for freshclam to populate the signature DB before
 # clamd starts accepting connections. Override via env if needed.
@@ -36,9 +38,15 @@ storageName: clamav-data
 networkPolicy:
   # -- Enable network policy
   enabled: true
-  # CIDR allowed for ingress on the clamd port. Must cover the cluster's
-  # node IPs so kubelet probes (TCP startup/liveness/readiness) reach the pod.
-  nodeCidr: 10.0.0.0/8
+  # Extra CIDR allowed in on the clamd port, besides the release namespace.
+  # Empty by default: kubelet probes reach the pod without it on this
+  # cluster, and 10.0.0.0/8 would admit every pod of the cluster.
+  nodeCidr: ""
+  # -- Extra ingress rules
+  additionalIngress: []
+  # -- Extra egress rules (DNS and public HTTPS for freshclam are built in)
+  additionalEgress: []
+  # -- Other NetworkPolicy spec keys (not podSelector, policyTypes, ingress, egress)
   spec: {}
 
 serviceAccount:
@@ -49,18 +57,25 @@ serviceAccount:
 podAnnotations: {}
 podLabels: {}
 
+# The image's /init must start as root: it creates /run/clamav, chowns the
+# signature volume and then runs freshclam and clamd as the clamav user
+# (uid 100, gid 101). Only the capabilities it needs for that are kept.
 podSecurityContext:
-  # The upstream clamav/clamav image runs as the `clamav` user (uid/gid 100).
-  # fsGroup ensures the persistent signature DB volume is writable.
-  fsGroup: 100
+  fsGroup: 101
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
 
-securityContext: {}
-  # capabilities:
-  #   drop:
-  #   - ALL
-  # readOnlyRootFilesystem: true
-  # runAsNonRoot: true
-  # runAsUser: 1000
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+    add:
+      - CHOWN    # chown -R clamav:clamav /var/lib/clamav
+      - FOWNER   # install -m 775 /run/clamav after chowning it
+      - SETUID   # freshclam --user clamav, clamd User clamav
+      - SETGID
 
 service:
   type: ClusterIP

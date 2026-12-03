@@ -8,10 +8,15 @@ Clamav scanner for Reportek.
 - `maxFileSize` - Maximum file size to scan.
 - `maxScanSize` - Maximum scan size.
 - `streamMaxLength` - Maximum stream length.
+- `extraClamdConf` / `extraFreshclamConf` - Extra directives appended to `clamd.conf` / `freshclam.conf`.
+- `clamdStartupTimeout` - Seconds `/init` waits for clamd's socket.
 - `storage` - Size of the persistent volume claim.
 - `storageName` - Name of the persistent volume claim.
-- `networkPolicy.enabled` - Enable network policy. Defaults to true.
-- `networkPolicy.spec` - Additional network policy specifications. Defaults to {}.
+- `podSecurityContext` / `securityContext` - The image's `/init` has to start as root (it creates `/run/clamav` and chowns the signature volume), then runs freshclam and clamd as `clamav` (uid 100, gid 101; clamd via `User clamav` in `clamd.conf`). The default keeps only CHOWN, FOWNER, SETUID and SETGID, with RuntimeDefault seccomp and no privilege escalation.
+- `networkPolicy.enabled` - Enable network policy. Defaults to true: ingress on 3310 from the release namespace; egress to DNS and to public HTTPS (signature updates).
+- `networkPolicy.nodeCidr` - Extra CIDR allowed in on 3310. Defaults to empty.
+- `networkPolicy.additionalIngress` / `networkPolicy.additionalEgress` - Extra rules. Default [].
+- `networkPolicy.spec` - Other NetworkPolicy spec keys; `podSelector`, `policyTypes`, `ingress` and `egress` are rejected. Defaults to {}.
 
 ## Releases
 

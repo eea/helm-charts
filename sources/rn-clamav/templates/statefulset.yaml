@@ -16,10 +16,11 @@ spec:
       app.kubernetes.io/component: security
   template:
     metadata:
-      {{- with .Values.podAnnotations }}
       annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
-      {{- end }}
+        {{- end }}
       labels:
         {{- include "appl.labels" . | nindent 8 }}
         {{- with .Values.podLabels }}
@@ -32,6 +33,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
@@ -42,11 +44,11 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - name: clamd
-              containerPort: {{ .Values.service.port }}
+              containerPort: 3310
               protocol: TCP
           env:
             - name: TZ
-              value: {{ .Values.timezone }}
+              value: {{ .Values.timezone | quote }}
             - name: CLAMD_STARTUP_TIMEOUT
               value: "{{ .Values.clamdStartupTimeout }}"
           {{- with .Values.startupProbe }}
@@ -66,16 +68,20 @@ spec:
               name: clamd-config
               subPath: clamd.conf
               readOnly: true
+            - mountPath: /etc/clamav/freshclam.conf
+              name: clamd-config
+              subPath: freshclam.conf
+              readOnly: true
+      # The signature volume comes from volumeClaimTemplates below
       volumes:
-        - name: {{ .Values.storageName }}
-          persistentVolumeClaim:
-            claimName: {{ .Values.storageName }}
         - name: clamd-config
           configMap:
             name: {{ include "appl.fullname" . }}-config
             items:
               - key: clamd.conf
                 path: clamd.conf
+              - key: freshclam.conf
+                path: freshclam.conf
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

@@ -7,6 +7,9 @@ metadata:
     app.kubernetes.io/component: security
 data:
   clamd.conf: |
+    # /init starts as root: drop clamd to the clamav user before it reads
+    # uploaded files (the image's own clamd.conf has this line)
+    User clamav
     LogTime yes
     LogClean no
     LogVerbose no
@@ -38,5 +41,15 @@ data:
     MaxFiles 10000
     StreamMaxLength {{ .Values.streamMaxLength }}
     {{- with .Values.extraClamdConf }}
+    {{- . | nindent 4 }}
+    {{- end }}
+  # The image's freshclam.conf also writes /var/log/clamav/freshclam.log, which
+  # a root freshclam without DAC_OVERRIDE cannot open; it logs to stdout anyway.
+  freshclam.conf: |
+    DatabaseOwner clamav
+    DatabaseMirror database.clamav.net
+    ScriptedUpdates yes
+    NotifyClamd /etc/clamav/clamd.conf
+    {{- with .Values.extraFreshclamConf }}
     {{- . | nindent 4 }}
     {{- end }}
