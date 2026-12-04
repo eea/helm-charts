@@ -27,6 +27,9 @@ spec:
           value: "{{ .Values.jenkinsOpts }}"
         - name: TZ
           value: "{{ .Values.timezone }}"
+        {{- with .Values.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
         volumeMounts:
         - mountPath: /var/jenkins_home
           name: {{ .Release.Name | quote }}

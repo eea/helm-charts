@@ -6,6 +6,16 @@ image:
 javaOpts: '-Xmx4096m -Dhudson.tasks.MailSender.SEND_TO_USERS_WITHOUT_READ=true -Dhudson.model.DirectoryBrowserSupport.CSP="default-src ''self'' ''unsafe-inline'' ''unsafe-eval'' *.eea.europa.eu *.eionet.europa.eu ; frame-src *; img-src * ''self'' ''unsafe-inline'' ''unsafe-eval'' data:;"'
 jenkinsOpts: "--sessionTimeout=240"
 timezone: "Europe/Copenhagen"
+# Extra environment variables for the jenkins-master container, e.g. proxy settings
+# for shell steps and CLI git. The Jenkins JVM itself ignores these; use javaOpts
+# (-Dhttp.proxyHost=...) or the UI proxy setting for that.
+extraEnv: []
+#  - name: HTTP_PROXY
+#    value: http://proxy.example.com:3128
+#  - name: HTTPS_PROXY
+#    value: http://proxy.example.com:3128
+#  - name: NO_PROXY
+#    value: localhost,127.0.0.1,.svc,.cluster.local
 storageClass: "nfs-client"
 volumeSize: "50Gi"
 
