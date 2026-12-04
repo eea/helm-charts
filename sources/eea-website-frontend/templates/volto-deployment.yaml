@@ -15,6 +15,11 @@ spec:
 
   template:
     metadata:
+      {{- if include "appl.releaseNotesEnabled" . }}
+      annotations:
+        # Roll the pods together when a new release ships new notes.
+        checksum/release-notes: {{ (.Files.Glob "release-notes/{MANIFEST.json,RELEASE_NOTES.md}").AsConfig | sha256sum }}
+      {{- end }}
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: volto
@@ -43,6 +48,10 @@ spec:
         {{- if .Values.ragFactsCheck.enabled }}
         - name: RAG_FACT_CHECKER_URL
           value: "http://rag-facts-check:8000"
+        {{- end }}
+        {{- if include "appl.releaseNotesEnabled" . }}
+        - name: RELEASE_NOTES_DIR
+          value: {{ .Values.releaseNotes.mountPath | quote }}
         {{- end }}
         {{- range $key, $value := .Values.volto.environment }}
         {{- if and ($value) (ne $key "RAZZLE_FRONTEND_VERSION") (ne $key "RAZZLE_FRONTEND_NAME") }}
@@ -73,6 +82,14 @@ spec:
         resources:
           {{- toYaml .Values.volto.resources | nindent 10 }}
 
+        {{- if include "appl.releaseNotesEnabled" . }}
+        volumeMounts:
+        # Whole directory (no subPath) so updates of the ConfigMap reach the pod.
+        - name: release-notes
+          mountPath: {{ .Values.releaseNotes.mountPath }}
+          readOnly: true
+        {{- end }}
+
       {{- with .Values.volto.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -96,5 +113,11 @@ spec:
       {{- with .Values.volto.tolerations }}
       tolerations:
         {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if include "appl.releaseNotesEnabled" . }}
+      volumes:
+      - name: release-notes
+        configMap:
+          name: {{ include "appl.fullname" . }}-release-notes
       {{- end }}
       restartPolicy: Always

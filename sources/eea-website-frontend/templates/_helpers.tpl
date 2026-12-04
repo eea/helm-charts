@@ -67,3 +67,14 @@ Create the name of the service account to use
         auth_basic_user_file /etc/nginx/auth/.htpasswd;
 {{- end }}
 {{- end }}
+
+{{/*
+Release notes committed into this chart by the release-notes agent
+(eea/release-notes-agent) under release-notes/. "true" when enabled and the
+manifest is present, so charts without release notes render unchanged.
+*/}}
+{{- define "appl.releaseNotesEnabled" -}}
+{{- if and .Values.releaseNotes.enabled (.Files.Get "release-notes/MANIFEST.json") -}}
+true
+{{- end -}}
+{{- end }}
