@@ -1,5 +1,8 @@
 # Releases
 
+### Version 0.7.2 - 04 December 2026
+- Add proxy [valentinab25 - [`aec09d419`](https://github.com/eea/helm-charts/commit/aec09d41929ff37d3d565f2e7740f9ede67265a6)]
+
 ### Version 0.7.1 - 04 August 2026
 - Fix version [valentinab25 - [`ad424825`](https://github.com/eea/helm-charts/commit/ad4248254e82691715a9b22a3215f7630ea7880a)]
 
