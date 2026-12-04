@@ -32,6 +32,15 @@ spec:
           value: "{{ .Values.environment.kibana.TELEMETRY_ENABLED }}"
         - name: TZ
           value: {{ .Values.environment.kibana.TZ }}
+        {{- if .Values.security.enabled }}
+        - name: ELASTICSEARCH_USERNAME
+          value: kibana_system
+        - name: ELASTICSEARCH_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: elasticsearch-credentials
+              key: kibana-system-password
+        {{- end }}
         resources:
           limits:
             memory: {{ .Values.resources.kibana.limits.memory }}

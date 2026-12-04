@@ -172,12 +172,58 @@ questions:
   label: Data Node Java Options
   group: "Elasticsearch Configuration"
 
-- variable: environment.elasticMaster.xpack_security_enabled
-  default: "false"
-  description: "Enable X-Pack security"
+- variable: security.enabled
+  default: true
+  description: "Enable X-Pack security (authentication + node-to-node TLS). All clients must then authenticate."
   type: boolean
   label: Enable X-Pack Security
   group: "Security Configuration"
+
+- variable: security.elasticPassword
+  default: ""
+  description: "Password of the 'elastic' superuser, applied only when security is first initialised. Empty: generated and stored in the elasticsearch-credentials secret."
+  type: password
+  label: Elastic Superuser Password
+  group: "Security Configuration"
+  show_if: "security.enabled=true"
+
+- variable: security.kibanaSystemPassword
+  default: ""
+  description: "Password of the 'kibana_system' user used by Kibana. Empty: generated and stored in the elasticsearch-credentials secret."
+  type: password
+  label: Kibana System Password
+  group: "Security Configuration"
+  show_if: "security.enabled=true"
+
+- variable: environment.elasticMaster.logger_level
+  default: "INFO"
+  description: "Root log level of the Elasticsearch master node"
+  type: enum
+  options: ["ERROR", "WARN", "INFO", "DEBUG", "TRACE"]
+  label: Master Node Log Level
+  group: "Logging"
+
+- variable: environment.elasticData.logger_level
+  default: "INFO"
+  description: "Root log level of the Elasticsearch data node"
+  type: enum
+  options: ["ERROR", "WARN", "INFO", "DEBUG", "TRACE"]
+  label: Data Node Log Level
+  group: "Logging"
+
+- variable: environment.elasticMaster.ENABLE_TRACING
+  default: "false"
+  description: "Log every HTTP request (method, path, client IP, status) on the master node"
+  type: boolean
+  label: Master Node HTTP Request Tracing
+  group: "Logging"
+
+- variable: environment.elasticData.ENABLE_TRACING
+  default: "false"
+  description: "Log every HTTP request (method, path, client IP, status) on the data node. The Elasticsearch ingress sends client traffic here."
+  type: boolean
+  label: Data Node HTTP Request Tracing
+  group: "Logging"
 
 - variable: environment.kibana.TELEMETRY_ENABLED
   default: "false"

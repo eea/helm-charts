@@ -65,6 +65,20 @@ resources:
     requests:
       memory: 1Gi
 
+# X-Pack security (authentication + node-to-node TLS).
+# When enabled:
+#  - every client must authenticate (e.g. user "elastic" with security.elasticPassword)
+#  - transport TLS certificates are generated once and kept in the
+#    "elasticsearch-transport-certs" secret (reused on upgrades)
+#  - passwords left empty are generated once and kept in the
+#    "elasticsearch-credentials" secret (reused on upgrades)
+# NOTE: elasticPassword is only applied the first time security is initialised
+# (bootstrap password); change it later with the _security/user/elastic/_password API.
+security:
+  enabled: true
+  elasticPassword: ""
+  kibanaSystemPassword: ""
+
 environment:
   cerebro:
     BASIC_AUTH_PWD: admin
@@ -84,8 +98,10 @@ environment:
     discovery_seed_hosts: es-master,es-data
     node_name: ${HOSTNAME}
     node_roles: data
-    xpack_security_enabled: "false"
-    xpack_security_transport_ssl_enabled: "false"
+    # INFO (default), DEBUG, TRACE, WARN, ERROR
+    logger_level: "INFO"
+    # log every HTTP request (method, path, client IP, status); the ingress sends client traffic to es-data
+    ENABLE_TRACING: "false"
   elasticMaster:
     ES_JAVA_OPTS: -Xms2048m -Xmx2048m
     TZ: Europe/Copenhagen
@@ -97,13 +113,16 @@ environment:
     discovery_seed_hosts: es-master,es-data
     node_name: ${HOSTNAME}
     node_roles: master
-    xpack_security_enabled: "false"
-    xpack_security_transport_ssl_enabled: "false"
+    # INFO (default), DEBUG, TRACE, WARN, ERROR
+    logger_level: "INFO"
+    # log every HTTP request (method, path, client IP, status)
+    ENABLE_TRACING: "false"
   esSysctl:
     KEEP_ALIVE: "1"
     SYSCTL_KEY: vm.max_map_count
     SYSCTL_VALUE: "262144"
   clusterHealth:
+    # empty: use the elastic password from the "elasticsearch-credentials" secret when security is enabled
     ES_PASSWORD: ''
     ES_URL: http://es-data:9200
     ES_USER: elastic

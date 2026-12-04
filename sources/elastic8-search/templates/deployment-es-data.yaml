@@ -17,6 +17,12 @@ spec:
       - name: es-data
         image: {{ .Values.image.elastic }}
         env:
+        # pod name, substituted by Kubernetes as $(POD_NAME): Elasticsearch 8.19 does not
+        # resolve ${HOSTNAME}-style placeholders in settings passed as env vars
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
         - name: ES_JAVA_OPTS
           value: {{ .Values.environment.elasticData.ES_JAVA_OPTS }}
         - name: TZ
@@ -24,7 +30,7 @@ spec:
         - name: bootstrap.memory_lock
           value: "{{ .Values.environment.elasticData.bootstrap_memory_lock }}"
         - name: cluster.initial_master_nodes
-          value: {{ .Values.environment.elasticData.cluster_initial_master_nodes }}
+          value: {{ .Values.environment.elasticData.cluster_initial_master_nodes | replace "${HOSTNAME}" "$(POD_NAME)" | quote }}
         - name: cluster.name
           value: {{ .Values.environment.elasticData.cluster_name }}
         - name: cluster.routing.allocation.disk.watermark.high
@@ -34,13 +40,10 @@ spec:
         - name: discovery.seed_hosts
           value: {{ .Values.environment.elasticData.discovery_seed_hosts }}
         - name: node.name
-          value: ${HOSTNAME}
+          value: "$(POD_NAME)"
         - name: node.roles
           value: {{ .Values.environment.elasticData.node_roles }}
-        - name: xpack.security.enabled
-          value: "{{ .Values.environment.elasticData.xpack_security_enabled }}"
-        - name: xpack.security.transport.ssl.enabled
-          value: "{{ .Values.environment.elasticData.xpack_security_transport_ssl_enabled }}"
+        {{- include "elastic8-search.esNodeEnv" (dict "root" $ "node" .Values.environment.elasticData) | nindent 8 }}
 
         resources:
           limits:
@@ -52,18 +55,18 @@ spec:
         volumeMounts:
         - name: elastic-data
           mountPath: /usr/share/elasticsearch/data
-  volumeClaimTemplates:
-  - metadata:
-      name: elastic-data
-      annotations:
-        helm.sh/resource-policy: {{ .Values.storage.reclaimPolicy | default "keep" }}
-    spec:
-      accessModes:
-        - ReadWriteOnce
-      storageClassName: {{ .Values.storage.className | default "" }}
-      resources:
-        requests:
-          storage: {{ .Values.storage.elasticData.size | default "10Gi" }}
+        {{- if .Values.security.enabled }}
+        - name: transport-certs
+          mountPath: /usr/share/elasticsearch/config/certs
+          readOnly: true
+        {{- end }}
+      {{- if .Values.security.enabled }}
+      volumes:
+      - name: transport-certs
+        secret:
+          secretName: elasticsearch-transport-certs
+          defaultMode: 0440
+      {{- end }}
       {{- if and .Values.global.nodeSelector .Values.global.nodeSelector.enabled }}
       nodeSelector:
         {{- range $key, $value := .Values.global.nodeSelector }}
@@ -76,3 +79,15 @@ spec:
       tolerations:
         {{- toYaml .Values.global.tolerations.values | nindent 8 }}
       {{- end }}
+  volumeClaimTemplates:
+  - metadata:
+      name: elastic-data
+      annotations:
+        helm.sh/resource-policy: {{ .Values.storage.reclaimPolicy | default "keep" }}
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      storageClassName: {{ .Values.storage.className | default "" }}
+      resources:
+        requests:
+          storage: {{ .Values.storage.elasticData.size | default "10Gi" }}
