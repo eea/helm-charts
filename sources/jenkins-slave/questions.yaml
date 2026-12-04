@@ -16,6 +16,31 @@ questions:
     label: Timezone
     group: "General Settings"
 
+  # Proxy Settings
+  - variable: proxy.httpProxy
+    default: ""
+    description: "HTTP proxy URL for the agent and docker daemon, e.g. http://proxy.example.com:3128 (empty = no proxy)"
+    type: string
+    required: false
+    label: HTTP Proxy
+    group: "Proxy Settings"
+
+  - variable: proxy.httpsProxy
+    default: ""
+    description: "HTTPS proxy URL for the agent and docker daemon (usually the same as HTTP Proxy)"
+    type: string
+    required: false
+    label: HTTPS Proxy
+    group: "Proxy Settings"
+
+  - variable: proxy.noProxy
+    default: "localhost,127.0.0.1,.svc,.cluster.local"
+    description: "Comma-separated hosts/domains that bypass the proxy; keep cluster-internal names"
+    type: string
+    required: false
+    label: No Proxy
+    group: "Proxy Settings"
+
   # Docker Settings
   - variable: dockerhub.username
     default: ""

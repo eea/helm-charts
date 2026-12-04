@@ -67,6 +67,9 @@ spec:
               value: "1"
             - name: DOCKER_BUILDKIT
               value: "1"
+            {{- with include "appl.proxyEnv" . | trim }}
+            {{- . | nindent 12 }}
+            {{- end }}
           resources:
             requests:
               memory: "{{ .Values.docker.resources.requests.memory }}"
@@ -105,6 +108,12 @@ spec:
               value: "{{ if eq .Values.root "yes" }}yes{{ else }}no{{ end }}"
             - name: TZ
               value: "{{ .Values.timezone }}"
+            {{- with include "appl.proxyEnv" . | trim }}
+            {{- . | nindent 12 }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           volumeMounts:
             - name: dockersock
               mountPath: /var/run

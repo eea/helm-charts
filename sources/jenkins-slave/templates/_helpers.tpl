@@ -60,3 +60,29 @@ Create the name of the service account to use
 {{- default "default" .Values.serviceAccount.name }}
 {{- end }}
 {{- end }}
+
+{{/*
+Proxy environment variables (upper and lower case), rendered only for values that are set.
+*/}}
+{{- define "appl.proxyEnv" -}}
+{{- with .Values.proxy }}
+{{- if .httpProxy }}
+- name: HTTP_PROXY
+  value: {{ .httpProxy | quote }}
+- name: http_proxy
+  value: {{ .httpProxy | quote }}
+{{- end }}
+{{- if .httpsProxy }}
+- name: HTTPS_PROXY
+  value: {{ .httpsProxy | quote }}
+- name: https_proxy
+  value: {{ .httpsProxy | quote }}
+{{- end }}
+{{- if and (or .httpProxy .httpsProxy) .noProxy }}
+- name: NO_PROXY
+  value: {{ .noProxy | quote }}
+- name: no_proxy
+  value: {{ .noProxy | quote }}
+{{- end }}
+{{- end }}
+{{- end }}

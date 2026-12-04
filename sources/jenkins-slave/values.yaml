@@ -25,6 +25,20 @@ docker:
 
 timezone: "Europe/Copenhagen"
 
+# HTTP proxy, set as HTTP_PROXY/HTTPS_PROXY/NO_PROXY (upper and lower case) on both the
+# jenkins-slave container (shell steps, git) and the docker dind daemon (image pull/push).
+# Empty values render nothing. NO_PROXY must keep the cluster-internal names, otherwise
+# traffic to jenkins-master (master.url is a *.svc.cluster.local address) goes through the proxy.
+proxy:
+  httpProxy: ""
+  httpsProxy: ""
+  noProxy: "localhost,127.0.0.1,.svc,.cluster.local"
+
+# Extra environment variables for the jenkins-slave container
+extraEnv: []
+#  - name: FOO
+#    value: bar
+
 labels: "docker docker-host"
 executors: "5"
 opts: ""
