@@ -1,5 +1,8 @@
 # Releases
 
+### Version 0.42.1 - 04 December 2026
+- Add extraenv variables [valentinab25 - [`6efde168f`](https://github.com/eea/helm-charts/commit/6efde168ff5de0008cf7c089e817746b5155df4d)]
+
 ### Version 0.42.0 - 18 November 2026
 - Automated release of [eeacms/jenkins-master:2.591](https://github.com/eea/eea.docker.jenkins.master/releases) [EEA Jenkins - [`980204cae`](https://github.com/eea/helm-charts/commit/980204cae0b0f6f1405914929346cd6b465186cd)]
 
