@@ -1,5 +1,6 @@
 import os
 from typing import Dict, List, Optional, Tuple
+from urllib.parse import urlsplit
 
 import requests
 from event_consumer.conf import settings
@@ -13,6 +14,12 @@ class Config:
     TIMEOUT = int(os.environ.get("TIMEOUT", 30))
     QUEUE = os.environ.get("QUEUE", "cr_queue")
     TASK_QUEUE = "{}-tasks".format(QUEUE)
+    # the only hosts the pings may go to
+    PING_HOSTS = {
+        h.strip().lower()
+        for h in os.environ.get("PING_HOSTS", "cr.eionet.europa.eu").split(",")
+        if h.strip()
+    }
 
 
 # Update settings
@@ -23,6 +30,21 @@ settings.BACKOFF_FUNC = lambda x: Config.RETRY_INTERVAL
 
 class URLError(Exception):
     """Custom exception for URL-related errors."""
+
+
+def allowed_service(url):
+    # type: (str) -> bool
+    """Whether url is on one of the PING_HOSTS, without user info."""
+    try:
+        parts = urlsplit(url.strip())
+        parts.port
+    except ValueError:
+        return False
+    return (
+        parts.scheme in ("http", "https")
+        and parts.username is None
+        and (parts.hostname or "").lower() in Config.PING_HOSTS
+    )
 
 
 def build_url(service, uri, create=False):
@@ -63,6 +85,10 @@ def do_cr_ping(url):
     Raises:
         URLError: If request fails or returns unexpected response
     """
+    if not allowed_service(url):
+        print("Not an allowed ping service, dropping: {}".format(url))
+        return ""
+
     try:
         print(
             "Try: {}/{} | Requesting URL: {}".format(
@@ -124,6 +150,10 @@ def ping(message):
         print("Invalid message format: {}".format(message))
         print("Expected format: 'action|service|uri'")
         raise
+
+    if not allowed_service(service):
+        print("Not an allowed ping service, dropping: {}".format(service))
+        return
 
     url = build_url(service, uri, create=(action == "create"))
 

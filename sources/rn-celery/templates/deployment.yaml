@@ -17,6 +17,13 @@ spec:
       app.kubernetes.io/worker: {{ $worker.name }}
   template:
     metadata:
+      annotations:
+        {{- with (merge (dict) ($worker.podAnnotations | default dict) ($root.Values.podAnnotations | default dict)) }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        # roll the pods when their tasks or credentials change
+        checksum/task: {{ (ternary ($root.Files.Get ($worker.tasksFile | default "")) ($worker.tasks | default "") (not (empty $worker.tasksFile))) | sha256sum }}
+        checksum/secret: {{ include (print $root.Template.BasePath "/secrets.yaml") $root | sha256sum }}
       labels:
         {{- include "appl.selectorLabels" $root | nindent 8 }}
         app.kubernetes.io/component: celery
@@ -27,6 +34,11 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" $root }}
+      automountServiceAccountToken: false
+      {{- with $root.Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
       - name: {{ $worker.name }}
         image: "{{ $root.Values.image.repository }}:{{ $root.Values.image.tag | default $root.Chart.AppVersion }}"
@@ -34,22 +46,33 @@ spec:
         env:
         {{- if $root.Values.redis.enabled }}
         - name: CELERY_BACKEND_URL
-          value: redis://{{ $root.Values.redis.host }}
+          value: {{ printf "redis://%s" $root.Values.redis.host | quote }}
         {{- end }}
         - name: CELERY_BROKER_URL
-          value: amqp://{{ $root.Values.rabbitUser }}:{{ $root.Values.rabbitPass }}@{{ include "rabbit.hostname" $root }}
-        - name: EVENT_CONSUMER_ARCHIVE_EXPIRY
-          value: "{{ $worker.archiveExpiry | default $root.Values.archiveExpiry }}"
-        - name: EVENT_CONSUMER_MAX_RETRIES
-          value: "{{ $worker.maxRetries | default $root.Values.maxRetries }}"
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "appl.secretName" $root }}
+              key: broker-url
+        - name: TRUSTED_DOMAIN
+          value: {{ $root.Values.trustedDomain | quote }}
+        - name: PING_HOSTS
+          value: {{ join "," $root.Values.pingHosts | quote }}
+        {{- with ($worker.concurrency | default $root.Values.concurrency) }}
+        - name: CELERY_WORKER_CONCURRENCY
+          value: {{ . | toString | quote }}
+        {{- end }}
+        - name: MAX_RETRIES
+          value: {{ $worker.maxRetries | default $root.Values.maxRetries | toString | quote }}
+        {{- with ($worker.requirements | default $root.Values.requirements) }}
         - name: REQUIREMENTS
-          value: |
-            {{- ($worker.requirements | default $root.Values.requirements) | nindent 12 }}
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with ($worker.constraints | default $root.Values.constraints) }}
         - name: CONSTRAINTS
-          value: |
-            {{- ($worker.constraints | default $root.Values.constraints) | nindent 12 }}
-        {{- if $worker.credentials }}
-        {{- include "worker.credentials" $worker | nindent 8 }}
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with $worker.credentials }}
+        {{- include "worker.credentials" (dict "root" $root "worker" $worker) | nindent 8 }}
         {{- end }}
         - name: TASKS
           valueFrom:
@@ -57,28 +80,37 @@ spec:
               name: {{ include "appl.fullname" $root }}-{{ $worker.name }}-task
               key: task.py
         - name: TZ
-          value: {{ $root.Values.timezone }}
-        {{- if $root.Values.envVars }}
-        {{- toYaml $root.Values.envVars | nindent 8 }}
+          value: {{ $root.Values.timezone | quote }}
+        {{- with $root.Values.envVars }}
+        {{- toYaml . | nindent 8 }}
         {{- end }}
-        {{- if $worker.envVars }}
-        {{- toYaml $worker.envVars | nindent 8 }}
+        {{- with $worker.envVars }}
+        {{- toYaml . | nindent 8 }}
         {{- end }}
 
         resources:
           {{- toYaml ($worker.resources | default $root.Values.resources) | nindent 10 }}
 
+        {{- with ($worker.securityContext | default $root.Values.securityContext) }}
         securityContext:
-          {{- toYaml ($worker.securityContext | default $root.Values.securityContext) | nindent 10 }}
-
-        {{- if $worker.livenessProbe | default $root.Values.livenessProbe }}
-        livenessProbe:
-          {{- toYaml ($worker.livenessProbe | default $root.Values.livenessProbe) | nindent 10 }}
+          {{- toYaml . | nindent 10 }}
         {{- end }}
 
-        {{- if $worker.readinessProbe | default $root.Values.readinessProbe }}
+        # the entrypoint writes tasks.py (and pip's user packages) in the home
+        volumeMounts:
+        - name: home
+          mountPath: /home/celery
+        - name: tmp
+          mountPath: /tmp
+
+        {{- with ($worker.livenessProbe | default $root.Values.livenessProbe) }}
+        livenessProbe:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+
+        {{- with ($worker.readinessProbe | default $root.Values.readinessProbe) }}
         readinessProbe:
-          {{- toYaml ($worker.readinessProbe | default $root.Values.readinessProbe) | nindent 10 }}
+          {{- toYaml . | nindent 10 }}
         {{- end }}
 
       {{- with $root.Values.nodeSelector }}
@@ -95,6 +127,12 @@ spec:
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+
+      volumes:
+      - name: home
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}
 
       terminationGracePeriodSeconds: {{ $worker.terminationGracePeriodSeconds | default 30 }}
       restartPolicy: Always
@@ -115,5 +153,6 @@ spec:
       {{- include "appl.selectorLabels" $root | nindent 6 }}
       app.kubernetes.io/component: celery
       app.kubernetes.io/worker: {{ $worker.name }}
+---
 {{- end }}
 {{- end }}

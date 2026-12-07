@@ -1,14 +1,22 @@
 {{- range $worker := .Values.workers }}
+{{- $_ := required "every worker needs a name" $worker.name }}
+{{- if not (or $worker.tasksFile $worker.tasks) }}
+{{- fail (printf "worker %s: set tasksFile or tasks" $worker.name) }}
+{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: {{ include "appl.fullname" $ }}-{{ $worker.name }}-task
+  labels:
+    {{- include "appl.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: celery
+    app.kubernetes.io/worker: {{ $worker.name }}
 data:
   task.py: |-
 {{- if $worker.tasksFile }}
-{{ $.Files.Get $worker.tasksFile | indent 4 }}
+{{ required (printf "worker %s: tasksFile %s is not in the chart" $worker.name $worker.tasksFile) ($.Files.Get $worker.tasksFile) | indent 4 }}
 {{- else }}
-{{- $worker.tasks | nindent 12 }}
+{{- $worker.tasks | nindent 4 }}
 {{- end }}
 ---
 {{- end }}

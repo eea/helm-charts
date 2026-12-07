@@ -3,6 +3,7 @@ import math
 import os
 import time
 from typing import Dict, Optional, Tuple
+from urllib.parse import urlsplit, urlunsplit
 
 import redis
 import requests
@@ -24,6 +25,9 @@ class Config:
         "CELERY_BACKEND_URL", "redis://celery-redis"
     ).split("redis://")[-1]
     REDIS_PORT = 6379
+    TRUSTED_DOMAIN = (
+        os.environ.get("TRUSTED_DOMAIN", "eionet.europa.eu").strip(".").lower()
+    )
     FWD_ENDPOINT = os.environ.get("FWD_ENDPOINT", "forwardState")
 
     CREDENTIALS = {}  # type: Dict[str, Dict[str, str]]
@@ -65,12 +69,44 @@ def load_credentials():
                 }
 
 
-def get_auth(env):
+def deployment_of(url):
+    # type: (str) -> Optional[str]
+    """The deployment with credentials whose host url is on, if any.
+
+    A deployment's credentials go only to <deployment>.<TRUSTED_DOMAIN>.
+    """
+    try:
+        parts = urlsplit(url.strip())
+        port = parts.port
+    except ValueError:
+        return None
+    host = (parts.hostname or "").lower()
+    suffix = "." + Config.TRUSTED_DOMAIN
+    if (
+        not Config.TRUSTED_DOMAIN
+        or parts.scheme not in ("http", "https")
+        or parts.username is not None
+        or port is not None
+        or not host.endswith(suffix)
+    ):
+        return None
+    deployment = host[: -len(suffix)]
+    return deployment if deployment in Config.CREDENTIALS else None
+
+
+def trusted_url(url):
+    # type: (str) -> Optional[str]
+    """url over HTTPS if it is on a known deployment's host, else None."""
+    if not deployment_of(url):
+        return None
+    return urlunsplit(("https",) + tuple(urlsplit(url.strip())[1:]))
+
+
+def get_auth(url):
     # type: (str) -> Tuple[str, str]
-    """Get authentication credentials for given environment."""
-    deployment = env.split("://")[-1].split(".")[0]
-    dep_creds = Config.CREDENTIALS.get(deployment, {})
-    return (dep_creds.get("USER", ""), dep_creds.get("PASS", ""))
+    """Credentials for a URL that trusted_url returned."""
+    dep_creds = Config.CREDENTIALS[deployment_of(url)]
+    return (dep_creds["USER"], dep_creds["PASS"])
 
 
 def acquire_lock_with_timeout(
@@ -119,6 +155,11 @@ def release_lock(lock_name, identifier):
 def process_envelope(env):
     # type: (str) -> None
     """Process envelope with proper error handling."""
+    url = trusted_url(env)
+    if not url:
+        print("Not a known deployment, abandoning envelope: {}".format(env))
+        return
+
     env_url_hexdigest = hashlib.md5(env.encode("utf-8")).hexdigest()
     lock_id = "{}-lock".format(env_url_hexdigest)
 
@@ -130,8 +171,8 @@ def process_envelope(env):
         return
 
     try:
-        auth = get_auth(env)
-        trigger_url = "{}/{}".format(env, Config.FWD_ENDPOINT)
+        auth = get_auth(url)
+        trigger_url = "{}/{}".format(url, Config.FWD_ENDPOINT)
 
         response = requests.get(trigger_url, auth=auth, timeout=Config.TIMEOUT)
 

@@ -3,6 +3,7 @@ import math
 import os
 import time
 from typing import Dict, List, Optional, Tuple
+from urllib.parse import urlsplit, urlunsplit
 
 import redis
 import requests
@@ -24,6 +25,9 @@ class Config:
         "CELERY_BACKEND_URL", "redis://celery-redis"
     ).split("redis://")[-1]
     REDIS_PORT = 6379
+    TRUSTED_DOMAIN = (
+        os.environ.get("TRUSTED_DOMAIN", "eionet.europa.eu").strip(".").lower()
+    )
     COL_SYNC_DEPL = os.environ.get(
         "COL_SYNC_DEPL",
         "http://localhost:8000",
@@ -63,12 +67,44 @@ def load_credentials():
                 }
 
 
-def get_auth(env):
+def deployment_of(url):
+    # type: (str) -> Optional[str]
+    """The deployment with credentials whose host url is on, if any.
+
+    A deployment's credentials go only to <deployment>.<TRUSTED_DOMAIN>.
+    """
+    try:
+        parts = urlsplit(url.strip())
+        port = parts.port
+    except ValueError:
+        return None
+    host = (parts.hostname or "").lower()
+    suffix = "." + Config.TRUSTED_DOMAIN
+    if (
+        not Config.TRUSTED_DOMAIN
+        or parts.scheme not in ("http", "https")
+        or parts.username is not None
+        or port is not None
+        or not host.endswith(suffix)
+    ):
+        return None
+    deployment = host[: -len(suffix)]
+    return deployment if deployment in Config.CREDENTIALS else None
+
+
+def trusted_url(url):
+    # type: (str) -> Optional[str]
+    """url over HTTPS if it is on a known deployment's host, else None."""
+    if not deployment_of(url):
+        return None
+    return urlunsplit(("https",) + tuple(urlsplit(url.strip())[1:]))
+
+
+def get_auth(url):
     # type: (str) -> Tuple[str, str]
-    """Get authentication credentials for given environment."""
-    deployment = env.split("://")[-1].split(".")[0]
-    dep_creds = Config.CREDENTIALS.get(deployment, {})
-    return (dep_creds.get("USER", ""), dep_creds.get("PASS", ""))
+    """Credentials for a URL that trusted_url returned."""
+    dep_creds = Config.CREDENTIALS[deployment_of(url)]
+    return (dep_creds["USER"], dep_creds["PASS"])
 
 
 def acquire_lock_with_timeout(
@@ -118,6 +154,11 @@ def trigger_col_sync(data):
     # type: (Tuple[str, str]) -> None
     """Trigger collection synchronization."""
     url, col = data
+    target = trusted_url(url)
+    if not target:
+        print("Not a known deployment, not syncing {} on: {}".format(col, url))
+        return
+    url = target
     col_url_hexdigest = hashlib.md5(
         "{}{}".format(url, col).encode("utf-8")
     ).hexdigest()
@@ -149,9 +190,7 @@ def trigger_col_sync(data):
         else:
             print(
                 "Unable to trigger collection sync on: {} for: {} "
-                "with auth: {} and due to {}".format(
-                    url, col, auth, response.status_code
-                )
+                "due to {}".format(url, col, response.status_code)
             )
             raise HTTPNotOKError(
                 "Request on {} for {} sync, got a {} HTTP status code. "

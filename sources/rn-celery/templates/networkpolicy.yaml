@@ -1,0 +1,91 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "appl.fullname" . }}-workers
+  labels:
+    {{- include "appl.labels" . | nindent 4 }}
+    app.kubernetes.io/component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "appl.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: celery
+  policyTypes:
+    - Ingress
+    - Egress
+  # the workers listen on no port
+  ingress: []
+  egress:
+    - ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.rabbitNS | default .Release.Namespace }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.rabbitPort | int }}
+    {{- if .Values.redis.enabled }}
+    - to:
+        {{- if .Values.redis.create }}
+        - podSelector:
+            matchLabels:
+              {{- include "appl.selectorLabels" . | nindent 14 }}
+              app.kubernetes.io/component: redis
+        {{- else }}
+        - namespaceSelector: {}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: 6379
+    {{- end }}
+    {{- with .Values.networkPolicy.webPorts }}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        {{- range . }}
+        - protocol: TCP
+          port: {{ . | int }}
+        {{- end }}
+    {{- end }}
+    {{- with .Values.networkPolicy.additionalEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- if and .Values.redis.enabled .Values.redis.create }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "appl.fullname" . }}-redis
+  labels:
+    {{- include "appl.labels" . | nindent 4 }}
+    app.kubernetes.io/component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "appl.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: redis
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "appl.selectorLabels" . | nindent 14 }}
+              app.kubernetes.io/component: celery
+        {{- with .Values.networkPolicy.redisExtraFrom }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: 6379
+  # Valkey makes no outbound connections
+  egress: []
+{{- end }}
+{{- end }}

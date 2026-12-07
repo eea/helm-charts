@@ -3,29 +3,38 @@ Define RabbitMQ host with namespace
 */}}
 {{- define "rabbit.hostname" -}}
 {{- if .Values.rabbitNS }}
-{{- printf "%s.%s.svc.cluster.local" .Values.rabbitHost .Values.rabbitNS | trunc 63 | trimSuffix "-" }}
+{{- printf "%s.%s.svc.cluster.local" .Values.rabbitHost .Values.rabbitNS }}
 {{- else }}
 {{- .Values.rabbitHost }}
 {{- end }}
 {{- end }}
 
 {{/*
-Handle multiple credential types
+The Secret with the broker URL and the deployments' credentials
+*/}}
+{{- define "appl.secretName" -}}
+{{- printf "%s-credentials" (include "appl.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+{{/*
+A worker's deployment credentials; call with (dict "root" $ "worker" $worker)
 */}}
 {{- define "worker.credentials" -}}
-{{- if .credentials }}
-{{- range $cred := .credentials }}
+{{- $secret := include "appl.secretName" .root }}
+{{- range $cred := .worker.credentials }}
+{{- if not (hasKey ($.root.Values.secrets | default dict) $cred.deployment) }}
+{{- fail (printf "worker %s: credentials deployment %q has no entry in secrets" $.worker.name $cred.deployment) }}
+{{- end }}
 - name: {{ $cred.envPrefix }}_{{ $cred.envName }}_USER
   valueFrom:
     secretKeyRef:
-      name: celery-platform-credentials
+      name: {{ $secret }}
       key: {{ $cred.deployment }}-user
 - name: {{ $cred.envPrefix }}_{{ $cred.envName }}_PASS
   valueFrom:
     secretKeyRef:
-      name: celery-platform-credentials
+      name: {{ $secret }}
       key: {{ $cred.deployment }}-pass
-{{- end }}
 {{- end }}
 {{- end }}
 

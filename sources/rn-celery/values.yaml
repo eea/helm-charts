@@ -1,5 +1,3 @@
-replicaCount: 1
-
 image:
   repository: eeacms/celery
   pullPolicy: IfNotPresent
@@ -10,21 +8,83 @@ imagePullSecrets: []
 nameOverride: ""
 fullnameOverride: ""
 
+# RabbitMQ broker. rabbitUser and rabbitPass are required; the chart keeps the
+# broker URL in its Secret.
 rabbitNS: ""
 rabbitHost: rabbitmq
-rabbitPass: "guest"
-rabbitUser: "guest"
+rabbitPort: 5672
+rabbitUser: ""
+rabbitPass: ""
+
+# The ping task (tasks/ping_task.py) only calls services on these hosts
+pingHosts:
+  - cr.eionet.europa.eu
+
+# The tasks send a deployment's credentials (secrets.<deployment>) only over
+# HTTPS to <deployment>.<trustedDomain>, e.g. cdr.eionet.europa.eu
+trustedDomain: eionet.europa.eu
+
+# Credentials of the Reportek deployments, used by the workers' credentials
+# lists: secrets.<deployment>.user / .pass
+secrets: {}
 
 redis:
   enabled: true
   host: celery-redis
   create: true
+  image:
+    repository: valkey/valkey
+    tag: 7.2.16-alpine
+    pullPolicy: IfNotPresent
+  # Valkey holds the task results and the locks, which all expire. maxmemory
+  # must stay below resources.limits.memory, so that Valkey evicts keys before
+  # the pod is OOM-killed. Empty: no limit set.
+  maxmemory: 384mb
+  maxmemoryPolicy: volatile-lru
   resources:
     requests:
       memory: 512Mi
     limits:
       memory: 512Mi
-  securityContext: {}
+  # The image's own user, enforced
+  podSecurityContext:
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 1000
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  livenessProbe:
+    tcpSocket:
+      port: redis
+    initialDelaySeconds: 5
+    periodSeconds: 10
+  readinessProbe:
+    tcpSocket:
+      port: redis
+    initialDelaySeconds: 5
+    periodSeconds: 10
+
+# Valkey takes no credentials, so only the workers may connect to it. The workers
+# accept no connections and may reach DNS, RabbitMQ, Valkey and any host on
+# webPorts (the Reportek deployments, the Content Registry, and PyPI when
+# requirements is set).
+networkPolicy:
+  enabled: true
+  webPorts:
+    - 80
+    - 443
+  # Extra rules for the workers' policy
+  additionalEgress: []
+  # More NetworkPolicy peers allowed to connect to Valkey
+  redisExtraFrom: []
 
 envVars:
   - name: RETRY_INTERVAL
@@ -32,14 +92,18 @@ envVars:
   - name: FWD_ENDPOINT
     value: "forwardState"
 
-constraints: |
-  nltk==3.4
-archiveExpiry: "31536000000"
+# Extra Python packages the image's entrypoint installs at every start, from
+# PyPI (pip requirements and constraints files). The image already has celery,
+# requests and redis.
+requirements: ""
+constraints: ""
+# Retries of a failed task or message, after which the message is archived
+# (the tasks read it as MAX_RETRIES). Archived messages are kept for 24 days,
+# the default of celery-message-consumer, fixed in the existing queues.
 maxRetries: "1000"
-requirements: |
-  nltk
-  requests
-  redis
+# Worker processes per pod; without it Celery starts one per CPU of the node,
+# whatever the pod's limits
+concurrency: 4
 
 workers:
   - name: ping
@@ -57,9 +121,43 @@ serviceAccount:
 
 podAnnotations: {}
 
-podSecurityContext: {}
+podSecurityContext:
+  seccompProfile:
+    type: RuntimeDefault
 
-securityContext: {}
+# The image's own user; its home (where the entrypoint writes tasks.py) and
+# /tmp are emptyDir volumes, the rest of the filesystem is read-only
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 500
+  runAsGroup: 500
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+# Asks the pod's worker to answer, through RabbitMQ: liveness waits 10 minutes
+# before restarting it, so that a broker outage does not restart every worker
+livenessProbe:
+  exec:
+    command:
+      - /bin/sh
+      - -c
+      - celery -A tasks inspect ping -t 10 -d celery@$HOSTNAME
+  initialDelaySeconds: 60
+  periodSeconds: 60
+  timeoutSeconds: 30
+  failureThreshold: 10
+readinessProbe:
+  exec:
+    command:
+      - /bin/sh
+      - -c
+      - celery -A tasks inspect ping -t 10 -d celery@$HOSTNAME
+  initialDelaySeconds: 15
+  periodSeconds: 30
+  timeoutSeconds: 30
 
 resources:
   requests:
