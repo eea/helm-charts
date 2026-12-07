@@ -27,12 +27,23 @@ timezone: "Europe/Copenhagen"
 
 # HTTP proxy, set as HTTP_PROXY/HTTPS_PROXY/NO_PROXY (upper and lower case) on both the
 # jenkins-slave container (shell steps, git) and the docker dind daemon (image pull/push).
-# Empty values render nothing. NO_PROXY must keep the cluster-internal names, otherwise
-# traffic to jenkins-master (master.url is a *.svc.cluster.local address) goes through the proxy.
+# Empty values render nothing.
+# The jenkins-slave-dind image (29.6-1254-2 or newer) also hands the proxy to the tools that do
+# not read these variables: docker client config.json (docker build RUN steps and docker run
+# containers), maven settings.xml, JAVA_TOOL_OPTIONS (JVM: swarm agent, tool installers,
+# sonar-scanner, maven), YARN_HTTP(S)_PROXY and the multiarch-builder buildx builder.
+# NO_PROXY must keep:
+#  - the cluster-internal names, otherwise traffic to jenkins-master (master.url is a
+#    *.svc.cluster.local address) goes through the proxy
+#  - the docker networks inside dind (172.16.0.0/12) and the pod/service networks
+#    (10.42.0.0/16,10.43.0.0/16 are the Rancher/RKE2 defaults, adjust to the cluster)
+#  - the short container names that test containers use to reach each other
+#    (e.g. --link ...:plone, http://backend:8080); short names cannot be wildcarded
+# CIDR ranges are dropped from the Java/maven nonProxyHosts list (not supported there).
 proxy:
   httpProxy: ""
   httpsProxy: ""
-  noProxy: "localhost,127.0.0.1,.svc,.cluster.local"
+  noProxy: "localhost,127.0.0.1,.svc,.cluster.local,172.16.0.0/12,10.42.0.0/16,10.43.0.0/16,plone,backend,frontend"
 
 # Extra environment variables for the jenkins-slave container
 extraEnv: []

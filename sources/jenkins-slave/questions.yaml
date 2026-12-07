@@ -34,8 +34,8 @@ questions:
     group: "Proxy Settings"
 
   - variable: proxy.noProxy
-    default: "localhost,127.0.0.1,.svc,.cluster.local"
-    description: "Comma-separated hosts/domains that bypass the proxy; keep cluster-internal names"
+    default: "localhost,127.0.0.1,.svc,.cluster.local,172.16.0.0/12,10.42.0.0/16,10.43.0.0/16,plone,backend,frontend"
+    description: "Comma-separated hosts/domains/CIDRs that bypass the proxy; keep cluster-internal names, the dind docker networks (172.16.0.0/12), the pod/service CIDRs and the short container names used by tests (plone, backend, frontend)"
     type: string
     required: false
     label: No Proxy
