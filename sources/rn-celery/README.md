@@ -173,6 +173,9 @@ workers:
 
 ## Releases
 
+### Version 0.3.0 - 07 December 2026
+- Send deployment credentials only to their own hosts, limit pings to pingHosts, broker credentials in a Secret, non-root read-only workers on eeacms/celery 5.7-1.0 with capped concurrency, maxRetries reaching the tasks, Valkey 7.2.16, network policies [Olimpiu Rob - [`a340cd408`](https://github.com/eea/helm-charts/commit/a340cd40818b1f203b7826d79d6d74a9a58e4d00)]
+
 ### Version 0.3.0
 - `rabbitUser` and `rabbitPass` are required; the broker URL is kept in a Secret
 - The Secret is named after the release: `<release fullname>-credentials`
