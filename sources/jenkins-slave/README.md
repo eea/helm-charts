@@ -1,5 +1,8 @@
 # Releases
 
+### Version 0.8.0 - 07 December 2026
+- Upgrade client version 29.6-1258, fix proxy [valentinab25 - [`47cb50fb5`](https://github.com/eea/helm-charts/commit/47cb50fb563f2d159229cdf4c80735538a212ad2)]
+
 ### Version 0.7.2 - 04 December 2026
 - Add proxy [valentinab25 - [`aec09d419`](https://github.com/eea/helm-charts/commit/aec09d41929ff37d3d565f2e7740f9ede67265a6)]
 
