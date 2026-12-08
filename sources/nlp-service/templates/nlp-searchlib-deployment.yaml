@@ -17,6 +17,7 @@ spec:
         {{- include "nlp-service.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: nlp-searchlib
     spec:
+      {{- include "nlp-service.podSecurityContext" (dict "root" . "component" "nlp-searchlib") | nindent 6 }}
       initContainers:
       {{- if and .Values.persistence.nlpcache.enabled .Values.nlpSearchlib.cacheSetup.enabled }}
       - name: cache-setup
@@ -58,9 +59,7 @@ spec:
         - name: nlpcache
           mountPath: /root/.cache
         securityContext:
-          runAsNonRoot: false
-          allowPrivilegeEscalation: false
-          readOnlyRootFilesystem: false
+          {{- include "nlp-service.containerSecurityContext" (dict "root" . "component" "nlp-searchlib") | nindent 10 }}
       {{- end }}
       containers:
       - name: nlp-searchlib
@@ -102,9 +101,7 @@ spec:
             memory: {{ .Values.nlpSearchlib.resources.requests.memory | quote }}
             cpu: {{ .Values.nlpSearchlib.resources.requests.cpu | quote }}
         securityContext:
-          runAsNonRoot: false
-          allowPrivilegeEscalation: false
-          readOnlyRootFilesystem: false
+          {{- include "nlp-service.containerSecurityContext" (dict "root" . "component" "nlp-searchlib") | nindent 10 }}
       volumes:
       {{- if .Values.persistence.nlpcache.enabled }}
       - name: nlpcache

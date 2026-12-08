@@ -163,9 +163,12 @@ tika:
 # values.01prod.yaml turns it on and adopts the live objects.
 scrubber:
   enabled: false
+  # 01prod runs the gem-baked image (no internet egress needed at container
+  # start; the ruby:3.2-alpine + runtime bundle install variant crashloops on
+  # clusters without pod-to-internet egress).
   image:
-    repository: ruby
-    tag: 3.2-alpine
+    repository: eeacms/nlp-service
+    tag: scrubber-v0.0.1
   replicaCount: 1
   # ES endpoint the proxy forwards to (service name in this namespace).
   backendHost: es-master
@@ -193,6 +196,60 @@ scrubber:
   #   targetPort: 9292
   #   loadBalancerIP: 10.50.7.46
   #   keep: true
+
+# Network policies (see templates/networkpolicy.yaml). Requires a CNI that
+# enforces them (Calico/Cilium; both 01prod and 01dev run RKE2/Calico).
+# Default OFF so existing deployments are untouched (enabling it adds
+# policy objects; it does not change the pods, but it DOES start
+# restricting their traffic).
+networkPolicy:
+  enabled: false
+  # In-cluster ingress controller pods allowed on the service ports
+  # (namespace: any, pods matching this label). No controller runs on
+  # 01prod/01dev — traffic arrives via the MetalLB VIPs — but the rule
+  # keeps the chart portable.
+  ingressControllerPodSelector:
+    k8s-app: ingress-nginx
+  # RFC1918 ranges allowed to reach the scrubber's LoadBalancer VIPs.
+  # MetalLB L2 mode forwards with the original client source IP, so
+  # internal clients appear with their own (private) IPs.
+  internalRanges:
+    - 10.0.0.0/8
+    - 172.16.0.0/12
+    - 192.168.0.0/16
+  # Egress peer selectors. Flat label maps — the templates wrap them in a
+  # LabelSelector `matchLabels` (a bare `podSelector: {app: x}` is an invalid
+  # LabelSelector and the API silently drops the unknown field).
+  esPodSelector:
+    app: es-master
+  airflowWebserverPodSelector:
+    app.kubernetes.io/component: airflow-webserver
+
+# Container hardening applied to every container in the chart.
+# Baseline (always rendered, even with enabled=false): runAsNonRoot=false,
+# allowPrivilegeEscalation=false, writable root filesystem.
+# When enabled, additionally: pod-level seccomp profile (RuntimeDefault)
+# and capabilities drop ALL. The images ship without a non-root user, so
+# runAsNonRoot stays false — flipping it requires rebuilt images (separate
+# task). Enabling changes pod specs, so flip it as a planned change.
+#
+  # components.<name>: per-component switch for the full layer (seccomp +
+  # capability drop). Set a component to false to keep it on the baseline —
+  # for workloads that cannot roll in the target environment (a spec change
+  # rolls the pod; see docs/01prod-ai-lab-drift.md §8). The NetworkPolicy
+  # protection applies to the component either way (policies do not roll
+  # pods). Note: the scrubber renders NO securityContext at all when opted
+  # out, so its pod spec is unchanged and the pod does not roll.
+securityContext:
+  enabled: true
+  seccompProfile: "RuntimeDefault"
+  dropAllCapabilities: true
+  readOnlyRootFilesystem: false
+  components:
+    nlp-searchlib: true
+    tika: true
+    rsync: true
+    scrubber: true
 
 persistence:
   # Policy: volumes are ALWAYS kept on uninstall (per-PVC `retain: true` as well).

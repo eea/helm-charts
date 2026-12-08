@@ -41,6 +41,7 @@ spec:
       labels:
         app: scrubber-app
     spec:
+      {{- include "nlp-service.podSecurityContext" (dict "root" . "component" "scrubber") | nindent 6 }}
       containers:
       - name: scrubber-app
         image: {{ .Values.scrubber.image.repository }}:{{ .Values.scrubber.image.tag }}
@@ -57,17 +58,8 @@ spec:
           value: "production"
         - name: UPSTREAM_METHOD
           value: "POST"
-        command: ["/bin/sh"]
-        args:
-        - -c
-        - |
-          apk add --no-cache build-base
-          mkdir -p /tmp/app
-          cp /app-source/* /tmp/app/
-          cd /tmp/app
-          bundle install
-          bundle exec puma -p 9292 -e production config.ru
-        workingDir: /tmp/app
+        command: ["bundle", "exec", "puma", "-p", "9292", "-e", "production", "config.ru"]
+        workingDir: /app
         livenessProbe:
           httpGet:
             path: /health
@@ -90,14 +82,10 @@ spec:
           successThreshold: 1
         resources:
           {{- toYaml .Values.scrubber.resources | nindent 10 }}
-        volumeMounts:
-        - name: app-source
-          mountPath: /app-source
-      volumes:
-      - name: app-source
-        configMap:
-          name: scrubber-app-source
-          defaultMode: 420
+        {{- if eq (include "nlp-service.secctxEnabledFor" (dict "root" . "component" "scrubber")) "true" }}
+        securityContext:
+          {{- include "nlp-service.containerSecurityContext" (dict "root" . "component" "scrubber") | nindent 10 }}
+        {{- end }}
 ---
 apiVersion: v1
 kind: Service

@@ -49,3 +49,65 @@ Selector labels
 app.kubernetes.io/name: {{ include "nlp-service.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
+
+{{/*
+Pod-level seccomp profile (emitted only when the securityContext layer is
+enabled for this component).
+Pass: (dict "root" . "component" "<name>")
+*/}}
+{{- define "nlp-service.podSecurityContext" -}}
+{{- $sc := .root.Values.securityContext -}}
+{{- $on := $sc.enabled }}
+{{- if hasKey $sc.components .component }}
+{{- $on = and $sc.enabled (index $sc.components .component) }}
+{{- end }}
+{{- if $on }}
+securityContext:
+  seccompProfile:
+    type: {{ $sc.seccompProfile }}
+{{- end }}
+{{- end }}
+
+{{/*
+Container-level security context, shared by every container in the chart
+(nlp-searchlib incl. its init container, tika, rsync, scrubber).
+
+Baseline (always rendered, for every component): runAsNonRoot=false, no
+privilege escalation, writable root filesystem. The images ship without a
+non-root user and run as root, so runAsNonRoot stays false — flipping it
+requires rebuilt images (a separate task).
+
+When the layer is enabled for the component, additionally: drop ALL
+capabilities, and a read-only root filesystem when
+securityContext.readOnlyRootFilesystem.
+
+Per-component opt-out (securityContext.components.<name>: false) keeps a
+workload on the baseline only — for components that cannot roll in the
+target environment (a spec change rolls the pod; e.g. the scrubber while
+the cluster has no pod-to-internet egress — see the 01prod drift doc §8).
+Pass: (dict "root" . "component" "<name>")
+*/}}
+{{- define "nlp-service.secctxEnabledFor" -}}
+{{- $sc := .root.Values.securityContext -}}
+{{- $on := $sc.enabled }}
+{{- if hasKey $sc.components .component }}
+{{- $on = and $sc.enabled (index $sc.components .component) }}
+{{- end }}
+{{- if $on }}true{{ end }}
+{{- end }}
+
+{{- define "nlp-service.containerSecurityContext" -}}
+{{- $sc := .root.Values.securityContext -}}
+{{- $on := $sc.enabled }}
+{{- if hasKey $sc.components .component }}
+{{- $on = and $sc.enabled (index $sc.components .component) }}
+{{- end }}
+runAsNonRoot: false
+allowPrivilegeEscalation: false
+readOnlyRootFilesystem: {{ and $on ($sc.readOnlyRootFilesystem | default false) }}
+{{- if and $on ($sc.dropAllCapabilities | default true) }}
+capabilities:
+  drop:
+  - ALL
+{{- end }}
+{{- end }}

@@ -475,6 +475,49 @@ questions:
   group: "Persistence"
   show_if: "persistence.nlpServiceSrc.enabled=true"
 
+# Security Configuration
+- variable: networkPolicy.enabled
+  label: "Enable Network Policies"
+  description: "Render per-workload NetworkPolicies (ingress allow-lists + scoped egress). Requires a policy-enforcing CNI (Calico/Cilium). Enabling starts restricting pod traffic — do it as a planned change."
+  type: boolean
+  default: false
+  group: "Security"
+
+- variable: securityContext.enabled
+  label: "Enable Security Context Hardening"
+  description: "Add pod seccomp profile (RuntimeDefault) and capabilities drop ALL to all containers. The baseline (no privilege escalation, non-root=false) is always applied. Changes pod specs, so pods roll."
+  type: boolean
+  default: true
+  group: "Security"
+
+- variable: securityContext.seccompProfile
+  label: "Seccomp Profile"
+  description: "Pod-level seccomp profile type"
+  type: enum
+  default: "RuntimeDefault"
+  options:
+    - "RuntimeDefault"
+    - "Localhost"
+    - "Unconfined"
+  group: "Security"
+  show_if: "securityContext.enabled=true"
+
+- variable: securityContext.dropAllCapabilities
+  label: "Drop All Capabilities"
+  description: "Drop all Linux capabilities from every container"
+  type: boolean
+  default: true
+  group: "Security"
+  show_if: "securityContext.enabled=true"
+
+- variable: securityContext.readOnlyRootFilesystem
+  label: "Read-only Root Filesystem"
+  description: "Mount the container root filesystem read-only. Off by default: the images write to /tmp and other root-fs paths and break when read-only."
+  type: boolean
+  default: false
+  group: "Security"
+  show_if: "securityContext.enabled=true"
+
 # Ingress Configuration
 - variable: ingress.enabled
   label: "Enable Ingress"

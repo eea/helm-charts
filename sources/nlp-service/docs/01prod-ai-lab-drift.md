@@ -703,3 +703,158 @@ the real SSR route is POST and cannot be an httpGet probe). Fix is layered:
    long-term uid alignment of the airflow pods (`AIRFLOW_UID/GID=1000`) would
    make the init chown redundant but is a bigger change (whole airflow stack
    rolls) — parked.
+
+## 8. Follow-up: security hardening — securityContext + NetworkPolicy, chart 0.2.0 (2026-12-08)
+
+Requested together with the 01prod upgrade (cutover to the synced chart): add
+container security contexts and NetworkPolicies to the nlp-service chart.
+
+### 8.1 Findings from the live clusters (2026-12-08)
+
+- 01prod and 01dev both run **RKE2 + Calico** (helm-installed) — NetworkPolicy
+  is enforced on both.
+- **No in-cluster ingress controller exists on either cluster.** Both DNS
+  names (`nlp-service.ai-lab-aws.eea.europa.eu`,
+  `nlp-internal.ai-lab-aws.eea.europa.eu`) resolve to **10.50.7.58**, the
+  `elastic-lb` LoadBalancer VIP (MetalLB, pool `01prod-pool`, L2 mode). The
+  in-cluster Ingress object (incl. its `whitelist-source-range` annotation and
+  the `scrubber-app-service:80` backend override) is vestigial — kept in the
+  chart for portability, no controller applies it.
+- MetalLB L2 forwards with the **original client source IP preserved**, so
+  LB clients appear as their own internal (RFC1918) IPs.
+- Pod labels (egress peers): es-master pods `app: es-master`; airflow
+  webserver pods `app.kubernetes.io/component: airflow-webserver`;
+  nlp pods `app.kubernetes.io/name: nlp-service` + component label.
+- Scrubber `airflow_internal` host routing →
+  `airflow-indexer-es8-airflow-indexer-es8-airflow-webserver:8080` (egress
+  rule needed); default/`es_internal` routing → `es-master:9200`.
+- In 01prod nothing routes to `nlp-searchlib:8000` (all user traffic goes
+  through the scrubber VIPs); the 8000 allow list (this namespace +
+  ingress-controller pods) covers dev/other environments and internal
+  service-to-service callers.
+- **The internal MetalLB LB stays exactly as it is** (owner constraint): no
+  Service/VIP changes from this work. The chart creates none, and the
+  scrubber netpol ingress allows clients by RFC1918 source ipBlocks (L2
+  preserves source IPs), so the existing VIPs keep working untouched.
+- **No pod-to-internet egress on either cluster (verified 2026-12-08 from
+  netpol-free test pods):** DNS resolves (Fastly/AWS names), but TCP 443 to
+  external IPs (alpine CDN, rubygems.org, S3, docker.io) times out on both
+  01prod and 01dev. Image pulls still work (node-side, different path).
+  Consequence: a pod whose *startup* needs the internet (the scrubber:
+  `apk add build-base` + `bundle install` at container start) cannot boot
+  fresh today on either cluster. (Container image pulls still succeed —
+  node-side registry access is a different path than pod egress.)
+   Cluster-level egress gap — flag to ops; it also blocks any future
+   multi-GB cache/model re-download from S3.
+   **Correction (see §8.5):** the scrubber running in 01prod is a
+   gem-baked image — no `apk`/`bundle` at startup — so this gap does NOT
+   block it. Only the 01dev variant (ruby:3.2-alpine) needs egress at boot.
+
+### 8.2 What changed (chart 0.2.0)
+
+1. `templates/networkpolicy.yaml` (new, gated on `networkPolicy.enabled`,
+   default **false**):
+   - `nlp-searchlib`: ingress 8000 from this namespace + ingress-controller
+     pods; egress DNS, es-master:9200, tika:9998, 443/any (cache + models).
+   - `tika`: ingress 9998 from nlp-searchlib pods only; egress DNS only.
+   - `rsync`: deny-all ingress (interactive utility; kubectl exec is
+     node-local and unaffected); egress unrestricted.
+   - `scrubber-app` (rendered when `scrubber.enabled`): ingress 9292 from
+     this namespace, ingress-controller pods, and RFC1918 ipBlocks
+     (`networkPolicy.internalRanges`) for the MetalLB VIP clients; egress
+     DNS, es-master:9200, airflow-webserver:8080, 443/any (apk + bundle
+     install at pod start).
+ 2. Container hardening (`securityContext.*`, default **enabled: true**):
+    baseline always rendered (runAsNonRoot=false, allowPrivilegeEscalation=
+    false, writable rootfs) + when enabled: pod seccomp
+    `RuntimeDefault` and `capabilities: drop [ALL]` on every container
+    (nlp-searchlib incl. cache-setup init, tika, rsync, scrubber).
+    runAsNonRoot stays false — the images ship no non-root user; flipping
+    needs rebuilt images (separate task). `readOnlyRootFilesystem` offered
+    (default false — the images write to /tmp and break read-only).
+    `securityContext.components.<name>` (default true) opts one component
+    out of the full layer — a spec change rolls the pod, so a component
+    that cannot boot fresh in the target environment stays on the baseline
+    (see the scrubber below). Note: the gate uses `hasKey`, not
+    `| default true` (sprig treats explicit `false` as empty).
+  3. `values.01prod.yaml` (on disk, gitignored): `networkPolicy.enabled: true`,
+     `securityContext.enabled: true` (all four components take the full
+     layer — the earlier `components.scrubber: false` opt-out was based on a
+     wrong assumption and was removed, §8.5), and
+     `nlpSearchlib.cacheSetup.skipIfPresent: true` (the cache PVC outlives
+     pod restarts; avoids re-pulling the multi-GB archive on every roll).
+4. `questions.yaml`: Security group (netpol/secctx toggles).
+5. Chart 0.1.0 → 0.2.0 (appVersion unchanged, v0.0.63).
+
+### 8.3 Verification (2026-12-08)
+
+- `helm lint` 0 failures; `helm template` checked with netpol/secctx on,
+  off, and with `components.scrubber: false` (scrubber renders baseline
+  only, no seccomp/cap-drop; the other three keep the full layer).
+- 01prod server-side dry-run with values.01prod.yaml: PASSED (all four
+  NetworkPolicies validated against the live API, would be rev 18).
+- 01dev/ailab live rehearsal (release rev 4, netpol + secctx + scrubber
+  enabled): all four NetworkPolicies applied; tika, rsync and nlp-searchlib
+  rolled clean (cache-setup skipped the download: "Cache already present");
+  the new scrubber pod crashloops at `apk add` (TLS error) because of the
+  missing pod egress (§8.1) — expected; the old scrubber pod kept serving
+  (RollingUpdate). Negative/positive connectivity tests are pending until
+  the egress gap is understood (a netpol-free test pod showed the same
+  timeouts, so the block is cluster-level, not from the policies).
+
+### 8.4 Rollout notes
+
+- Enabling `networkPolicy.enabled` does not roll pods (policy objects only),
+  but starts restricting traffic. With the 01prod values,
+  `securityContext.enabled: true` rolls **all four** pods (nlp-searchlib,
+  tika, rsync, scrubber) — the scrubber now takes the full layer too (§8.5),
+  and it is safe to roll because the baked image needs no egress at boot.
+  Plan the cutover as a maintenance window anyway
+  (searchlib roll = app restart).
+- nlp-searchlib restart re-runs the cache-setup init; with
+  `skipIfPresent: true` (01prod values) the existing cache volume is kept
+  and no re-download happens.
+- If a workload breaks after enabling the policies, the fix is to add the
+  missing peer to `templates/networkpolicy.yaml` — nothing else changes.
+
+### 8.5 Corrections found during the 01dev rehearsal (rev 4 → 6, 2026-12-08)
+
+Three defects were found and fixed after the first rehearsal (rev 4):
+
+1. **Scrubber implementation mismatch.** The chart shipped the
+   ruby:3.2-alpine + runtime `apk`/`bundle` variant, but 01prod runs a
+   **gem-baked** image: `eeacms/nlp-service:scrubber-v0.0.1`, command
+   `bundle exec puma -p 9292 -e production config.ru`, workingDir `/app`,
+   no configMap. The chart was corrected to match (values.yaml image,
+   scrubber.yaml command/workingDir, configMap volume removed). The baked
+   image needs no internet at boot, so the §8.1 egress gap is not a
+   blocker for it — the `components.scrubber: false` opt-out (added on the
+   wrong assumption) was removed from values.01prod.yaml.
+2. **Pod-level seccomp was silently dropped.** The
+   `nlp-service.podSecurityContext` helper rendered `seccompProfile:` at
+   pod top level, missing the `securityContext:` key — the API server
+   silently discarded the invalid field, so NO pod had a seccomp profile
+   in any earlier render (the passing 01prod dry-run gave false comfort).
+   Fixed in `_helpers.tpl`; all four deployments now render pod-level
+   `securityContext.seccompProfile: RuntimeDefault` (verified by render).
+3. **NetworkPolicy selectors were silently stripped.** The egress/ingress
+   peer selectors were rendered as direct label maps
+   (`podSelector: {app: es-master}`) — not a valid `LabelSelector` (which
+   only accepts `matchLabels`/`matchExpressions`). On create the API server
+   lenient-decoded and **dropped the unknown fields**, leaving
+   `podSelector: {}` (allow-all) in the live objects, while `helm get
+   manifest` still showed the intended labels — the divergence that looked
+   like a cluster mutation mystery. `kubectl apply` of the same manifest
+   fails loudly (strict decoding). Fixed by wrapping all three value-driven
+   selectors in `matchLabels:` in the template; the live 01dev policies
+   now match the rendered manifests byte-for-byte.
+
+Final state after rev 6 (01dev/ailab): all four pods 1/1 Running with the
+full layer (pod seccomp RuntimeDefault + cap drop ALL); e2e connectivity
+verified — searchlib → tika:9998 and → elastic:9200 succeed (app loaded its
+ES-backed stores at boot); unlabeled test pod → tika (pod IP and service)
+is blocked (timeout); baked scrubber pod boots in ~50 s with no egress and
+`/health` = `{"status":"healthy","proxy":"active"}`; the live-patched
+`nodeSelector` pinning nlp-searchlib to `01dev-w13.pdmz.eea` survived the
+helm 3-way merge (kept, see node issue above). 01prod server-side dry-run
+with the final chart: PASSED (`pending-upgrade`).
