@@ -27,18 +27,12 @@ storage:
   reclaimPolicy: "Retain"  # Retain, Delete, or Recycle
 
 image:
-  cerebro: eeacms/cerebro:0.9.4
   elastic: eeacms/elastic:8
   esclusterhealth: eeacms/esclusterhealth:1.1
   elkKibana: eeacms/elk-kibana:8.1.0
   alpineSysctl: rawmind/alpine-sysctl:0.1
 
 resources:
-  cerebro:
-    limits:
-      memory: 1Gi
-    requests:
-      memory: 256Mi
   elasticData:
     limits:
       memory: 10Gi
@@ -80,13 +74,6 @@ security:
   kibanaSystemPassword: ""
 
 environment:
-  cerebro:
-    BASIC_AUTH_PWD: admin
-    BASIC_AUTH_USER: admin
-    CEREBRO_SECRET: 'CHANGE_THIS'
-    ELASTIC_URL: http://es-master:9200
-    CEREBRO_PORT: "9000"
-    TZ: Europe/Copenhagen
   elasticData:
     ES_JAVA_OPTS: -Xms4096m -Xmx4096m
     TZ: Europe/Copenhagen
@@ -169,22 +156,6 @@ ingresses:
             pathType: Prefix
             service: kibana
             port: 5601
-    tls:
-      enabled: false
-      secretName: ""
-      hosts: []
-  - name: cerebro
-    enabled: false
-    className: "nginx"
-    annotations:
-      nginx.ingress.kubernetes.io/whitelist-source-range: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
-    hosts:
-      - host: elastic8-cerebro.ai-lab-aws.eea.europa.eu
-        paths:
-          - path: /
-            pathType: Prefix
-            service: cerebro
-            port: 9000
     tls:
       enabled: false
       secretName: ""
