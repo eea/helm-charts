@@ -762,8 +762,9 @@ container security contexts and NetworkPolicies to the nlp-service chart.
    - `scrubber-app` (rendered when `scrubber.enabled`): ingress 9292 from
      this namespace, ingress-controller pods, and RFC1918 ipBlocks
      (`networkPolicy.internalRanges`) for the MetalLB VIP clients; egress
-     DNS, es-master:9200, airflow-webserver:8080, 443/any (apk + bundle
-     install at pod start).
+     DNS, es-master:9200, airflow-webserver:8080 (the gem-baked image is a
+      pure proxy — no 443/anywhere; that rule belonged to the old
+      runtime-install variant).
  2. Container hardening (`securityContext.*`, default **enabled: true**):
     baseline always rendered (runAsNonRoot=false, allowPrivilegeEscalation=
     false, writable rootfs) + when enabled: pod seccomp

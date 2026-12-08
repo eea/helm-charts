@@ -5,8 +5,8 @@
 # Model:
 # - Ingress is allow-listed per workload; anything not listed is denied.
 # - Egress keeps DNS plus the endpoints each workload actually talks to,
-#   plus HTTPS (443) where the app has broad outbound needs (model cache
-#   download, package installs).
+#   plus HTTPS (443) where the app has broad outbound needs (searchlib
+#   model-cache / model downloads).
 # - On 01prod/01dev there is NO in-cluster ingress controller: user traffic
 #   arrives at the MetalLB VIPs (L2 mode), which forward with the original
 #   client source IP preserved. The scrubber therefore allows the RFC1918
@@ -178,9 +178,8 @@ spec:
     ports:
     - port: 8080
       protocol: TCP
-  # HTTPS anywhere: apk + bundle install at pod start
-  - ports:
-    - port: 443
-      protocol: TCP
+  # No 443/anywhere: the prod scrubber image is gem-baked and a pure proxy
+  # (ES + airflow backends only); the old apk/bundle install rule belonged
+  # to the runtime-install variant and is gone with it.
 {{- end }}
 {{- end }}
