@@ -1,0 +1,147 @@
+{{- if .Values.scrubber.enabled }}
+# Scrubber app: a thin Ruby proxy in front of Elasticsearch that strips
+# sensitive keys from responses before they leave the cluster. The app source
+# lives in files/scrubber/ and is mounted as a ConfigMap.
+#
+# Ownership note: in 01prod these objects were created manually (no Helm
+# labels). Enabling this block makes the nlp-service release own them; the
+# upgrade adopts the existing objects because name/selector/spec match.
+#
+# LoadBalancer IP note: the LB services MUST pin loadBalancerIP to the IP
+# already allocated in the environment (see values.01prod.yaml). A plain
+# spec-identical render keeps the object untouched; the pin additionally
+# guarantees the same IP comes back if the service is ever deleted and
+# recreated (uninstall/reinstall, name change, ...).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: scrubber-app-source
+  labels:
+    {{- include "nlp-service.labels" . | nindent 4 }}
+data:
+  Gemfile: {{ .Files.Get "files/scrubber/Gemfile" | quote }}
+  config.ru: {{ .Files.Get "files/scrubber/config.ru" | quote }}
+  scrub_keys.json: {{ .Files.Get "files/scrubber/scrub_keys.json" | quote }}
+  scrubber_app.rb: {{ .Files.Get "files/scrubber/scrubber_app.rb" | quote }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scrubber-app
+  labels:
+    {{- include "nlp-service.labels" . | nindent 4 }}
+    app: scrubber-app
+spec:
+  replicas: {{ .Values.scrubber.replicaCount }}
+  selector:
+    matchLabels:
+      app: scrubber-app
+  template:
+    metadata:
+      labels:
+        app: scrubber-app
+    spec:
+      containers:
+      - name: scrubber-app
+        image: {{ .Values.scrubber.image.repository }}:{{ .Values.scrubber.image.tag }}
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 9292
+          protocol: TCP
+        env:
+        - name: BACKEND_HOST
+          value: {{ .Values.scrubber.backendHost | quote }}
+        - name: BACKEND_PORT
+          value: {{ .Values.scrubber.backendPort | quote }}
+        - name: RACK_ENV
+          value: "production"
+        - name: UPSTREAM_METHOD
+          value: "POST"
+        command: ["/bin/sh"]
+        args:
+        - -c
+        - |
+          apk add --no-cache build-base
+          mkdir -p /tmp/app
+          cp /app-source/* /tmp/app/
+          cd /tmp/app
+          bundle install
+          bundle exec puma -p 9292 -e production config.ru
+        workingDir: /tmp/app
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 9292
+            scheme: HTTP
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 1
+          failureThreshold: 3
+          successThreshold: 1
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 9292
+            scheme: HTTP
+          initialDelaySeconds: 30
+          periodSeconds: 5
+          timeoutSeconds: 1
+          failureThreshold: 3
+          successThreshold: 1
+        resources:
+          {{- toYaml .Values.scrubber.resources | nindent 10 }}
+        volumeMounts:
+        - name: app-source
+          mountPath: /app-source
+      volumes:
+      - name: app-source
+        configMap:
+          name: scrubber-app-source
+          defaultMode: 420
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: scrubber-app-service
+  labels:
+    {{- include "nlp-service.labels" . | nindent 4 }}
+    app: scrubber-app
+spec:
+  type: ClusterIP
+  selector:
+    app: scrubber-app
+  ports:
+  - name: http
+    protocol: TCP
+    port: {{ .Values.scrubber.servicePort }}
+    targetPort: 9292
+{{- range .Values.scrubber.loadBalancers }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .name }}
+  labels:
+    {{- include "nlp-service.labels" $ | nindent 4 }}
+    app: scrubber-app
+  {{- if .keep | default true }}
+  # The LoadBalancer IP is externally visible state: never let a helm
+  # uninstall delete/recreate this service (recreation risks the IP moving).
+  # Override with keep: false on an entry to opt out.
+  annotations:
+    "helm.sh/resource-policy": keep
+  {{- end }}
+spec:
+  type: LoadBalancer
+  {{- if .loadBalancerIP }}
+  loadBalancerIP: {{ .loadBalancerIP }}
+  {{- end }}
+  selector:
+    app: scrubber-app
+  ports:
+  - name: http
+    protocol: TCP
+    port: {{ .port }}
+    targetPort: {{ .targetPort }}
+{{- end }}
+{{- end }}

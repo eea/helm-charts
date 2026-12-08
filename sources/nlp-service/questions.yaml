@@ -3,254 +3,538 @@ categories:
 - AI/ML
 
 questions:
-- variable: namespace.create
-  default: true
-  description: "Create the namespace?"
+# Global Configuration
+- variable: global.nodeSelector.enabled
+  label: "Enable Node Selector"
+  description: "Schedule pods on nodes carrying the ReservedFor label (AILab-dedicated pools)"
   type: boolean
-  label: Create Namespace
-  group: "Namespace Configuration"
-
-- variable: namespace.name
-  default: "nlp-service"
-  description: "Namespace name"
-  type: string
-  label: Namespace Name
-  group: "Namespace Configuration"
-
-- variable: nlpSearchlib.image.tag
-  default: "v0.0.63"
-  description: "Image tag for NLP Service"
-  type: string
-  label: NLP Service Image Tag
-  group: "Container Configuration"
-
-- variable: nlpSearchlib.replicaCount
-  default: 1
-  description: "Number of NLP Service replicas"
-  type: int
-  label: NLP Service Replicas
-  group: "Container Configuration"
-  min: 1
-  max: 10
-
-- variable: nlpSearchlib.resources.requests.memory
-  default: "4Gi"
-  description: "Memory request for NLP Service"
-  type: string
-  label: Memory Request
-  group: "Resource Configuration"
-
-- variable: nlpSearchlib.resources.requests.cpu
-  default: "1000m"
-  description: "CPU request for NLP Service"
-  type: string
-  label: CPU Request
-  group: "Resource Configuration"
-
-- variable: nlpSearchlib.resources.limits.memory
-  default: "8Gi"
-  description: "Memory limit for NLP Service"
-  type: string
-  label: Memory Limit
-  group: "Resource Configuration"
-
-- variable: nlpSearchlib.resources.limits.cpu
-  default: "2000m"
-  description: "CPU limit for NLP Service"
-  type: string
-  label: CPU Limit
-  group: "Resource Configuration"
-
-- variable: nlpSearchlib.sharedMemory.enabled
-  default: true
-  description: "Enable shared memory for NVIDIA/PyTorch"
-  type: boolean
-  label: Enable Shared Memory
-  group: "Resource Configuration"
-
-- variable: nlpSearchlib.sharedMemory.size
-  default: "2Gi"
-  description: "Shared memory size"
-  type: string
-  label: Shared Memory Size
-  group: "Resource Configuration"
-  show_if: "nlpSearchlib.sharedMemory.enabled=true"
-
-- variable: persistence.nlpcache.enabled
-  default: true
-  description: "Enable persistent volume for NLP cache"
-  type: boolean
-  label: Enable NLP Cache Persistence
-  group: "Storage Configuration"
-
-- variable: persistence.nlpcache.size
-  default: "10Gi"
-  description: "Size of NLP cache persistent volume"
-  type: string
-  label: NLP Cache Volume Size
-  group: "Storage Configuration"
-  show_if: "persistence.nlpcache.enabled=true"
-
-- variable: persistence.nlpcache.storageClass
-  default: "local-path"
-  description: "Storage class for NLP cache"
-  type: storageclass
-  label: NLP Cache Storage Class
-  group: "Storage Configuration"
-  show_if: "persistence.nlpcache.enabled=true"
-
-- variable: persistence.nlplogs.enabled
-  default: true
-  description: "Enable persistent volume for NLP logs"
-  type: boolean
-  label: Enable NLP Logs Persistence
-  group: "Storage Configuration"
-
-- variable: persistence.nlplogs.size
-  default: "5Gi"
-  description: "Size of NLP logs persistent volume"
-  type: string
-  label: NLP Logs Volume Size
-  group: "Storage Configuration"
-  show_if: "persistence.nlplogs.enabled=true"
-
-- variable: ingress.enabled
-  default: true
-  description: "Enable ingress"
-  type: boolean
-  label: Enable Ingress
-  group: "Network Configuration"
-
-- variable: ingress.className
-  default: "nginx"
-  description: "Ingress class name"
-  type: string
-  label: Ingress Class Name
-  group: "Network Configuration"
-  show_if: "ingress.enabled=true"
-
-- variable: ingress.hosts[0].host
-  default: "nlp_internal.ai-lab-aws.eea.europa.eu"
-  description: "Hostname for the ingress"
-  type: hostname
-  label: Ingress Hostname
-  group: "Network Configuration"
-  show_if: "ingress.enabled=true"
-
-- variable: ingress.tls.enabled
   default: false
-  description: "Enable TLS for ingress"
-  type: boolean
-  label: Enable TLS
-  group: "TLS Configuration"
-  show_if: "ingress.enabled=true"
-
-- variable: ingress.tls.secretName
-  default: ""
-  description: "Name of the TLS secret"
-  type: string
-  label: TLS Secret Name
-  group: "TLS Configuration"
-  show_if: "ingress.tls.enabled=true"
-
-- variable: ingress.tls.hosts[0]
-  default: ""
-  description: "TLS hostname (should match ingress hostname)"
-  type: hostname
-  label: TLS Hostname
-  group: "TLS Configuration"
-  show_if: "ingress.tls.enabled=true"
-
-- variable: tika.enabled
-  default: true
-  description: "Enable Apache Tika service"
-  type: boolean
-  label: Enable Tika Service
-  group: "Services Configuration"
-
-- variable: tika.image.tag
-  default: "2.3.0-full"
-  description: "Apache Tika image tag"
-  type: string
-  label: Tika Image Tag
-  group: "Services Configuration"
-  show_if: "tika.enabled=true"
-
-- variable: rsync.enabled
-  default: true
-  description: "Enable Rsync service"
-  type: boolean
-  label: Enable Rsync Service
-  group: "Services Configuration"
-
-- variable: nlpSearchlib.environment.NLP_SERVICES
-  default: "feedback,qa,search,similarity,qasearch,embedding,converter,split"
-  description: "NLP services to enable (comma-separated)"
-  type: string
-  label: Enabled NLP Services
-  group: "NLP Configuration"
-
-- variable: nlpSearchlib.environment.NLP_LOGLEVEL
-  default: "20"
-  description: "NLP log level (10=DEBUG, 20=INFO, 30=WARNING, 40=ERROR)"
-  type: enum
-  options:
-    - "10"
-    - "20" 
-    - "30"
-    - "40"
-  label: NLP Log Level
-  group: "NLP Configuration"
-
-- variable: nlpSearchlib.environment.FEEDBACK_FEEDBACKSTORE_PARAMS_HOST
-  default: "elastic"
-  description: "Elasticsearch host for feedback storage"
-  type: string
-  label: Elasticsearch Host
-  group: "NLP Configuration"
-
-- variable: nlpSearchlib.environment.FEEDBACK_FEEDBACKSTORE_PARAMS_INDEX
-  default: "data_searchui"
-  description: "Elasticsearch index for data storage"
-  type: string
-  label: Elasticsearch Data Index
-  group: "NLP Configuration"
-
-- variable: nlpSearchlib.environment.FEEDBACK_FEEDBACKSTORE_PARAMS_LABEL_INDEX
-  default: "data_searchui-feedback"
-  description: "Elasticsearch index for feedback storage"
-  type: string
-  label: Elasticsearch Feedback Index
-  group: "NLP Configuration"
+  group: "Global Settings"
 
 - variable: global.nodeSelector.ReservedFor
-  default: "GPTLab"
-  description: "Node selector label for all services"
+  label: "Node Selector - Reserved For"
+  description: "Node selector label value for pod placement"
   type: string
-  label: Reserved For Label
-  group: "Node Scheduling"
+  default: "AILab"
+  group: "Global Settings"
+  show_if: "global.nodeSelector.enabled=true"
 
-- variable: global.tolerations.key
+- variable: global.tolerations.enabled
+  label: "Enable Tolerations"
+  description: "Add the ReservedFor/HasGPU tolerations to all pods"
+  type: boolean
+  default: false
+  group: "Global Settings"
+
+- variable: global.tolerations.values[0].key
+  label: "Toleration Key"
+  description: "Toleration key for pod scheduling"
+  type: string
   default: "ReservedFor"
-  description: "Toleration key for all services"
-  type: string
-  label: Toleration Key
-  group: "Node Scheduling"
+  group: "Global Settings"
+  show_if: "global.tolerations.enabled=true"
 
-- variable: global.tolerations.value
-  default: "GPTLab"
-  description: "Toleration value for all services"
-  type: string
-  label: Toleration Value
-  group: "Node Scheduling"
-
-- variable: global.tolerations.effect
-  default: "NoSchedule"
-  description: "Toleration effect for all services"
+- variable: global.tolerations.values[0].operator
+  label: "Toleration Operator"
+  description: "Toleration operator (Equal, Exists)"
   type: enum
+  default: "Equal"
+  options:
+    - "Equal"
+    - "Exists"
+  group: "Global Settings"
+  show_if: "global.tolerations.enabled=true"
+
+- variable: global.tolerations.values[0].value
+  label: "Toleration Value"
+  description: "Toleration value for pod scheduling"
+  type: string
+  default: "AILab"
+  group: "Global Settings"
+  show_if: "global.tolerations.enabled=true"
+
+- variable: global.tolerations.values[0].effect
+  label: "Toleration Effect"
+  description: "Toleration effect (NoSchedule, PreferNoSchedule, NoExecute)"
+  type: enum
+  default: "NoSchedule"
   options:
     - "NoSchedule"
     - "PreferNoSchedule"
     - "NoExecute"
-  label: Toleration Effect
-  group: "Node Scheduling"
+  group: "Global Settings"
+  show_if: "global.tolerations.enabled=true"
+
+- variable: global.tolerations.values[1].key
+  label: "Second Toleration Key"
+  description: "Second toleration key for GPU nodes"
+  type: string
+  default: "HasGPU"
+  group: "Global Settings"
+  show_if: "global.tolerations.enabled=true"
+
+- variable: global.tolerations.values[1].operator
+  label: "Second Toleration Operator"
+  description: "Second toleration operator (Equal, Exists)"
+  type: enum
+  default: "Equal"
+  options:
+    - "Equal"
+    - "Exists"
+  group: "Global Settings"
+  show_if: "global.tolerations.enabled=true"
+
+- variable: global.tolerations.values[1].value
+  label: "Second Toleration Value"
+  description: "Second toleration value for GPU nodes"
+  type: string
+  default: "Yes"
+  group: "Global Settings"
+  show_if: "global.tolerations.enabled=true"
+
+- variable: global.tolerations.values[1].effect
+  label: "Second Toleration Effect"
+  description: "Second toleration effect (NoSchedule, PreferNoSchedule, NoExecute)"
+  type: enum
+  default: "NoSchedule"
+  options:
+    - "NoSchedule"
+    - "PreferNoSchedule"
+    - "NoExecute"
+  group: "Global Settings"
+  show_if: "global.tolerations.enabled=true"
+
+# NLP Searchlib Configuration
+- variable: nlpSearchlib.image.repository
+  label: "NLP Searchlib Image Repository"
+  description: "Docker image repository for NLP searchlib service"
+  type: string
+  default: "eeacms/nlp-service"
+  group: "NLP Searchlib"
+
+- variable: nlpSearchlib.image.tag
+  label: "NLP Searchlib Image Tag"
+  description: "Docker image tag for NLP searchlib service"
+  type: string
+  default: "v0.0.63"
+  group: "NLP Searchlib"
+
+- variable: nlpSearchlib.replicaCount
+  label: "NLP Searchlib Replica Count"
+  description: "Number of NLP searchlib replicas"
+  type: int
+  default: 1
+  group: "NLP Searchlib"
+  min: 1
+  max: 10
+
+- variable: nlpSearchlib.gpu.enabled
+  label: "Enable GPU"
+  description: "Request 1 NVIDIA GPU (nvidia.com/gpu limit) and use the nvidia runtime class"
+  type: boolean
+  default: false
+  group: "NLP Searchlib"
+
+- variable: nlpSearchlib.cacheSetup.enabled
+  label: "Enable S3 Cache Bootstrap"
+  description: "Run the cache-setup init container that downloads the model cache from AWS S3 into the nlpcache volume"
+  type: boolean
+  default: true
+  group: "NLP Searchlib"
+
+- variable: nlpSearchlib.cacheSetup.mode
+  label: "Cache Setup Mode"
+  description: "download = pull the cache archive at pod start (current prod). seed = copy the image's baked cache (/opt/nlp-cache-seed) into an empty cache volume, offline. Change restarts the pod."
+  type: enum
+  default: "download"
+  options:
+    - "download"
+    - "seed"
+  group: "NLP Searchlib"
+  show_if: "nlpSearchlib.cacheSetup.enabled=true"
+
+- variable: nlpSearchlib.cacheSetup.url
+  label: "Cache Backup URL (download mode)"
+  description: "URL of the cache backup tarball pulled by the init container. Relocating from the temp S3 bucket to CMShare; change restarts the pod"
+  type: string
+  default: "https://temp-cache-x231v-1.s3.eu-west-1.amazonaws.com/cache/cache_backup.tar.gz"
+  group: "NLP Searchlib"
+  show_if: "nlpSearchlib.cacheSetup.enabled=true"
+
+- variable: nlpSearchlib.cacheSetup.skipIfPresent
+  label: "Skip Download If Cache Present"
+  description: "Only fetch from S3 when the cache volume is empty (idempotent, faster restarts). Current prod behaviour is to always re-download."
+  type: boolean
+  default: false
+  group: "NLP Searchlib"
+  show_if: "nlpSearchlib.cacheSetup.enabled=true"
+
+- variable: nlpSearchlib.cacheSetup.installDeps
+  label: "Install wget/tar via apk"
+  description: "Run apk add before the download (legacy; alpine busybox already ships wget and tar)"
+  type: boolean
+  default: true
+  group: "NLP Searchlib"
+  show_if: "nlpSearchlib.cacheSetup.enabled=true"
+
+- variable: nlpSearchlib.service.port
+  label: "NLP Searchlib Service Port"
+  description: "Port for NLP searchlib service"
+  type: int
+  default: 8000
+  group: "NLP Searchlib"
+
+- variable: nlpSearchlib.resources.limits.memory
+  label: "NLP Searchlib Memory Limit"
+  description: "Memory limit for NLP searchlib container"
+  type: string
+  default: "8Gi"
+  group: "NLP Searchlib"
+
+- variable: nlpSearchlib.resources.requests.memory
+  label: "NLP Searchlib Memory Request"
+  description: "Memory request for NLP searchlib container"
+  type: string
+  default: "4Gi"
+  group: "NLP Searchlib"
+
+- variable: nlpSearchlib.resources.limits.cpu
+  label: "NLP Searchlib CPU Limit"
+  description: "CPU limit for NLP searchlib container"
+  type: string
+  default: "2000m"
+  group: "NLP Searchlib"
+
+- variable: nlpSearchlib.resources.requests.cpu
+  label: "NLP Searchlib CPU Request"
+  description: "CPU request for NLP searchlib container"
+  type: string
+  default: "1000m"
+  group: "NLP Searchlib"
+
+- variable: nlpSearchlib.sharedMemory.enabled
+  label: "Enable Shared Memory"
+  description: "Enable shared memory configuration for NVIDIA/PyTorch"
+  type: boolean
+  default: true
+  group: "NLP Searchlib"
+
+- variable: nlpSearchlib.sharedMemory.size
+  label: "Shared Memory Size"
+  description: "Size of shared memory"
+  type: string
+  default: "2Gi"
+  group: "NLP Searchlib"
+  show_if: "nlpSearchlib.sharedMemory.enabled=true"
+
+# NLP Configuration
+- variable: nlpSearchlib.environment.NLP_SERVICES
+  label: "Enabled NLP Services"
+  description: "NLP services to enable (comma-separated)"
+  type: string
+  default: "feedback,qa,search,similarity,qasearch,embedding,converter,split"
+  group: "NLP Configuration"
+
+- variable: nlpSearchlib.environment.NLP_LOGLEVEL
+  label: "NLP Log Level"
+  description: "NLP log level (10=DEBUG, 20=INFO, 30=WARNING, 40=ERROR)"
+  type: enum
+  options:
+    - "10"
+    - "20"
+    - "30"
+    - "40"
+  default: "20"
+  group: "NLP Configuration"
+
+- variable: nlpSearchlib.environment.FEEDBACK_FEEDBACKSTORE_PARAMS_HOST
+  label: "Elasticsearch Host"
+  description: "Elasticsearch host for feedback storage"
+  type: string
+  default: "elastic"
+  group: "NLP Configuration"
+
+- variable: nlpSearchlib.environment.FEEDBACK_FEEDBACKSTORE_PARAMS_INDEX
+  label: "Elasticsearch Data Index"
+  description: "Elasticsearch index for data storage"
+  type: string
+  default: "data_searchui"
+  group: "NLP Configuration"
+
+- variable: nlpSearchlib.environment.FEEDBACK_FEEDBACKSTORE_PARAMS_LABEL_INDEX
+  label: "Elasticsearch Feedback Index"
+  description: "Elasticsearch index for feedback storage"
+  type: string
+  default: "data_searchui-feedback"
+  group: "NLP Configuration"
+
+# Elasticsearch Configuration
+- variable: elastic.service.enabled
+  label: "Enable Elasticsearch Service"
+  description: "Enable external Elasticsearch service"
+  type: boolean
+  default: true
+  group: "Elasticsearch"
+
+- variable: elastic.service.externalName
+  label: "Elasticsearch External Name"
+  description: "External service name for Elasticsearch"
+  type: string
+  default: "es-master.ai-lab.svc.cluster.local"
+  group: "Elasticsearch"
+  show_if: "elastic.service.enabled=true"
+
+- variable: elastic.service.port
+  label: "Elasticsearch Service Port"
+  description: "Port for Elasticsearch service"
+  type: int
+  default: 9200
+  group: "Elasticsearch"
+
+# Rsync Configuration
+- variable: rsync.image.repository
+  label: "Rsync Image Repository"
+  description: "Docker image repository for Rsync"
+  type: string
+  default: "eeacms/rsync"
+  group: "Rsync"
+
+- variable: rsync.image.tag
+  label: "Rsync Image Tag"
+  description: "Docker image tag for Rsync"
+  type: string
+  default: "latest"
+  group: "Rsync"
+
+- variable: rsync.replicaCount
+  label: "Rsync Replica Count"
+  description: "Number of Rsync replicas"
+  type: int
+  default: 1
+  group: "Rsync"
+
+- variable: rsync.resources.limits.memory
+  label: "Rsync Memory Limit"
+  description: "Memory limit for Rsync container"
+  type: string
+  default: "1Gi"
+  group: "Rsync"
+
+- variable: rsync.resources.requests.memory
+  label: "Rsync Memory Request"
+  description: "Memory request for Rsync container"
+  type: string
+  default: "512Mi"
+  group: "Rsync"
+
+- variable: rsync.resources.limits.cpu
+  label: "Rsync CPU Limit"
+  description: "CPU limit for Rsync container"
+  type: string
+  default: "500m"
+  group: "Rsync"
+
+- variable: rsync.resources.requests.cpu
+  label: "Rsync CPU Request"
+  description: "CPU request for Rsync container"
+  type: string
+  default: "250m"
+  group: "Rsync"
+
+# Tika Configuration
+- variable: tika.image.repository
+  label: "Tika Image Repository"
+  description: "Docker image repository for Apache Tika"
+  type: string
+  default: "apache/tika"
+  group: "Tika"
+
+- variable: tika.image.tag
+  label: "Tika Image Tag"
+  description: "Apache Tika image tag"
+  type: string
+  default: "3.3.1.0-full"
+  group: "Tika"
+
+- variable: tika.replicaCount
+  label: "Tika Replica Count"
+  description: "Number of Tika replicas"
+  type: int
+  default: 1
+  group: "Tika"
+
+- variable: tika.service.port
+  label: "Tika Service Port"
+  description: "Port for Tika service"
+  type: int
+  default: 9998
+  group: "Tika"
+
+- variable: tika.resources.limits.memory
+  label: "Tika Memory Limit"
+  description: "Memory limit for Tika container"
+  type: string
+  default: "6Gi"
+  group: "Tika"
+
+- variable: tika.resources.requests.memory
+  label: "Tika Memory Request"
+  description: "Memory request for Tika container"
+  type: string
+  default: "4Gi"
+  group: "Tika"
+
+- variable: tika.resources.limits.cpu
+  label: "Tika CPU Limit"
+  description: "CPU limit for Tika container"
+  type: string
+  default: "4"
+  group: "Tika"
+
+- variable: tika.resources.requests.cpu
+  label: "Tika CPU Request"
+  description: "CPU request for Tika container"
+  type: string
+  default: "2"
+  group: "Tika"
+
+# Persistence Configuration
+- variable: persistence.keepVolumes
+  label: "Keep Volumes on Uninstall"
+  description: "Global retain flag. Policy: always keep volumes (individual PVC retain flags still apply)."
+  type: boolean
+  default: true
+  group: "Persistence"
+
+- variable: persistence.nlpcache.enabled
+  label: "Enable NLP Cache Storage"
+  description: "Enable persistent storage for NLP cache"
+  type: boolean
+  default: true
+  group: "Persistence"
+
+- variable: persistence.nlpcache.size
+  label: "NLP Cache Storage Size"
+  description: "Size of NLP cache persistent volume"
+  type: string
+  default: "10Gi"
+  group: "Persistence"
+  show_if: "persistence.nlpcache.enabled=true"
+
+- variable: persistence.nlpcache.storageClass
+  label: "NLP Cache Storage Class"
+  description: "Storage class for NLP cache persistent volume"
+  type: string
+  default: "nfs-rancher"
+  group: "Persistence"
+  show_if: "persistence.nlpcache.enabled=true"
+
+- variable: persistence.nlplogs.enabled
+  label: "Enable NLP Logs Storage"
+  description: "Enable persistent storage for NLP logs"
+  type: boolean
+  default: true
+  group: "Persistence"
+
+- variable: persistence.nlplogs.size
+  label: "NLP Logs Storage Size"
+  description: "Size of NLP logs persistent volume"
+  type: string
+  default: "5Gi"
+  group: "Persistence"
+  show_if: "persistence.nlplogs.enabled=true"
+
+- variable: persistence.nlplogs.storageClass
+  label: "NLP Logs Storage Class"
+  description: "Storage class for NLP logs persistent volume"
+  type: string
+  default: "nfs-rancher"
+  group: "Persistence"
+  show_if: "persistence.nlplogs.enabled=true"
+
+- variable: persistence.nlpServiceSrc.enabled
+  label: "Enable NLP Service Source Storage"
+  description: "Mount a shared source volume at /app in nlp-searchlib and rsync. Enabling it on a release that runs from the image restarts the pods; populate the volume (rsync) first or the app code is hidden."
+  type: boolean
+  default: true
+  group: "Persistence"
+
+- variable: persistence.nlpServiceSrc.size
+  label: "NLP Service Source Storage Size"
+  description: "Size of NLP service source persistent volume"
+  type: string
+  default: "1Gi"
+  group: "Persistence"
+  show_if: "persistence.nlpServiceSrc.enabled=true"
+
+- variable: persistence.nlpServiceSrc.storageClass
+  label: "NLP Service Source Storage Class"
+  description: "Storage class for NLP service source persistent volume"
+  type: string
+  default: "nfs-rancher"
+  group: "Persistence"
+  show_if: "persistence.nlpServiceSrc.enabled=true"
+
+# Ingress Configuration
+- variable: ingress.enabled
+  label: "Enable Ingress"
+  description: "Enable ingress for the NLP service"
+  type: boolean
+  default: true
+  group: "Ingress"
+
+- variable: ingress.className
+  label: "Ingress Class Name"
+  description: "Ingress class name"
+  type: string
+  default: "nginx"
+  group: "Ingress"
+  show_if: "ingress.enabled=true"
+
+- variable: ingress.hosts[0].host
+  label: "Ingress Host (primary)"
+  description: "Primary hostname for the ingress"
+  type: hostname
+  default: "nlp-service.ai-lab-aws.eea.europa.eu"
+  group: "Ingress"
+  show_if: "ingress.enabled=true"
+
+- variable: ingress.hosts[1].host
+  label: "Ingress Host (internal)"
+  description: "Secondary (internal) hostname for the ingress"
+  type: hostname
+  default: "nlp-internal.ai-lab-aws.eea.europa.eu"
+  group: "Ingress"
+  show_if: "ingress.enabled=true"
+
+- variable: ingress.backend.service
+  label: "Ingress Backend Service"
+  description: "Override the backend service name. Empty = <release>-nlp-searchlib"
+  type: string
+  default: ""
+  group: "Ingress"
+  show_if: "ingress.enabled=true"
+
+- variable: ingress.backend.port
+  label: "Ingress Backend Port"
+  description: "Override the backend service port. 0 = nlpSearchlib.service.port"
+  type: int
+  default: 0
+  group: "Ingress"
+  show_if: "ingress.enabled=true"
+
+- variable: ingress.tls.enabled
+  label: "Enable TLS"
+  description: "Enable TLS for ingress"
+  type: boolean
+  default: false
+  group: "Ingress"
+  show_if: "ingress.enabled=true"
+
+- variable: ingress.tls.secretName
+  label: "TLS Secret Name"
+  description: "Name of the TLS secret"
+  type: string
+  default: "nlp-service-tls"
+  group: "Ingress"
+  show_if: "ingress.tls.enabled=true"

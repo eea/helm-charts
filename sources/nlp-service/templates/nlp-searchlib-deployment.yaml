@@ -18,26 +18,50 @@ spec:
         app.kubernetes.io/component: nlp-searchlib
     spec:
       initContainers:
+      {{- if and .Values.persistence.nlpcache.enabled .Values.nlpSearchlib.cacheSetup.enabled }}
       - name: cache-setup
-        image: "alpine:3.18"
-        command: 
+        {{- if eq .Values.nlpSearchlib.cacheSetup.mode "seed" }}
+        # seed mode needs the image that carries the baked cache
+        image: "{{ .Values.nlpSearchlib.image.repository }}:{{ .Values.nlpSearchlib.image.tag }}"
+        {{- else }}
+        image: "{{ .Values.nlpSearchlib.cacheSetup.image }}"
+        {{- end }}
+        command:
         - /bin/sh
         - -c
         - |
+          {{- if eq .Values.nlpSearchlib.cacheSetup.mode "seed" }}
+          if [ -n "$(ls -A /root/.cache 2>/dev/null)" ]; then
+            echo "Cache volume already populated, skipping seed"
+            exit 0
+          fi
+          echo "Seeding cache volume from image seed at {{ .Values.nlpSearchlib.cacheSetup.seedPath }}"
+          mkdir -p /root/.cache
+          cp -a {{ .Values.nlpSearchlib.cacheSetup.seedPath }}/. /root/.cache/
+          echo "Cache seed completed"
+          {{- else }}
+          {{- if .Values.nlpSearchlib.cacheSetup.skipIfPresent }}
+          if [ -n "$(ls -A /root/.cache 2>/dev/null)" ]; then
+            echo "Cache already present, skipping download"
+            exit 0
+          fi
+          {{- end }}
+          {{- if .Values.nlpSearchlib.cacheSetup.installDeps }}
           apk add --no-cache wget tar
-          wget -O /tmp/cache_backup.tar.gz https://temp-cache-x231v-1.s3.eu-west-1.amazonaws.com/cache/cache_backup.tar.gz
+          {{- end }}
+          wget -O /tmp/cache_backup.tar.gz {{ .Values.nlpSearchlib.cacheSetup.url }}
           cd /root/.cache && tar -xzf /tmp/cache_backup.tar.gz --strip-components=1
           rm /tmp/cache_backup.tar.gz
           echo "Cache setup completed"
+          {{- end }}
         volumeMounts:
-        {{- if .Values.persistence.nlpcache.enabled }}
         - name: nlpcache
           mountPath: /root/.cache
-        {{- end }}
         securityContext:
           runAsNonRoot: false
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: false
+      {{- end }}
       containers:
       - name: nlp-searchlib
         image: "{{ .Values.nlpSearchlib.image.repository }}:{{ .Values.nlpSearchlib.image.tag }}"
@@ -68,7 +92,15 @@ spec:
           mountPath: /dev/shm
         {{- end }}
         resources:
-          {{- toYaml .Values.nlpSearchlib.resources | nindent 10 }}
+          limits:
+            memory: {{ .Values.nlpSearchlib.resources.limits.memory | quote }}
+            cpu: {{ .Values.nlpSearchlib.resources.limits.cpu | quote }}
+            {{- if .Values.nlpSearchlib.gpu.enabled }}
+            nvidia.com/gpu: 1
+            {{- end }}
+          requests:
+            memory: {{ .Values.nlpSearchlib.resources.requests.memory | quote }}
+            cpu: {{ .Values.nlpSearchlib.resources.requests.cpu | quote }}
         securityContext:
           runAsNonRoot: false
           allowPrivilegeEscalation: false
@@ -107,4 +139,6 @@ spec:
       tolerations:
         {{- toYaml .Values.global.tolerations.values | nindent 8 }}
       {{- end }}
+      {{- if .Values.nlpSearchlib.gpu.enabled }}
       runtimeClassName: nvidia
+      {{- end }}

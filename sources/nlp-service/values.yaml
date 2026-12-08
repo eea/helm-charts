@@ -1,9 +1,12 @@
 global:
+  # 01prod/ai-lab runs on plain CPU workers (no ReservedFor/HasGPU labels),
+  # so scheduling constraints are opt-in. Enable both on clusters with an
+  # AILab-dedicated node pool.
   nodeSelector:
-    enabled: true
+    enabled: false
     ReservedFor: AILab
   tolerations:
-    enabled: true
+    enabled: false
     values:
       - key: "ReservedFor"
         operator: "Equal"
@@ -19,7 +22,45 @@ nlpSearchlib:
     repository: eeacms/nlp-service
     tag: v0.0.63
     pullPolicy: IfNotPresent
-  
+
+  # Enable on GPU clusters: adds nvidia.com/gpu: 1 to limits and
+  # runtimeClassName: nvidia to the pod spec.
+  gpu:
+    enabled: false
+
+  # MODEL CACHE — supported modes (see docs/01prod-ai-lab-drift.md, D8):
+  #   download (current 01prod): the nlpcache PVC + this init container pull
+  #     the cache archive at pod start. The archive is being relocated from
+  #     the temporary S3 bucket to CMShare (NextCloud); set the new URL in
+  #     `url` once available.
+  #   seed (target): the image ships the cache at `seedPath`; the init
+  #     container copies it into the (empty) cache volume once — offline,
+  #     no network at pod start. The PVC remains the live, persistent cache
+  #     (same policy/content as the seed); the seed covers new/empty
+  #     volumes. Uses the nlp-service image itself as init image.
+  #   disabled (no-PVC variant): set persistence.nlpcache.enabled=false and
+  #     cacheSetup.enabled=false; the image must ship the cache at
+  #     /root/.cache (a mounted PVC would hide it).
+  # Any change to these values restarts the pod, so flip the flags only as
+  # a planned change.
+  cacheSetup:
+    enabled: true
+    mode: "download"
+    # image used by the init container in download mode (ignored in seed
+    # mode, which reuses nlpSearchlib.image).
+    image: "alpine:3.18"
+    url: "https://temp-cache-x231v-1.s3.eu-west-1.amazonaws.com/cache/cache_backup.tar.gz"
+    # Where the image keeps its baked cache in seed mode.
+    seedPath: "/opt/nlp-cache-seed"
+    # download mode only: when true, download only if the cache volume is
+    # empty (idempotent). When false (current prod behaviour), re-download
+    # on every pod start.
+    skipIfPresent: false
+    # download mode only: install wget/tar via apk first. Alpine's busybox
+    # already ships both, so this can be dropped in a planned hardening
+    # step.
+    installDeps: true
+
   replicaCount: 1
   
   service:
@@ -31,7 +72,6 @@ nlpSearchlib:
     limits:
       memory: "8Gi"
       cpu: "2000m"
-      nvidia.com/gpu: 1
     requests:
       memory: "4Gi"
       cpu: "1000m"
@@ -70,7 +110,7 @@ elastic:
   service:
     enabled: true
     type: ExternalName
-    externalName: "elastic.elastic-namespace.svc.cluster.local"
+    externalName: "es-master.ai-lab.svc.cluster.local"
     port: 9200
     targetPort: 9200
 
@@ -93,7 +133,7 @@ rsync:
 tika:
   image:
     repository: apache/tika
-    tag: 2.3.0-full
+    tag: 3.3.1.0-full
     pullPolicy: IfNotPresent
   
   replicaCount: 1
@@ -105,17 +145,61 @@ tika:
   
   resources:
     limits:
-      memory: "1Gi"
-      cpu: "500m"
+      memory: "6Gi"
+      cpu: "4"
     requests:
-      memory: "512Mi"
-      cpu: "250m"
-  
+      memory: "4Gi"
+      cpu: "2"
+
   environment:
     TZ: "Europe/Copenhagen"
 
+# Scrubber app: thin Ruby proxy in front of Elasticsearch that strips
+# sensitive keys from responses before they leave the cluster. The app source
+# ships in files/scrubber/ (mounted as ConfigMap scrubber-app-source).
+#
+# Default is OFF so enabling it never changes an existing deployment.
+# 01prod/ai-lab runs it (previously created manually, not release-owned);
+# values.01prod.yaml turns it on and adopts the live objects.
+scrubber:
+  enabled: false
+  image:
+    repository: ruby
+    tag: 3.2-alpine
+  replicaCount: 1
+  # ES endpoint the proxy forwards to (service name in this namespace).
+  backendHost: es-master
+  backendPort: "9200"
+  # ClusterIP service (ingress backend) port.
+  servicePort: 80
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 100m
+      memory: 128Mi
+  # Optional LoadBalancer services in front of the scrubber (port 9200,
+  # mimicking the ES endpoint). When adopting an existing LB service,
+  # ALWAYS set loadBalancerIP to the currently allocated IP so the IP stays
+  # in place (a spec-identical render keeps it anyway; the pin additionally
+  # protects against delete/recreate). Leave [] where no LB is wanted.
+  # keep (default true): the service carries helm.sh/resource-policy=keep so
+  # a helm uninstall never deletes it — the IP is externally visible state
+  # and must not be reallocated by accident.
+  loadBalancers: []
+  # - name: scrubber
+  #   port: 9200
+  #   targetPort: 9292
+  #   loadBalancerIP: 10.50.7.46
+  #   keep: true
+
 persistence:
+  # Policy: volumes are ALWAYS kept on uninstall (per-PVC `retain: true` as well).
   keepVolumes: true
+  # nlpcache hosts the model cache at /root/.cache (cache mode A).
+  # Disable for cache mode B (cache baked into the image) — do NOT leave a
+  # stale/empty PVC mounted over the image's /root/.cache.
   nlpcache:
     enabled: true
     size: 10Gi
@@ -128,6 +212,10 @@ persistence:
     storageClass: "nfs-rancher"
     retain: true
   
+  # Shared source volume: the app/rsync containers mount it at /app.
+  # NOTE: enabling this in a release that currently runs from the image
+  # RESTARTS the pods and only works once the volume is populated (rsync),
+  # because the mount would otherwise hide the code baked into the image.
   nlpServiceSrc:
     enabled: true
     size: 1Gi
@@ -142,8 +230,17 @@ ingress:
     nginx.ingress.kubernetes.io/proxy-body-size: "0"
     nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+  # Optional backend override. Empty service / port 0 = default
+  # <fullname>-nlp-searchlib:<nlpSearchlib.service.port>.
+  backend:
+    service: ""
+    port: 0
   hosts:
-    - host: nlp-service.example.com
+    - host: nlp-service.ai-lab-aws.eea.europa.eu
+      paths:
+        - path: /
+          pathType: Prefix
+    - host: nlp-internal.ai-lab-aws.eea.europa.eu
       paths:
         - path: /
           pathType: Prefix
