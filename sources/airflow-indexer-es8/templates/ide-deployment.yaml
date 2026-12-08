@@ -25,29 +25,62 @@ spec:
         app.kubernetes.io/managed-by: {{ .Release.Service }}
         app.kubernetes.io/component: ide
     spec:
-      containers:
-      - name: ide
-        image: "{{ .Values.ide.image.repository }}:{{ .Values.ide.image.tag }}"
-        imagePullPolicy: {{ .Values.ide.image.pullPolicy }}
-        env:
-        - name: PUID
-          value: "1000"
-        - name: PGID
-          value: "1000"
-        - name: TZ
-          value: "{{ .Values.ide.env.TZ }}"
+      initContainers:
+      - name: fix-data-ownership
+        image: "{{ .Values.ide.initImage.repository }}:{{ .Values.ide.initImage.tag }}"
+        imagePullPolicy: IfNotPresent
+        command:
+        - sh
+        - -c
+        - chown -R 1000:1000 /config /workspace
         volumeMounts:
         - name: config
           mountPath: /config
         - name: airflow-indexer-workspace
-          mountPath: /app
+          mountPath: /workspace
+      securityContext:
+        fsGroup: 0
+        supplementalGroups:
+        - 0
+      containers:
+      - name: ide
+        image: "{{ .Values.ide.image.repository }}:{{ .Values.ide.image.tag }}"
+        imagePullPolicy: {{ .Values.ide.image.pullPolicy }}
+        args:
+        - --user-data-dir
+        - /workspace/data
+        - --extensions-dir
+        - /workspace/extensions
+        - --config
+        - /workspace/config/.config/code-server/config.yaml
+        - --bind-addr
+        - 0.0.0.0:8080
+        env:
+        - name: TZ
+          value: "{{ .Values.ide.env.TZ }}"
+        {{- if .Values.ide.passwordSecretName }}
+        - name: PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.ide.passwordSecretName }}
+              key: password
+        {{- end }}
+        ports:
+        - containerPort: 8080
+          name: http
+          protocol: TCP
         resources:
           limits:
             memory: "{{ .Values.ide.resources.limits.memory }}"
           requests:
             memory: "{{ .Values.ide.resources.requests.memory }}"
-        ports:
-        - containerPort: 8080
+        volumeMounts:
+        - name: config
+          mountPath: /config
+        - name: airflow-indexer-workspace
+          mountPath: /workspace
+        - name: config
+          mountPath: /workspace/config
       volumes:
       - name: config
         persistentVolumeClaim:

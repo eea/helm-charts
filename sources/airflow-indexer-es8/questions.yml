@@ -90,6 +90,34 @@ questions:
   default: "0.1.16"
   group: "Headless Chrome API"
 
+- variable: headlessChromeApi.probes.enabled
+  label: "Headless Chrome API Probes"
+  description: "Enable readiness/liveness probes on GET / (shallow health check)"
+  type: boolean
+  default: true
+  group: "Headless Chrome API"
+
+- variable: headlessChromeApi.restart.enabled
+  label: "Headless Chrome Scheduled Restart"
+  description: "Run a daily CronJob that deletes the headless-chrome pod to prevent Chrome state wedge"
+  type: boolean
+  default: false
+  group: "Headless Chrome API"
+
+- variable: headlessChromeApi.restart.schedule
+  label: "Headless Chrome Restart Schedule"
+  description: "Cron schedule (UTC) for the scheduled pod restart"
+  type: string
+  default: "30 4 * * *"
+  group: "Headless Chrome API"
+
+- variable: headlessChromeApi.restart.image.tag
+  label: "Headless Chrome Restart Image Tag"
+  description: "Tag of the alpine/k8s image used by the restart CronJob (must match cluster k8s minor version)"
+  type: string
+  default: "1.33.3"
+  group: "Headless Chrome API"
+
 - variable: ide.replicaCount
   label: "IDE Replica Count"
   description: "Number of IDE replicas"
@@ -101,7 +129,21 @@ questions:
   label: "IDE Image Repository"
   description: "Docker image repository for IDE"
   type: string
-  default: "linuxserver/code-server"
+  default: "codercom/code-server"
+  group: "IDE"
+
+- variable: ide.image.tag
+  label: "IDE Image Tag"
+  description: "Docker image tag for IDE"
+  type: string
+  default: "4.117.0"
+  group: "IDE"
+
+- variable: ide.passwordSecretName
+  label: "IDE Password Secret"
+  description: "Secret name holding the code-server login password (key: password). When empty, the password in the config file on the PVC is used."
+  type: string
+  default: ""
   group: "IDE"
 
 - variable: ide.service.port
