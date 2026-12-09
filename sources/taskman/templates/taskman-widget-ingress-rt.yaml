@@ -1,4 +1,4 @@
-{{- if .Values.ingress.widget.enabled }}
+{{- if and .Values.ingress.widget.enabled .Values.ingress.widget.rateLimitedPaths }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -31,13 +31,15 @@ spec:
   - host: {{ .Values.redmine.hostname }}
     http:
       paths:
-      - path: /helpdesk_widget/create_ticket.js
-        pathType: ImplementationSpecific
+      {{- range .Values.ingress.widget.rateLimitedPaths }}
+      - path: {{ . | quote }}
+        pathType: Exact
         backend:
           service:
-            name: {{ .Release.Name }}-nginx 
+            name: {{ $.Release.Name }}-nginx
             port:
               number: 80
+      {{- end }}
   {{- if .Values.ingress.tls }}
   tls:
   - hosts:

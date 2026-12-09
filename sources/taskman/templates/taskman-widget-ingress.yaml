@@ -1,4 +1,7 @@
 {{- if .Values.ingress.widget.enabled }}
+# Helpdesk widget URLs reachable from anywhere (embedded on other sites):
+# no whitelist, exact path match. Paths in rateLimitedPaths are served by
+# taskman-widget-ingress-rt.yaml instead, so each path has a single owner.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -26,13 +29,17 @@ spec:
   - host: {{ .Values.redmine.hostname }}
     http:
       paths:
-      - path: /helpdesk_widget
-        pathType: ImplementationSpecific
+      {{- range .Values.ingress.widget.paths }}
+      {{- if not (has . $.Values.ingress.widget.rateLimitedPaths) }}
+      - path: {{ . | quote }}
+        pathType: Exact
         backend:
           service:
-            name: {{ .Release.Name }}-nginx 
+            name: {{ $.Release.Name }}-nginx
             port:
               number: 80
+      {{- end }}
+      {{- end }}
   {{- if .Values.ingress.tls }}
   tls:
   - hosts:
