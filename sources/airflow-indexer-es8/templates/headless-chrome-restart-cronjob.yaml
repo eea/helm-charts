@@ -2,7 +2,7 @@
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: {{ .Release.Name }}-{{ .Chart.Name }}-headless-chrome-restart
+  name: {{ .Release.Name }}-headless-chrome-restart
   labels:
     app.kubernetes.io/name: {{ .Chart.Name }}
     app.kubernetes.io/instance: {{ .Release.Name }}
@@ -11,7 +11,7 @@ metadata:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: {{ .Release.Name }}-{{ .Chart.Name }}-headless-chrome-restart
+  name: {{ .Release.Name }}-headless-chrome-restart
   labels:
     app.kubernetes.io/name: {{ .Chart.Name }}
     app.kubernetes.io/instance: {{ .Release.Name }}
@@ -29,24 +29,24 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: {{ .Release.Name }}-{{ .Chart.Name }}-headless-chrome-restart
+  name: {{ .Release.Name }}-headless-chrome-restart
   labels:
     app.kubernetes.io/name: {{ .Chart.Name }}
     app.kubernetes.io/instance: {{ .Release.Name }}
     app.kubernetes.io/component: headless-chrome-restart
 subjects:
 - kind: ServiceAccount
-  name: {{ .Release.Name }}-{{ .Chart.Name }}-headless-chrome-restart
+  name: {{ .Release.Name }}-headless-chrome-restart
   namespace: {{ .Release.Namespace }}
 roleRef:
   kind: Role
-  name: {{ .Release.Name }}-{{ .Chart.Name }}-headless-chrome-restart
+  name: {{ .Release.Name }}-headless-chrome-restart
   apiGroup: rbac.authorization.k8s.io
 ---
 apiVersion: batch/v1
 kind: CronJob
 metadata:
-  name: {{ .Release.Name }}-{{ .Chart.Name }}-headless-chrome-restart
+  name: {{ .Release.Name }}-headless-chrome-restart
   labels:
     app.kubernetes.io/name: {{ .Chart.Name }}
     app.kubernetes.io/instance: {{ .Release.Name }}
@@ -66,7 +66,7 @@ spec:
             app.kubernetes.io/instance: {{ .Release.Name }}
             app.kubernetes.io/component: headless-chrome-restart
         spec:
-          serviceAccountName: {{ .Release.Name }}-{{ .Chart.Name }}-headless-chrome-restart
+          serviceAccountName: {{ .Release.Name }}-headless-chrome-restart
           restartPolicy: OnFailure
           containers:
           - name: kubectl
