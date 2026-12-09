@@ -10,6 +10,9 @@ and the broken-links cron job.
 Sensitive values are intentionally left empty in `values.yaml`.
 ## Releases
 
+### Version 0.16.3 - 9 December 2026
+- cca-backend 0.16.3: image v11.0.100-plone6.1 (HTTP timeout/cache fix, dependencies pinned) [Tiberiu Ichim - [`ec6e66fa2`](https://github.com/eea/helm-charts/commit/ec6e66fa2e30a65a765ace709a04b0dd40cf7275)]
+
 ### Version 0.16.2 - 9 December 2026
 - cca-backend 0.16.2: image v11.0.99-plone6.1 (outbound-HTTP timeouts + discodata cache) [Tiberiu Ichim - [`30921812d`](https://github.com/eea/helm-charts/commit/30921812d48867851de33b8990fc65343bdee004)]
 
