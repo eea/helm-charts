@@ -62,6 +62,17 @@ Create the name of the service account to use
 {{- end }}
 
 {{/*
+Name of the Secret holding the Redis password (existingSecret wins).
+*/}}
+{{- define "cca-backend.redisAuthSecretName" -}}
+{{- if .Values.redis.auth.existingSecret -}}
+{{- .Values.redis.auth.existingSecret -}}
+{{- else -}}
+{{- printf "%s-redis-auth" .Release.Name -}}
+{{- end -}}
+{{- end }}
+
+{{/*
 Resolve the release version used in BACKEND_VERSION and SENTRY_RELEASE.
 */}}
 {{- define "cca-backend.releaseVersion" -}}
@@ -81,7 +92,7 @@ Render the shared Plone-related environment variables.
 {{- $root := .root -}}
 {{- $component := .component | default dict -}}
 {{- $env := merge (deepCopy (default dict $root.Values.commonEnv)) (deepCopy (default dict $component.environment)) -}}
-{{- $reserved := list "SERVER_NAME" "SENTRY_SITE" "GRAYLOG_FACILITY" "BACKEND_VERSION" "SENTRY_RELEASE" "TZ" "RELSTORAGE_DSN" "REDIS_HOST" "REDIS_PORT" -}}
+{{- $reserved := list "SERVER_NAME" "SENTRY_SITE" "GRAYLOG_FACILITY" "BACKEND_VERSION" "SENTRY_RELEASE" "TZ" "RELSTORAGE_DSN" "REDIS_HOST" "REDIS_PORT" "REDIS_PASSWORD" -}}
 - name: SERVER_NAME
   value: "{{ $root.Values.plone.hostname }}"
 - name: SENTRY_SITE
@@ -101,6 +112,19 @@ Render the shared Plone-related environment variables.
   value: "redis"
 - name: REDIS_PORT
   value: "{{ default "6379" (get $env "REDIS_PORT") }}"
+{{- /*
+Supplied to every Redis client in the release so that flipping redis.auth.enabled
+only requires the one-line client change, not a chart change. Harmless while
+auth is off: the clients ignore a variable they never read. See the note in
+values.yaml for which clients still need patching.
+*/}}
+{{- if $root.Values.redis.auth.enabled }}
+- name: REDIS_PASSWORD
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "cca-backend.redisAuthSecretName" $root }}
+      key: {{ $root.Values.redis.auth.secretKey }}
+{{- end }}
 {{- end }}
 {{- range $key, $value := $env }}
 {{- if and $value (not (has $key $reserved)) }}

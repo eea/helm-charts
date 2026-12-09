@@ -30,6 +30,31 @@ spec:
           env:
             - name: TZ
               value: "{{ .Values.timezone }}"
+            {{- $asyncEnv := (.Values.async.environment | default dict) }}
+            {{- if .Values.redis.enabled }}
+            {{- /*
+            The worker talks to Redis directly, so it needs the same coordinates
+            the Plone side gets from backendEnv. Production currently carries
+            REDIS_HOST/REDIS_PORT as per-environment values; injecting them here
+            keeps a fresh install from silently pointing ioredis at 0.0.0.0.
+            An explicit async.environment value still wins.
+            */}}
+            {{- if not (hasKey $asyncEnv "REDIS_HOST") }}
+            - name: REDIS_HOST
+              value: "redis"
+            {{- end }}
+            {{- if not (hasKey $asyncEnv "REDIS_PORT") }}
+            - name: REDIS_PORT
+              value: "6379"
+            {{- end }}
+            {{- if .Values.redis.auth.enabled }}
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "cca-backend.redisAuthSecretName" . }}
+                  key: {{ .Values.redis.auth.secretKey }}
+            {{- end }}
+            {{- end }}
             {{- range $key, $value := .Values.async.environment }}
             - name: {{ $key }}
               value: {{ $value | quote }}

@@ -72,26 +72,6 @@ questions:
     required: true
     group: "General"
 
-  - variable: "debug.enabled"
-    label: "Debug"
-    description: "Add backend debugging"
-    default: false
-    type: "boolean"
-    required: true
-    group: "General"
-
-  - variable: "debug.serviceType"
-    label: "Expose debug"
-    description: "Select NodePort to expose debug"
-    type: "enum"
-    options:
-      - "NodePort"
-      - "ClusterIP"
-    default: "ClusterIP"
-    required: true
-    group: "General"
-    show_if: "debug.enabled=true"
-
   - variable: "plone.database.POSTGRES_DB"
     label: "PostgreSQL database name"
     type: "string"
@@ -352,23 +332,6 @@ questions:
     group: "Memory"
     show_if: "ploneTranslate.enabled=true"
 
-  - variable: "debug.resources.requests.memory"
-    label: "Debug memory reservation"
-    type: "string"
-    required: true
-    default: "1Gi"
-    group: "Memory"
-    show_if: "debug.enabled=true"
-
-  - variable: "debug.resources.limits.memory"
-    label: "Debug memory limit"
-    description: ">= memory reservation"
-    type: "string"
-    required: true
-    default: "4Gi"
-    group: "Memory"
-    show_if: "debug.enabled=true"
-
   - variable: "entrasync.resources.requests.memory"
     label: "Entrasync cron job memory reservation"
     type: "string"
@@ -434,6 +397,49 @@ questions:
     default: "256Mi"
     group: "Memory"
     show_if: "converter.enabled=true"
+
+  - variable: "redis.networkPolicy.enabled"
+    label: "Restrict Redis access"
+    description: "NetworkPolicy allowing only plone, plone-translate and async to reach redis:6379"
+    default: true
+    type: "boolean"
+    required: true
+    group: "Redis"
+    show_if: "redis.enabled=true"
+
+  - variable: "redis.harden"
+    label: "Disable destructive Redis commands"
+    description: "Renames FLUSHALL, FLUSHDB, CONFIG, DEBUG, KEYS, MONITOR, SHUTDOWN, REPLICAOF, SLAVEOF away"
+    default: true
+    type: "boolean"
+    required: true
+    group: "Redis"
+    show_if: "redis.enabled=true"
+
+  - variable: "redis.auth.enabled"
+    label: "Redis password auth (OFF until both clients support it)"
+    description: "Requires a REDIS_PASSWORD-aware Plone add-on and async worker - see values.yaml. Turning it on earlier stops the translation queue."
+    default: false
+    type: "boolean"
+    required: true
+    group: "Redis"
+    show_if: "redis.enabled=true"
+
+  - variable: "redis.auth.existingSecret"
+    label: "Existing Secret with the Redis password"
+    description: "Preferred. Key name is redis.auth.secretKey (default: password)"
+    type: "string"
+    required: false
+    group: "Redis"
+    show_if: "redis.auth.enabled=true"
+
+  - variable: "redis.auth.password"
+    label: "Redis password (only if no existing Secret)"
+    description: "Avoid - it travels through the catalog form. Use redis.auth.existingSecret instead."
+    type: "password"
+    required: false
+    group: "Redis"
+    show_if: "redis.auth.enabled=true"
 
   - variable: "redis.resources.requests.memory"
     label: "Redis memory reservation"

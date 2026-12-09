@@ -27,9 +27,44 @@ spec:
         - name: redis
           image: "{{ .Values.redis.image.repository }}:{{ .Values.redis.image.tag }}"
           imagePullPolicy: {{ .Values.redis.image.pullPolicy }}
+          {{- if or .Values.redis.harden .Values.redis.auth.enabled .Values.redis.extraArgs }}
+          # Renaming the destructive commands away costs nothing here: neither
+          # client uses them (checked bullmq in the Plone image and bullmq +
+          # ioredis in the async image), and BullMQ needs SCRIPT/EVAL and the
+          # pubsub commands, which are deliberately left untouched. It does stop
+          # an unauthenticated visitor from wiping the queues or rewriting the
+          # server config. redis-cli KEYS stops working; --scan still does.
+          command:
+            - redis-server
+            {{- range .Values.redis.extraArgs }}
+            - {{ . | quote }}
+            {{- end }}
+            {{- if .Values.redis.harden }}
+            {{- range .Values.redis.hiddenCommands }}
+            - --rename-command
+            - {{ . | quote }}
+            - ""
+            {{- end }}
+            {{- end }}
+            {{- if .Values.redis.auth.enabled }}
+            # $(REDIS_PASSWORD) is expanded by the kubelet from the env entry
+            # below, so the value never appears in the pod spec. It is still
+            # visible in the process arguments inside the container - mount a
+            # redis.conf instead if that matters to you.
+            - --requirepass
+            - $(REDIS_PASSWORD)
+            {{- end }}
+          {{- end }}
           env:
             - name: TZ
               value: "{{ .Values.timezone }}"
+            {{- if .Values.redis.auth.enabled }}
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "cca-backend.redisAuthSecretName" . }}
+                  key: {{ .Values.redis.auth.secretKey }}
+            {{- end }}
           ports:
             - name: redis
               containerPort: 6379

@@ -282,6 +282,54 @@ redis:
     repository: redis
     tag: "7-alpine"
     pullPolicy: IfNotPresent
+  # Least-privilege access to redis:6379 - only plone, plone-translate and
+  # async may connect. See templates/redis-networkpolicy.yaml for the measured
+  # client set.
+  networkPolicy:
+    enabled: true
+  # Rename the destructive commands away. Neither client uses them (bullmq in
+  # the Plone image, bullmq + ioredis in the async image); BullMQ's SCRIPT/EVAL
+  # and pubsub commands are left alone. KEYS stays: the documented way to probe
+  # this deployment is `redis-cli KEYS 'cca:*'` (async PROJECT.md) and the
+  # keyspace is a few thousand keys. Prefer SCAN; add KEYS here if it grows.
+  harden: true
+  hiddenCommands:
+    - FLUSHALL
+    - FLUSHDB
+    - CONFIG
+    - DEBUG
+    - MONITOR
+    - SHUTDOWN
+    - REPLICAOF
+    - SLAVEOF
+  extraArgs: []
+  # ---------------------------------------------------------------------------
+  # requirepass is scaffolded but deliberately OFF.
+  #
+  # Neither client can authenticate today, so switching this on breaks the
+  # translation pipeline in both directions:
+  #
+  #   Plone side - eea/climateadapt/translation/core.py builds
+  #     redisOpts = dict(host=REDIS_HOST, port=REDIS_PORT, db=0)
+  #   and never reads a password. bullmq accepts password= in that dict, so the
+  #   fix is one line plus a new image release.
+  #
+  #   async side - src/index.ts does
+  #     new IORedis({ maxRetriesPerRequest: null, port, host })
+  #   ioredis takes password= too. Production runs the async-src ConfigMap over
+  #   /usr/src/app/src, so this one can be patched without an image release.
+  #
+  # Sequence that does not interrupt the pipeline:
+  #   1. patch async (async-src ConfigMap) to pass password when REDIS_PASSWORD
+  #      is set, and give the Deployment the Secret;
+  #   2. ship the Plone add-on change, roll plone and plone-translate;
+  #   3. set redis.auth.enabled (or redis.auth.existingSecret) and upgrade.
+  # ---------------------------------------------------------------------------
+  auth:
+    enabled: false
+    existingSecret: ""
+    secretKey: password
+    password: ""
   resources:
     limits:
       memory: 512Mi
@@ -487,27 +535,6 @@ detectBrokenLinks:
   nodeSelector: {}
   tolerations: []
   affinity: {}
-
-debug:
-  serviceType: ClusterIP
-  serviceName: backend-debug
-  enabled: false
-  image:
-    repository: eeacms/eea.docker.plone-climateadapt
-    tag: ""
-    pullPolicy: Always
-  resources:
-    limits:
-      memory: 4Gi
-    requests:
-      memory: 1Gi
-  nodeSelector: {}
-  tolerations: []
-  affinity: {}
-  podAnnotations: {}
-  podSecurityContext: {}
-  securityContext: {}
-  environment: {}
 
 entrasync:
   enabled: false

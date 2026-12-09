@@ -1,0 +1,59 @@
+{{- /*
+Least-privilege access to Redis.
+
+Redis holds only BullMQ queues in this stack (verified in production: every key
+is bull:etranslation:* / bull:save_etranslation:* / bull:sync_paths:* /
+bull:etranslation_submit:*), and the worker that consumes them runs the job
+handlers save_translated_html, call_etranslation, sync_translated_paths and
+delete_translation with TRANSLATION_AUTH_TOKEN available. Without a policy, any
+pod that can route to redis:6379 can enqueue a job and have that worker execute
+it against the CMS - so this is the one endpoint in the namespace where
+"each allowed host explicitly authorised" is worth the most.
+
+Measured client set (redis-cli CLIENT LIST in production): the async pod holds
+the persistent connections; plone and plone-translate connect on demand when
+they queue a job. Nothing else connects - notably not the debug pod, not
+converter, not the zodbpack/entrasync/memcachedflush crons (they inherit
+REDIS_HOST from commonEnv but never open a connection).
+
+Ingress-only on purpose: adding policyTypes: Egress here would also restrict
+Redis itself, and the plone/async egress allow-list is a separate, larger
+change. A pod is only restricted by policies that select it, so this object
+narrows Redis and leaves the rest of the namespace exactly as it was.
+
+If you add a new consumer, add it below - a rejected enqueue shows up as a
+connection timeout on the queueing side, not as an application error.
+*/}}
+{{- if and .Values.redis.enabled .Values.redis.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-clients
+  labels:
+    {{- include "appl.labels" . | nindent 4 }}
+    component: redis
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "appl.selectorLabels" . | nindent 6 }}
+      component: redis
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "appl.selectorLabels" . | nindent 14 }}
+              component: plone
+        - podSelector:
+            matchLabels:
+              {{- include "appl.selectorLabels" . | nindent 14 }}
+              component: plone-translate
+        - podSelector:
+            matchLabels:
+              {{- include "appl.selectorLabels" . | nindent 14 }}
+              component: async
+      ports:
+        - protocol: TCP
+          port: 6379
+{{- end }}
