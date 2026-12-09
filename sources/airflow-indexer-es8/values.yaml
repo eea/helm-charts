@@ -74,6 +74,33 @@ headlessChromeApi:
     tag: 0.1.16
   env:
     TZ: Europe/Copenhagen
+  service:
+    port: 3000
+  probes:
+    # Shallow health endpoint (GET / -> 200 "ready to serve"); catches container
+    # and node-process death. A deep probe (real Chrome page render) is not
+    # possible with the current image — see the scheduled restart below.
+    enabled: true
+    readiness:
+      initialDelaySeconds: 10
+      periodSeconds: 10
+      timeoutSeconds: 5
+      failureThreshold: 3
+    liveness:
+      initialDelaySeconds: 60
+      periodSeconds: 30
+      timeoutSeconds: 10
+      failureThreshold: 3
+  # Scheduled pod restart: kills the headless-chrome pod on a fixed schedule so
+  # accumulated Chrome state cannot wedge the SSR routes (the failure mode the
+  # shallow probe cannot detect). ~30 s scrape interruption per run.
+  restart:
+    enabled: false
+    schedule: "30 4 * * *"
+    image:
+      repository: alpine/k8s
+      pullPolicy: IfNotPresent
+      tag: "1.33.3"
   resources:
     limits:
       memory: 1Gi
@@ -82,11 +109,17 @@ headlessChromeApi:
 ide:
   replicaCount: 1
   image:
-    repository: eeacms/cloud9
+    repository: codercom/code-server
     pullPolicy: IfNotPresent
+    tag: 4.117.0
+  initImage:
+    repository: busybox
     tag: latest
+  # When set, the code-server login password is read from this Secret
+  # (key: password) via the PASSWORD env var, overriding any password
+  # stored in the config file on the PVC.
+  passwordSecretName: ""
   env:
-    C9_WORKSPACE: /config
     TZ: Europe/Copenhagen
   resources:
     limits:

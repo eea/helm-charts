@@ -1,0 +1,185 @@
+{{- if .Values.networkPolicy.enabled }}
+# Network policies for the nlp-service workloads (requires a CNI that
+# enforces them — Calico/Cilium; both 01prod and 01dev run RKE2/Calico).
+#
+# Model:
+# - Ingress is allow-listed per workload; anything not listed is denied.
+# - Egress keeps DNS plus the endpoints each workload actually talks to,
+#   plus HTTPS (443) where the app has broad outbound needs (searchlib
+#   model-cache / model downloads).
+# - On 01prod/01dev there is NO in-cluster ingress controller: user traffic
+#   arrives at the MetalLB VIPs (L2 mode), which forward with the original
+#   client source IP preserved. The scrubber therefore allows the RFC1918
+#   ranges in networkPolicy.internalRanges — the same trust domain the
+#   ingress whitelist-source-range annotation encodes.
+# - kubectl exec/attach/logs are node-local (kubelet streaming) and are NOT
+#   affected by NetworkPolicy, so the rsync utility pod stays reachable.
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "nlp-service.fullname" . }}-nlp-searchlib-netpol
+  labels:
+    {{- include "nlp-service.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "nlp-service.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: nlp-searchlib
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - ports:
+    - port: {{ .Values.nlpSearchlib.service.targetPort }}
+      protocol: TCP
+    from:
+    # in-cluster ingress controller (kept for portability; no controller
+    # runs on 01prod/01dev)
+    - namespaceSelector: {}
+      podSelector:
+        matchLabels:
+          {{- toYaml .Values.networkPolicy.ingressControllerPodSelector | nindent 10 }}
+    # any pod in this namespace (airflow indexer and other internal callers)
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ .Release.Namespace }}
+  egress:
+  # DNS
+  - ports:
+    - port: 53
+      protocol: UDP
+    - port: 53
+      protocol: TCP
+  # Elasticsearch (elastic service -> es-master)
+  - to:
+    - podSelector:
+        matchLabels:
+          {{- toYaml .Values.networkPolicy.esPodSelector | nindent 10 }}
+    ports:
+    - port: {{ .Values.elastic.service.port }}
+      protocol: TCP
+  # Tika (text extraction backend)
+  - to:
+    - podSelector:
+        matchLabels:
+          {{- include "nlp-service.selectorLabels" . | nindent 10 }}
+          app.kubernetes.io/component: tika
+    ports:
+    - port: {{ .Values.tika.service.targetPort }}
+      protocol: TCP
+  # HTTPS anywhere: model cache download (init container) and model fetches
+  - ports:
+    - port: 443
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "nlp-service.fullname" . }}-tika-netpol
+  labels:
+    {{- include "nlp-service.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "nlp-service.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: tika
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - ports:
+    - port: {{ .Values.tika.service.targetPort }}
+      protocol: TCP
+    from:
+    # only the nlp-searchlib pods
+    - podSelector:
+        matchLabels:
+          {{- include "nlp-service.selectorLabels" . | nindent 10 }}
+          app.kubernetes.io/component: nlp-searchlib
+  egress:
+  # DNS only
+  - ports:
+    - port: 53
+      protocol: UDP
+    - port: 53
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "nlp-service.fullname" . }}-rsync-netpol
+  labels:
+    {{- include "nlp-service.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "nlp-service.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: rsync
+  # Deny all ingress; egress stays unrestricted (interactive utility pod,
+  # driven via kubectl exec — see note at the top of this file).
+  policyTypes:
+  - Ingress
+{{- if .Values.scrubber.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: scrubber-app-netpol
+  labels:
+    {{- include "nlp-service.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app: scrubber-app
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - ports:
+    - port: 9292
+      protocol: TCP
+    from:
+    # in-cluster ingress controller (kept for portability)
+    - namespaceSelector: {}
+      podSelector:
+        matchLabels:
+          {{- toYaml .Values.networkPolicy.ingressControllerPodSelector | nindent 10 }}
+    # any pod in this namespace
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ .Release.Namespace }}
+    # LoadBalancer VIP clients (MetalLB L2, original client source IP):
+    # internal RFC1918 ranges only — the VIPs are internal addresses.
+    {{- range .Values.networkPolicy.internalRanges }}
+    - ipBlock:
+        cidr: {{ . }}
+    {{- end }}
+  egress:
+  # DNS
+  - ports:
+    - port: 53
+      protocol: UDP
+    - port: 53
+      protocol: TCP
+  # Elasticsearch backend
+  - to:
+    - podSelector:
+        matchLabels:
+          {{- toYaml .Values.networkPolicy.esPodSelector | nindent 10 }}
+    ports:
+    - port: {{ .Values.scrubber.backendPort }}
+      protocol: TCP
+  # airflow webserver (airflow_internal host routing)
+  - to:
+    - podSelector:
+        matchLabels:
+          {{- toYaml .Values.networkPolicy.airflowWebserverPodSelector | nindent 10 }}
+    ports:
+    - port: 8080
+      protocol: TCP
+  # No 443/anywhere: the prod scrubber image is gem-baked and a pure proxy
+  # (ES + airflow backends only); the old apk/bundle install rule belonged
+  # to the runtime-install variant and is gone with it.
+{{- end }}
+{{- end }}

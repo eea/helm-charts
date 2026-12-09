@@ -52,13 +52,6 @@ questions:
   label: Elasticsearch Image
   group: "Container Images"
 
-- variable: image.cerebro
-  default: "eeacms/cerebro:0.9.4"
-  description: "Cerebro Docker image"
-  type: string
-  label: Cerebro Image
-  group: "Container Images"
-
 - variable: image.elkKibana
   default: "eeacms/elk-kibana:8.1.0"
   description: "Kibana Docker image"
@@ -115,41 +108,6 @@ questions:
   type: string
   label: Kibana Memory Limit
   group: "Resource Configuration"
-
-- variable: resources.cerebro.requests.memory
-  default: "256Mi"
-  description: "Memory request for Cerebro"
-  type: string
-  label: Cerebro Memory Request
-  group: "Resource Configuration"
-
-- variable: resources.cerebro.limits.memory
-  default: "1Gi"
-  description: "Memory limit for Cerebro"
-  type: string
-  label: Cerebro Memory Limit
-  group: "Resource Configuration"
-
-- variable: environment.cerebro.BASIC_AUTH_USER
-  default: "admin"
-  description: "Basic authentication username for Cerebro"
-  type: string
-  label: Cerebro Admin Username
-  group: "Authentication"
-
-- variable: environment.cerebro.BASIC_AUTH_PWD
-  default: "admin"
-  description: "Basic authentication password for Cerebro"
-  type: password
-  label: Cerebro Admin Password
-  group: "Authentication"
-
-- variable: environment.cerebro.CEREBRO_SECRET
-  default: "CHANGE_THIS"
-  description: "Secret key for Cerebro application"
-  type: password
-  label: Cerebro Secret Key
-  group: "Authentication"
 
 - variable: environment.elasticMaster.cluster_name
   default: "es8-cluster"
@@ -411,53 +369,6 @@ questions:
   label: Enable Kibana TLS
   group: "Ingress Configuration"
   show_if: "ingresses[1].enabled=true"
-
-# Cerebro Ingress Configuration
-- variable: ingresses[2].name
-  default: "cerebro"
-  description: "Name for the Cerebro ingress"
-  type: string
-  label: Cerebro Ingress Name
-  group: "Ingress Configuration"
-
-- variable: ingresses[2].enabled
-  default: false
-  description: "Enable ingress for Cerebro access"
-  type: boolean
-  label: Enable Cerebro Ingress
-  group: "Ingress Configuration"
-
-- variable: ingresses[2].className
-  default: "nginx"
-  description: "Ingress class name for Cerebro"
-  type: string
-  label: Cerebro Ingress Class
-  group: "Ingress Configuration"
-  show_if: "ingresses[2].enabled=true"
-
-- variable: ingresses[2].hosts[0].host
-  default: "elastic8-cerebro.ai-lab-aws.eea.europa.eu"
-  description: "Hostname for Cerebro ingress"
-  type: string
-  label: Cerebro Hostname
-  group: "Ingress Configuration"
-  show_if: "ingresses[2].enabled=true"
-
-- variable: ingresses[2].annotations."nginx.ingress.kubernetes.io/whitelist-source-range"
-  default: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
-  description: "IP whitelist for Cerebro ingress access"
-  type: string
-  label: Cerebro IP Whitelist
-  group: "Ingress Configuration"
-  show_if: "ingresses[2].enabled=true"
-
-- variable: ingresses[2].tls.enabled
-  default: false
-  description: "Enable TLS for Cerebro ingress"
-  type: boolean
-  label: Enable Cerebro TLS
-  group: "Ingress Configuration"
-  show_if: "ingresses[2].enabled=true"
 
 # LoadBalancer Configuration
 - variable: loadBalancer.esMaster.enabled

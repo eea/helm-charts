@@ -20,9 +20,30 @@ spec:
       - name: headless-chrome-api
         image: "{{ .Values.headlessChromeApi.image.repository }}:{{ .Values.headlessChromeApi.image.tag }}"
         imagePullPolicy: {{ .Values.headlessChromeApi.image.pullPolicy }}
+        ports:
+        - name: http
+          containerPort: {{ .Values.headlessChromeApi.service.port }}
         env:
         - name: TZ
           value: "{{ .Values.headlessChromeApi.env.TZ }}"
+        {{- if .Values.headlessChromeApi.probes.enabled }}
+        readinessProbe:
+          httpGet:
+            path: /
+            port: {{ .Values.headlessChromeApi.service.port }}
+          initialDelaySeconds: {{ .Values.headlessChromeApi.probes.readiness.initialDelaySeconds }}
+          periodSeconds: {{ .Values.headlessChromeApi.probes.readiness.periodSeconds }}
+          timeoutSeconds: {{ .Values.headlessChromeApi.probes.readiness.timeoutSeconds }}
+          failureThreshold: {{ .Values.headlessChromeApi.probes.readiness.failureThreshold }}
+        livenessProbe:
+          httpGet:
+            path: /
+            port: {{ .Values.headlessChromeApi.service.port }}
+          initialDelaySeconds: {{ .Values.headlessChromeApi.probes.liveness.initialDelaySeconds }}
+          periodSeconds: {{ .Values.headlessChromeApi.probes.liveness.periodSeconds }}
+          timeoutSeconds: {{ .Values.headlessChromeApi.probes.liveness.timeoutSeconds }}
+          failureThreshold: {{ .Values.headlessChromeApi.probes.liveness.failureThreshold }}
+        {{- end }}
         resources:
           limits:
             memory: "{{ .Values.headlessChromeApi.resources.limits.memory }}"

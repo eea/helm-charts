@@ -17,6 +17,7 @@ spec:
         {{- include "nlp-service.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: rsync
     spec:
+      {{- include "nlp-service.podSecurityContext" (dict "root" . "component" "rsync") | nindent 6 }}
       containers:
       - name: rsync
         image: "{{ .Values.rsync.image.repository }}:{{ .Values.rsync.image.tag }}"
@@ -30,6 +31,8 @@ spec:
         {{- end }}
         resources:
           {{- toYaml .Values.rsync.resources | nindent 10 }}
+        securityContext:
+          {{- include "nlp-service.containerSecurityContext" (dict "root" . "component" "rsync") | nindent 10 }}
       volumes:
       {{- if .Values.persistence.nlpServiceSrc.enabled }}
       - name: nlp-service-src

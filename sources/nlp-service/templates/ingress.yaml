@@ -33,9 +33,9 @@ spec:
             {{- end }}
             backend:
               service:
-                name: {{ include "nlp-service.fullname" $ }}-nlp-searchlib
+                name: {{ $.Values.ingress.backend.service | default (printf "%s-nlp-searchlib" (include "nlp-service.fullname" $)) }}
                 port:
-                  number: {{ $.Values.nlpSearchlib.service.port }}
+                  number: {{ $.Values.ingress.backend.port | default $.Values.nlpSearchlib.service.port }}
           {{- end }}
     {{- end }}
 {{- end }}
