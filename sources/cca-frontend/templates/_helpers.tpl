@@ -109,7 +109,7 @@ User-agent: *
 Disallow: /sandbox
 Disallow: /en/sandbox
 Disallow: /admin
-Disallow: /_admin
+Disallow: /sitemap-utils
 Disallow: /contact-footer
 Disallow: /en/observatory/metadata/
 Disallow: /de/observatory/metadata/

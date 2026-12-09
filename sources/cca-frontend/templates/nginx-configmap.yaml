@@ -57,9 +57,11 @@ data:
 
       # Block traversal to the CMFEditions portal_modifier tool (an OFS
       # OrderedFolder mounted in the portal root). It is reachable through any
-      # URL that reaches classic Plone traversal - here that is /_admin/...,
-      # which is the only public path that exposes classic Plone; everything
-      # else goes to Volto or through the ++api++ REST traverser. Blocking it
+      # URL that reaches classic Plone traversal. The public /_admin prefix is
+      # denied further down, so no public path exposes classic Plone any more;
+      # this block stays as defence in depth, because requests that reach
+      # Varnish or the backend without passing through this server (direct pod
+      # access, a NodePort, another release) still need it. Blocking it
       # at the edge is the mitigation recommended on community.plone.org while
       # the fix is prepared upstream; the Traefik/Varnish recipes there are
       # equivalent. Nothing in Climate-ADAPT has a content id, view or query
@@ -74,6 +76,18 @@ data:
       # /_admin, /++api++ and @@... locations below.
       location ~* portal_modifier {
         return 403;
+      }
+
+      # The management traversal namespace, in the form the /_admin rewrite
+      # below produces (_vh__admin / _vh_admin are the VirtualHostRoot markers
+      # Plone maps to the ZMI). Blocking only the public /_admin prefix would
+      # leave this reachable to anyone who requests the rewritten form
+      # directly, e.g. /VirtualHostBase/https/<host>:443/cca/VirtualHostRoot/_vh__admin/.
+      # Unanchored: the namespace is traversable at any depth. Nothing public
+      # in Climate-ADAPT has a path segment named _vh__admin/_vh_admin, so this
+      # cannot produce false 404s. Must stay ahead of the /_admin locations.
+      location ~* (^|/)(_vh__admin|_vh_admin)(/|$) {
+        return 404;
       }
 
       location ~ ^/@@translate-callback(.*)$ {
@@ -122,19 +136,56 @@ data:
         proxy_pass http://backend_varnish;
       }
 
-      location ~ ^/_admin/portal_catalog(.*)$ {
-        rewrite ^/_admin/portal_catalog(.*)$ /VirtualHostBase/https/$host:443/{{ include "cca-frontend.virtualHostRoot" . }}/VirtualHostRoot/_vh__admin/portal_catalog$1 break;
+      # Utility scripts under the sitemap-utils folder in the Plone site root.
+      # These used to live in the portal_catalog tool and were reached through
+      # /_admin/portal_catalog (carved out of Basic Auth in a7a581556). That
+      # path is gone with the rest of /_admin; the folder is being recreated at
+      # the site root, so the public entry point is now /sitemap-utils.
+      #
+      # VirtualHostBase/<scheme>/<host>/<site id>/VirtualHostRoot/<path> is the
+      # standard rewrite used by every backend location here; after
+      # VirtualHostRoot the path is traversed from the Plone site root, so
+      # /sitemap-utils/foo maps to the sitemap-utils folder in the site.
+      # Anchored at the segment boundary so /sitemap-utilsXYZ is not caught -
+      # it stays a normal Volto page under location /.
+      location ~ ^/sitemap-utils(/.*)?$ {
+        rewrite ^/sitemap-utils(/.*)?$ /VirtualHostBase/https/$host:443/{{ include "cca-frontend.virtualHostRoot" . }}/VirtualHostRoot/sitemap-utils$1 break;
         proxy_pass http://backend_varnish;
       }
 
-      location ~ ^/_admin(.*)$ {
-        {{- if and .Values.nginx.basicAuth.username .Values.nginx.basicAuth.password }}
-        auth_basic "Restricted Area";
-        auth_basic_user_file /etc/nginx/auth/.htpasswd;
-        {{- end }}
-
-        rewrite ^/_admin(.*)$ /VirtualHostBase/https/$host:443/{{ include "cca-frontend.virtualHostRoot" . }}/VirtualHostRoot/_vh__admin/$1 break;
-        proxy_pass http://backend_varnish;
+      # Everything under /_admin is the Plone/ZMI management interface.
+      # A management interface must not be reachable from the public Internet
+      # (recovery condition: dedicated admin network / bastion / PAW), and
+      # Basic Auth over the public host does not satisfy that - one shared
+      # credential, no MFA, no named user, brute-forceable on the same
+      # hostname as the public site. It is therefore not served here at all.
+      #
+      # This also removes the old /_admin/portal_catalog carve-out that the
+      # sitemap utility scripts were reached through; see /sitemap-utils above.
+      # If anything still calls /_admin/portal_catalog it will now get a 404 -
+      # check the access log for that URI before and after the rollout.
+      #
+      # To administer the site, reach this Service from a PAW/bastion instead
+      # (or from the VPN, once an internal-only route to it exists):
+      #     kubectl -n cca port-forward svc/frontend-nginx 8080:80
+      #     curl -H 'Host: <public host>' http://localhost:8080/_admin/
+      # Restore the previous behaviour by re-adding the rewrite/proxy_pass
+      # pair that used to sit here - it is in git (0.95.2 and earlier).
+      #
+      # Explicit deny, not a deletion: without a matching location /_admin
+      # would fall through to location / and be handed to Varnish/Volto.
+      # Anchored at the segment boundary so only /_admin and its sub-paths are
+      # denied; a content path such as /_administrative-notes still reaches
+      # Volto through location /.
+      #
+      # Basic Auth was removed together with this path instead of being left
+      # as an option: once /_admin stopped being proxied it guarded nothing,
+      # and a catalog form field that looks like protection while protecting
+      # nothing is worse than no field at all. If an admin path is introduced
+      # later, gate it at the Ingress (source range, or an internal-only host)
+      # - $remote_addr here is the ingress node, not the client.
+      location ~ ^/_admin(/|$) {
+        return 404;
       }
 
       location ~ ^/admin(.*)$ {
