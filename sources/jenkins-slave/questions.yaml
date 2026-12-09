@@ -41,6 +41,14 @@ questions:
     label: No Proxy
     group: "Proxy Settings"
 
+  - variable: proxy.transparent.enabled
+    default: true
+    description: "Also send docker build/run traffic (TCP 80/443 from the dind docker networks) through the proxy transparently, for tools that ignore HTTP(S)_PROXY such as corepack and yarn 2+. Needs a proxy set and jenkins-slave-dind 29.6-1258-1 or newer"
+    type: boolean
+    required: false
+    label: Transparent proxy for docker builds
+    group: "Proxy Settings"
+
   # Docker Settings
   - variable: dockerhub.username
     default: ""

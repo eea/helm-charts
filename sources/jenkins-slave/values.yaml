@@ -28,7 +28,7 @@ timezone: "Europe/Copenhagen"
 # HTTP proxy, set as HTTP_PROXY/HTTPS_PROXY/NO_PROXY (upper and lower case) on both the
 # jenkins-slave container (shell steps, git) and the docker dind daemon (image pull/push).
 # Empty values render nothing.
-# The jenkins-slave-dind image (29.6-1254-2 or newer) also hands the proxy to the tools that do
+# The jenkins-slave-dind image (29.6-1258 or newer) also hands the proxy to the tools that do
 # not read these variables: docker client config.json (docker build RUN steps and docker run
 # containers), maven settings.xml, JAVA_TOOL_OPTIONS (JVM: swarm agent, tool installers,
 # sonar-scanner, maven), YARN_HTTP(S)_PROXY and the multiarch-builder buildx builder.
@@ -44,6 +44,23 @@ proxy:
   httpProxy: ""
   httpsProxy: ""
   noProxy: "localhost,127.0.0.1,.svc,.cluster.local,172.16.0.0/12,10.42.0.0/16,10.43.0.0/16,plone,backend,frontend"
+  # Transparent proxy sidecar (jenkins-slave-dind 29.6-1258-1 or newer), on when a proxy is set:
+  # TCP 80/443 from the dind docker networks (docker build RUN steps, docker run containers,
+  # buildx builders) to public addresses is redirected with iptables and sent through the proxy
+  # (HTTPS: CONNECT to the TLS SNI host name, nothing is decrypted; HTTP: proxy-form request).
+  # Catches the tools that ignore HTTP(S)_PROXY (corepack, yarn 2+, node fetch, go, ...)
+  # without changing Dockerfiles. Private addresses are not redirected; hosts in noProxy are
+  # connected to directly. Refused requests are logged by the transparent-proxy container
+  # (log: "all" logs every connection).
+  transparent:
+    enabled: true
+    port: 3129
+    log: ""
+    resources:
+      requests:
+        memory: 64Mi
+      limits:
+        memory: 256Mi
 
 # Extra environment variables for the jenkins-slave container
 extraEnv: []

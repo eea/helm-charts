@@ -132,3 +132,34 @@ spec:
               memory: "{{ .Values.resources.requests.memory }}"
             limits:
               memory: "{{ .Values.resources.limits.memory }}"
+        {{- if and .Values.proxy.transparent.enabled (or .Values.proxy.httpProxy .Values.proxy.httpsProxy) }}
+        # Sends TCP 80/443 from the dind docker networks (docker build RUN steps, docker run
+        # containers) through the proxy, for tools that ignore HTTP(S)_PROXY. Shares the pod
+        # network namespace with the docker daemon; NET_ADMIN only, for its iptables rules.
+        - name: transparent-proxy
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          command: ["tini", "--", "/transparent-proxy.sh"]
+          env:
+            - name: TRANSPARENT_PROXY_PORT
+              value: "{{ .Values.proxy.transparent.port }}"
+            - name: TRANSPARENT_PROXY_LOG
+              value: "{{ .Values.proxy.transparent.log }}"
+            {{- include "appl.proxyEnv" . | trim | nindent 12 }}
+          securityContext:
+            runAsUser: 0
+            privileged: false
+            capabilities:
+              add: ["NET_ADMIN"]
+            seccompProfile:
+              type: RuntimeDefault
+          livenessProbe:
+            tcpSocket:
+              port: {{ .Values.proxy.transparent.port }}
+            initialDelaySeconds: 180
+            periodSeconds: 30
+          resources:
+            requests:
+              memory: "{{ .Values.proxy.transparent.resources.requests.memory }}"
+            limits:
+              memory: "{{ .Values.proxy.transparent.resources.limits.memory }}"
+        {{- end }}
