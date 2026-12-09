@@ -21,6 +21,9 @@ Default network policy includes:
 
 ## Releases
 
+### Version 0.1.15 - 09 December 2026
+- Automated release of [eeacms/reportek-local-converters:3.3.4](https://github.com/eea/eea.docker.reportek.local-converters/releases) [EEA Jenkins - [`488a5e11a`](https://github.com/eea/helm-charts/commit/488a5e11a934234c453c3ea76dcdc73e3be2bb23)]
+
 ### Version 0.1.14 - 03 December 2026
 - enforce non-root with all capabilities dropped, explicit deny-all egress, policy guard, pinned helm test [Olimpiu Rob - [`10494a3f8`](https://github.com/eea/helm-charts/commit/10494a3f8168de39a7b081673568bf1421d27d63)]
 
