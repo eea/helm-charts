@@ -33,6 +33,9 @@ then bumps `appVersion` and releases through `release.sh`.
 
 ## Releases
 
+### Version 0.97.0 - 9 December 2026
+- remove the debug workload [Tiberiu Ichim - [`cfc047ef3`](https://github.com/eea/helm-charts/commit/cfc047ef343f5a655134f8842e2344699625743e)]
+
 ### Version 0.96.0 - 9 December 2026
 - close /_admin at the edge; move sitemap utils to /sitemap-utils; drop nginx basic auth [Tiberiu Ichim - [`595cdb8d6`](https://github.com/eea/helm-charts/commit/595cdb8d6f0f23fc7ae0393e7661ae2919a2b4a5)]
 
