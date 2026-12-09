@@ -495,6 +495,9 @@ grunt
 
 ## Releases
 
+### Version 0.50.4 - 09 December 2026
+- Specify the list of paths for widget [valentinab25 - [`e75adb841`](https://github.com/eea/helm-charts/commit/e75adb841c6c4c633b6d696c497e152a4172e85b)]
+
 ### Version 0.50.3 - 09 December 2026
 - Remove gifs to reduce helm chart size [valentinab25 - [`0331ff296`](https://github.com/eea/helm-charts/commit/0331ff296a60398f724d48c672a723c05c26ea1b)]
 
