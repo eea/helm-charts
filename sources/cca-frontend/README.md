@@ -33,6 +33,9 @@ then bumps `appVersion` and releases through `release.sh`.
 
 ## Releases
 
+### Version 0.97.1 - 9 December 2026
+- make the nginx image tag a values field so it can be pinned without a chart release [Tiberiu Ichim - [`174a7b0a0`](https://github.com/eea/helm-charts/commit/174a7b0a07ad87fd150a5cec4cf9c4d640f21fd8)]
+
 ### Version 0.97.0 - 9 December 2026
 - remove the debug workload [Tiberiu Ichim - [`cfc047ef3`](https://github.com/eea/helm-charts/commit/cfc047ef343f5a655134f8842e2344699625743e)]
 
