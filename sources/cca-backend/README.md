@@ -10,6 +10,9 @@ and the broken-links cron job.
 Sensitive values are intentionally left empty in `values.yaml`.
 ## Releases
 
+### Version 0.16.4 - 9 December 2026
+- cca-backend 0.16.4: async v1.4.0 (watchdog actually runs; REDIS_PASSWORD support) [Tiberiu Ichim - [`02c0bb812`](https://github.com/eea/helm-charts/commit/02c0bb812f3b256987bc05ac4c17d21eb6c40e39)]
+
 ### Version 0.16.3 - 9 December 2026
 - cca-backend 0.16.3: image v11.0.100-plone6.1 (HTTP timeout/cache fix, dependencies pinned) [Tiberiu Ichim - [`ec6e66fa2`](https://github.com/eea/helm-charts/commit/ec6e66fa2e30a65a765ace709a04b0dd40cf7275)]
 
