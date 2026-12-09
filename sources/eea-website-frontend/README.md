@@ -36,6 +36,9 @@ ask for the password again for these paths.
 
 ## Releases
 
+### Version 3.45.2 - 09 December 2026
+- Mount the release notes from release-notes/ into the Volto container (ConfigMap, read-only, RELEASE_NOTES_DIR) for the release banner, plus demo release notes - Refs [#310310](https://taskman.eionet.europa.eu/issues/310310) [Dobricean Ioan Dorian - [`b4c82e929`](https://github.com/eea/helm-charts/commit/b4c82e92986cf44354e7f2c473d8829d39ee23af)]
+
 ### Version 3.45.1 - 03 December 2026
 - release of eeacms/eea-website-frontend:7.6.2-beta.6 [Razvan Miu - [`8336101ca`](https://github.com/eea/helm-charts/commit/8336101ca7a0228bce10c0fc0bad2c5fc13f75ee)]
 

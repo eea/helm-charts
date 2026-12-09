@@ -1,4 +1,4 @@
-# Release notes - 1.98.0-demo
+# Release notes - 1.98.1-demo
 
 The Banner control panel has a new "Release banner" switch that lets administrators turn the release announcement for logged-in users on or off.
 

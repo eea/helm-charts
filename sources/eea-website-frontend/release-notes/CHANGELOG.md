@@ -1,4 +1,4 @@
-# Changelog - 3.45.1-demo
+# Changelog - 3.45.2-demo
 
 ## Backend: eea-website-backend (6.1.6-2 → next)
 - ac3f118 eea.banner: Plone only gates the release banner - refs #310310

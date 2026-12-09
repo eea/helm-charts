@@ -1,4 +1,4 @@
-# Release notes - 3.45.1-demo
+# Release notes - 3.45.2-demo
 
 Logged-in users now see a short note about each new release of the website. Close it with the X and it stays hidden until the next release.
 
