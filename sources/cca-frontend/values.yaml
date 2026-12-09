@@ -268,6 +268,13 @@ nginx:
   serviceName: frontend-nginx
   image:
     pullPolicy: IfNotPresent
+    # Pinned in values, not in the template, so the tag can be held back without
+    # a chart release. Production nodes pull docker.io through
+    # puller.eea.europa.eu, which only serves images it has already cached - if a
+    # new tag has not been warmed there, set this to the last cached one (1.31.1
+    # as of 2026-12-09) rather than leaving nginx in ImagePullBackOff.
+    repository: nginx
+    tag: "1.31.10"
   resources:
     limits:
       memory: 1Gi

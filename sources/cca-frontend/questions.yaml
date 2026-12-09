@@ -67,6 +67,14 @@ questions:
     required: true
     group: "General"
 
+  - variable: "nginx.image.tag"
+    label: "Nginx image tag"
+    description: "Pinned so it can be held back if the cluster image mirror has not cached the new tag. Keep the chart default in production."
+    default: "1.31.10"
+    required: true
+    type: "string"
+    group: "General"
+
   - variable: "nginx.resources.requests.memory"
     label: "Nginx memory request"
     description: "Memory requested by nginx"
