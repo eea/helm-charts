@@ -390,16 +390,21 @@ async:
     # (ETL_WATCHDOG_MAX_RESUBMITS=2) and then logged at ERROR.
     # New env knobs: ETL_DELIVERY_DEADLINE_MS, ETL_WATCHDOG_INTERVAL_MS,
     # ETL_WATCHDOG_MAX_RESUBMITS, ETL_WATCHDOG_BATCH, ETL_WATCHDOG_ENABLED.
-    # IMPORTANT: production mounts the `async-src` ConfigMap over
-    # /usr/src/app/src and runs `npx ts-node --transpile-only src/index.ts`, so
-    # the image's compiled dist is NEVER executed. Bumping this tag alone does
-    # not change the running code - the ConfigMap must be synced to match. See
-    # artifacts/scripts/sync_async_configmap.sh in the cca repo.
-    # Published by the GitHub release - git tag v1.3.0 = 6f208a01, image digest
-    # sha256:6e06468517c3eca04153c631473618ea27bd8a7bc883f5ebd52ae26a774859cc.
+    # IMPORTANT: production used to mount the `async-src` ConfigMap over
+    # /usr/src/app/src and run `npx ts-node --transpile-only src/index.ts`, so
+    # the image's compiled dist was NEVER executed. That ConfigMap was removed
+    # on 2026-12-09 (its content was byte-identical to v1.3.0 anyway) - the tag
+    # below is now the only source of the running code.
+    # v1.4.0 fixes the watchdog itself: on v1.3.0 every pass logged
+    # `event=etl.watchdog.pass_error error=ERR syntax error` (bad
+    # ZRANGEBYSCORE ... LIMIT arity), so the watchdog shipped in v1.3.0 was a
+    # live no-op in production. It also reads REDIS_PASSWORD, which is the
+    # prerequisite for redis.auth.enabled.
+    tag: "v1.4.0"
+    # Published by the GitHub release - git tag v1.4.0 = 52c4c8a, image digest
+    # sha256:dfbd6d2888ba... (v1.3.0 was 6f208a01 / sha256:6e06468517c3...).
     # pullPolicy is Always and replicas is 1, so a missing tag takes the
     # translation worker down rather than leaving it on the previous build.
-    tag: "v1.3.0"
     pullPolicy: Always
   port: 3000
   resources:
