@@ -1,0 +1,32 @@
+{{- /*
+PodDisruptionBudgets. `cca` had none at all, so a node drain could take plone,
+varnish, redis and the worker down together - and during the 2026-12-09
+incident the namespace was already running with half its plone replicas gone.
+
+These only govern *voluntary* disruption (drains, evictions). They do not stop
+kubelet from killing a pod that fails its probes, and they are deliberately set
+below the replica counts so a rolling update is never blocked.
+*/}}
+{{- if .Values.podDisruptionBudgets.enabled }}
+{{- range $name, $pdb := .Values.podDisruptionBudgets.components }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "appl.fullname" $ }}-{{ $name }}
+  labels:
+    {{- include "appl.labels" $ | nindent 4 }}
+    component: {{ $name }}
+spec:
+  {{- if $pdb.minAvailable }}
+  minAvailable: {{ $pdb.minAvailable }}
+  {{- end }}
+  {{- if $pdb.maxUnavailable }}
+  maxUnavailable: {{ $pdb.maxUnavailable }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "appl.selectorLabels" $ | nindent 6 }}
+      component: {{ $name }}
+{{- end }}
+{{- end }}

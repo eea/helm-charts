@@ -159,7 +159,11 @@ plone:
     periodSeconds: 15
     timeoutSeconds: 30
     initialDelaySeconds: 60
-    failureThreshold: 6
+    # 6 failures (90s) used to pull a merely-slow pod out of the pool, which
+    # concentrated traffic on the survivors and turned one stalled upstream into
+    # a site-wide outage. 150s of tolerance keeps capacity; liveness still
+    # recovers a pod that is genuinely wedged.
+    failureThreshold: 10
     successThreshold: 1
   nodeSelector: {}
   tolerations: []
@@ -274,6 +278,17 @@ memcachedflush:
   nodeSelector: {}
   tolerations: []
   affinity: {}
+
+# Voluntary-disruption floors (templates/pdb.yaml). `cca` had no
+# PodDisruptionBudgets at all before 2026-12-09.
+podDisruptionBudgets:
+  enabled: true
+  components:
+    # Only multi-replica workloads get a floor. minAvailable on a
+    # single-replica Deployment blocks node drains outright, which is worse
+    # than having no PDB at all - give varnish/redis/async replicas first.
+    plone:
+      minAvailable: 3
 
 redis:
   enabled: true
