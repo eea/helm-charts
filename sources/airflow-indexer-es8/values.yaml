@@ -315,6 +315,10 @@ postgres:
       persistentVolumeClaim:
         claimName: postgresdata-es8
 eeaCrawlerConfig:
+  # pre-install/pre-upgrade hook that wipes the config PVC and re-clones the
+  # crawler repo from github.com. Disable on clusters without github egress
+  # (e.g. 01prod), where the config PVC is maintained manually.
+  enabled: true
   image:
     repository: eeacms/eea-crawler
     pullPolicy: IfNotPresent

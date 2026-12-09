@@ -1,3 +1,4 @@
+{{- if .Values.eeaCrawlerConfig.enabled }}
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -54,3 +55,4 @@ spec:
       - name: custom-config
         persistentVolumeClaim:
           claimName: {{ (index .Values.eeaCrawlerConfig.volumes 0).persistentVolumeClaim.claimName }}
+{{- end }}
