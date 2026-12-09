@@ -67,26 +67,6 @@ questions:
     required: true
     group: "General"
 
-  - variable: "debug.enabled"
-    label: "Debug"
-    description: "Add frontend debugging"
-    default: false
-    type: "boolean"
-    required: true
-    group: "General"
-
-  - variable: "debug.serviceType"
-    label: "Expose debug"
-    description: "Select NodePort to expose debug"
-    type: "enum"
-    options:
-      - "NodePort"
-      - "ClusterIP"
-    default: "ClusterIP"
-    required: true
-    group: "General"
-    show_if: "debug.enabled=true"
-
   - variable: "nginx.resources.requests.memory"
     label: "Nginx memory request"
     description: "Memory requested by nginx"
