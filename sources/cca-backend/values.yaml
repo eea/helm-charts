@@ -3,6 +3,13 @@
 image:
   repository: eeacms/eea.docker.plone-climateadapt
   pullPolicy: Always
+  # Empty means "use Chart.yaml appVersion". The image installs the Plone
+  # add-on from a commit pinned in its own requirements.txt - rebuilding with an
+  # unchanged requirements.txt reuses the Docker layer cache and silently ships
+  # the previous checkout, which is how v11.0.97 and v11.0.98 ended up with
+  # eea.climateadapt 7.5.dev0. v11.0.99 is the first build that carries the
+  # outbound-HTTP timeout/cache fix (PR #382/#386) behind the discodata calls
+  # that took the pods down on 2026-12-09.
   tag: ""
 
 imagePullSecrets: []
