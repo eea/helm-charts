@@ -10,6 +10,9 @@ and the broken-links cron job.
 Sensitive values are intentionally left empty in `values.yaml`.
 ## Releases
 
+### Version 0.16.0 - 9 December 2026
+- remove the debug workload; add Redis NetworkPolicy, hardened commands and optional requirepass [Tiberiu Ichim - [`709318e13`](https://github.com/eea/helm-charts/commit/709318e13eb7e61420d4df4a2e35e75adf474460)]
+
 ### Version 0.15.1 - 12 November 2026
 - async v1.3.0: delivery watchdog - re-submit translations whose delivery never arrives [Tiberiu Ichim - [`38dedf9c2`](https://github.com/eea/helm-charts/commit/38dedf9c2b8740e12f6d63d7e632a14dd5ee8948)]
 
