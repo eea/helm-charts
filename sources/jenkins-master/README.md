@@ -1,5 +1,8 @@
 # Releases
 
+### Version 0.43.1 - 09 December 2026
+- add public url list, add default whitelist [valentinab25 - [`989c027e1`](https://github.com/eea/helm-charts/commit/989c027e18ee274464975f0aebf46e9a6003032d)]
+
 ### Version 0.43.0 - 09 December 2026
 - Automated release of [eeacms/jenkins-master:2.594](https://github.com/eea/eea.docker.jenkins.master/releases) [EEA Jenkins - [`6dcecd996`](https://github.com/eea/helm-charts/commit/6dcecd996307350226b59b37c0e46c1f91c4bfce)]
 
