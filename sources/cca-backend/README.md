@@ -10,6 +10,9 @@ and the broken-links cron job.
 Sensitive values are intentionally left empty in `values.yaml`.
 ## Releases
 
+### Version 0.16.1 - 9 December 2026
+- add a plone PodDisruptionBudget and stop readiness from pulling slow pods out of the pool [Tiberiu Ichim - [`d3e85b902`](https://github.com/eea/helm-charts/commit/d3e85b9022e79d258f7adb6c88b4edc6593a5e4a)]
+
 ### Version 0.16.0 - 9 December 2026
 - remove the debug workload; add Redis NetworkPolicy, hardened commands and optional requirepass [Tiberiu Ichim - [`709318e13`](https://github.com/eea/helm-charts/commit/709318e13eb7e61420d4df4a2e35e75adf474460)]
 
