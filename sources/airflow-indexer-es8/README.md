@@ -1,7 +1,7 @@
 ## Releases
 
 ### Version 0.1.4 - 09 December 2026
-- Fix headless-chrome-restart CronJob name length (release-name only, 43 chars) — the `<release>-<chart>` prefix exceeded the 52-char CronJob name limit. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198) [Silviu]
+- Fix headless-chrome-restart CronJob name length (release-name only, 43 chars) — the `<release>-<chart>` prefix exceeded the 52-char CronJob name limit. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198) [Silviu - [`caca5c76b`](https://github.com/eea/helm-charts/commit/caca5c76b)]
 
 ### Version 0.1.3 - 09 December 2026
 - Make the eea-crawler-config pre-upgrade hook optional (`eeaCrawlerConfig.enabled`, default true) so upgrades succeed on clusters without github.com egress (01prod), where the crawler config PVC is maintained manually. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198) [Silviu - [`901eed122`](https://github.com/eea/helm-charts/commit/901eed122)]
