@@ -495,6 +495,9 @@ grunt
 
 ## Releases
 
+### Version 0.50.3 - 09 December 2026
+- Remove gifs to reduce helm chart size [valentinab25 - [`0331ff296`](https://github.com/eea/helm-charts/commit/0331ff296a60398f724d48c672a723c05c26ea1b)]
+
 ### Version 0.50.2 - 09 December 2026
 - Add default whitelist, fix netsecpol, add widget exception ingress [valentinab25 - [`bcd8494ab`](https://github.com/eea/helm-charts/commit/bcd8494abac1e2dcf02492844859a09d09799248)]
 
