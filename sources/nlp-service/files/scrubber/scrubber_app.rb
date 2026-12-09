@@ -30,6 +30,8 @@ class ScrubberApp < Roda
 
   CUSTOM_SCRUB_KEYS = load_scrub_keys.freeze
 
+  ALL_SCRUB_KEYS = (SCRUB_KEYS + CUSTOM_SCRUB_KEYS).uniq.freeze
+
   # Configure your backend service
   BACKEND_HOST = ENV['BACKEND_HOST'] || 'es-master'
   BACKEND_PORT = ENV['BACKEND_PORT'] || '9200'
@@ -105,7 +107,7 @@ class ScrubberApp < Roda
       end
 
       # Remove keys from custom scrub keys file at ALL levels (including this level)
-      SCRUB_KEYS.each do |scrub_key|
+      ALL_SCRUB_KEYS.each do |scrub_key|
         data.delete(scrub_key) if data.key?(scrub_key)
       end
     when Array
