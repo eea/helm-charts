@@ -17,15 +17,8 @@ spec:
   - Ingress
 
   ingress:
-  - from:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: kube-system
-      podSelector:
-        matchLabels:
-          app.kubernetes.io/name: rke2-ingress-nginx
-      ports:
-        - protocol: TCP
-          port: 8080
+  - ports:
+    - protocol: TCP
+      port: 8080
 
 {{- end }}

@@ -4,6 +4,9 @@ This chart is configured for production use.
 
 ## Releases
 
+### Version 4.1.4
+- More flexibility on ingresses.
+
 ### Version 4.1.3
 - Optional database.innodbBufferPoolSize to set the MariaDB InnoDB buffer pool size.
 
