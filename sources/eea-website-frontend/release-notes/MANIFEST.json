@@ -1,0 +1,54 @@
+{
+  "schema": "release-notes-agent/manifest/v1",
+  "release": "3.45.1-demo",
+  "stack": "eea-website",
+  "generated_at": "2026-12-09",
+  "chart": {
+    "repo": "eea/helm-charts",
+    "ref": "release-notes",
+    "path": "sources/eea-website-frontend"
+  },
+  "artifacts": {
+    "changelog": "release-notes/CHANGELOG.md",
+    "release_notes": "release-notes/RELEASE_NOTES.md",
+    "manifest": "release-notes/MANIFEST.json"
+  },
+  "packages": [
+    {
+      "name": "eea.banner",
+      "repo": "eea/eea.banner",
+      "range": {"from": "develop", "to": "release-banner"},
+      "commits": [
+        {"sha": "ac3f118", "subject": "refactor: Plone only gates the release banner - refs #310310", "date": "2026-11-27"},
+        {"sha": "3385a61", "subject": "feat: read the release banner from the release-notes agent files", "date": "2026-11-25"},
+        {"sha": "81358c7", "subject": "refactor: drop the release banner dismiss days setting", "date": "2026-11-25"},
+        {"sha": "fecb12d", "subject": "refactor: show the release banner to authenticated users only", "date": "2026-11-25"},
+        {"sha": "702004e", "subject": "feat: add release banner settings to @banner", "date": "2026-11-25"}
+      ],
+      "changed_files": [
+        {"path": "eea/banner/interfaces.py", "status": "modified"},
+        {"path": "eea/banner/restapi/get.py", "status": "modified"},
+        {"path": "eea/banner/profiles/default/metadata.xml", "status": "modified"},
+        {"path": "eea/banner/upgrades/configure.zcml", "status": "modified"}
+      ]
+    },
+    {
+      "name": "@eeacms/volto-banner",
+      "repo": "eea/volto-banner",
+      "range": {"from": "develop", "to": "release-banner"},
+      "commits": [
+        {"sha": "b83e452", "subject": "feat: serve the release notes from the Volto server - refs #310310", "date": "2026-11-27"},
+        {"sha": "999d67b", "subject": "feat: render generated release notes as text and refetch on login", "date": "2026-11-25"},
+        {"sha": "8099c9b", "subject": "refactor: use a fixed 365-day lifetime for the release banner cookie", "date": "2026-11-25"},
+        {"sha": "699ce7c", "subject": "refactor: show the release banner to authenticated users only", "date": "2026-11-25"},
+        {"sha": "e6d628f", "subject": "feat: add a separate ReleaseBanner with a dismiss cookie", "date": "2026-11-25"}
+      ],
+      "changed_files": [
+        {"path": "packages/volto-banner/src/ReleaseBanner.jsx", "status": "added"},
+        {"path": "packages/volto-banner/src/server/releaseNotes.js", "status": "added"},
+        {"path": "packages/volto-banner/src/StagingBanner.jsx", "status": "modified"},
+        {"path": "packages/volto-banner/src/index.js", "status": "modified"}
+      ]
+    }
+  ]
+}
