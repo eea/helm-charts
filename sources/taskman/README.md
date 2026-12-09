@@ -495,6 +495,9 @@ grunt
 
 ## Releases
 
+### Version 0.50.2 - 09 December 2026
+- Add default whitelist, fix netsecpol, add widget exception ingress [valentinab25 - [`bcd8494ab`](https://github.com/eea/helm-charts/commit/bcd8494abac1e2dcf02492844859a09d09799248)]
+
 ### Version 0.50.0 - 27 October 2026
 - Bump redmineJobs memory to 2Gi/4Gi after OOM (Refs [#308735](https://taskman.eionet.europa.eu/issues/308735)) [Silviu - [`517fe9054`](https://github.com/eea/helm-charts/commit/517fe9054ff89ee80625237072c8f94d34ec9f5e)]
 
