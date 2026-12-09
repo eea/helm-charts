@@ -1,0 +1,34 @@
+{
+  "schema": "release-notes-agent/manifest/v1",
+  "release": "1.98.0-demo",
+  "stack": "eea-website-backend",
+  "generated_at": "2026-12-09",
+  "chart": {
+    "repo": "eea/helm-charts",
+    "ref": "release-notes",
+    "path": "sources/eea-website-backend"
+  },
+  "artifacts": {
+    "changelog": "release-notes/CHANGELOG.md",
+    "release_notes": "release-notes/RELEASE_NOTES.md",
+    "manifest": "release-notes/MANIFEST.json"
+  },
+  "packages": [
+    {
+      "name": "eea-website-backend",
+      "repo": "eea/eea-website-backend",
+      "range": {"from": "6.1.6-2", "to": "next"},
+      "commits": [
+        {"sha": "ac3f118", "subject": "eea.banner: Plone only gates the release banner - refs #310310", "date": "2026-11-27"},
+        {"sha": "81358c7", "subject": "eea.banner: drop the release banner dismiss days setting", "date": "2026-11-25"},
+        {"sha": "fecb12d", "subject": "eea.banner: show the release banner to authenticated users only", "date": "2026-11-25"},
+        {"sha": "702004e", "subject": "eea.banner: add release banner settings to @banner", "date": "2026-11-25"}
+      ],
+      "changed_files": [
+        {"path": "eea.banner/eea/banner/interfaces.py", "status": "modified"},
+        {"path": "eea.banner/eea/banner/restapi/get.py", "status": "modified"},
+        {"path": "eea.banner/eea/banner/upgrades/configure.zcml", "status": "modified"}
+      ]
+    }
+  ]
+}
