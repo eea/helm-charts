@@ -1,5 +1,8 @@
 ## Releases
 
+### Version 0.1.2 - 09 December 2026
+- Fix headless-chrome wedge and ide code-server drift. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198) [Silviu - [`3e7a466ab`](https://github.com/eea/helm-charts/commit/3e7a466ab74ebface7b1b93db482c8ad9904e0a5)]
+
 ### Version 0.1.1 - 21 August 2026
 - 0.0.6 [GhitaB - [`c667f9a8`](https://github.com/eea/helm-charts/commit/c667f9a8dc5d2db1d6bdd8b0d877108cc34d7cfd)]
 
