@@ -47,6 +47,14 @@ questions:
     group: "Ingress Configuration"
     required: true
 
+  - variable: ingress.defaultWhitelistSourceRange
+    default: "192.168.60.0/22,192.168.64.0/21,10.92.24.0/21,10.50.0.0/16,10.20.30.0/24,10.0.9.0/24,10.51.6.0/24,192.168.72.0/22,192.168.222.0/24"
+    description: "Comma-separated CIDRs/IPs allowed to access Jenkins. Leave empty for no restriction (public access). /github-webhook and /buildStatus/icon stay public."
+    type: string
+    label: Ingress whitelist source ranges
+    group: "Ingress Configuration"
+    show_if: "ingress.enabled=true"
+
   - variable: volumeSize
     default: "50Gi"
     description: "Size of the Persistent Volume Claim"

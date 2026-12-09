@@ -8,6 +8,9 @@ metadata:
     {{- range $key, $value := .Values.ingress.annotations }}
     {{ $key }}: {{ $value | quote }}
     {{- end }}
+    {{- if .Values.ingress.defaultWhitelistSourceRange }}
+    nginx.ingress.kubernetes.io/whitelist-source-range: {{ .Values.ingress.defaultWhitelistSourceRange | quote }}
+    {{- end }}
 spec:
   rules:
     - host: {{ .Values.ingress.hostname }}
@@ -23,4 +26,35 @@ spec:
   tls:
     - hosts:
         - {{ .Values.ingress.hostname }}
+{{- if and .Values.ingress.defaultWhitelistSourceRange .Values.ingress.publicPaths }}
+---
+# Paths reachable from anywhere (GitHub webhooks, build status badges).
+# Same host, no whitelist; nginx picks the longest matching path.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}-public-ingress
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    {{- range $key, $value := .Values.ingress.annotations }}
+    {{ $key }}: {{ $value | quote }}
+    {{- end }}
+spec:
+  rules:
+    - host: {{ .Values.ingress.hostname }}
+      http:
+        paths:
+          {{- range .Values.ingress.publicPaths }}
+          - path: {{ . | quote }}
+            pathType: "Prefix"
+            backend:
+              service:
+                name: {{ $.Release.Name }}-service
+                port:
+                  number: 8080
+          {{- end }}
+  tls:
+    - hosts:
+        - {{ .Values.ingress.hostname }}
+{{- end }}
 {{- end }}
