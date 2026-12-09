@@ -55,6 +55,11 @@ questions:
     type: "string"
     required: true
     show_if: "ingress.restrictedRoutes.enabled"
+  - variable: "ingress.defaultWhitelistSourceRange"
+    label: "Main ingress whitelist source ranges"
+    description: "Comma-separated CIDRs/IPs allowed to access the main Taskman ingress. Leave empty for no restriction (public access). Does not apply to the widget ingress."
+    default: ""
+    type: "string"
 
 
   - variable: "httpd.ratelimiting.enabled"

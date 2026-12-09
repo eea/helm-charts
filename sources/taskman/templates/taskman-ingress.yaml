@@ -17,6 +17,9 @@ metadata:
   {{- with .Values.ingress.annotations }}
     {{- toYaml . | nindent 4 }}
   {{- end }}
+  {{- if .Values.ingress.defaultWhitelistSourceRange }}
+    nginx.ingress.kubernetes.io/whitelist-source-range: {{ .Values.ingress.defaultWhitelistSourceRange | quote }}
+  {{- end }}
 
 spec:
   ingressClassName: nginx

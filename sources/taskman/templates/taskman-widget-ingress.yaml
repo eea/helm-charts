@@ -15,11 +15,6 @@ metadata:
     nginx.ingress.kubernetes.io/{{ $key }}: {{ $value | quote }}
     {{- end }}
   {{- end }}
-  {{- range $key, $value := .Values.ingress.widget.configuration }}
-    {{- if ($value) }}
-    nginx.ingress.kubernetes.io/{{ $key }}: {{ $value | quote }}
-    {{- end }}
-  {{- end }}
 
   {{- with .Values.ingress.annotations }}
     {{- toYaml . | nindent 4 }}
@@ -31,7 +26,7 @@ spec:
   - host: {{ .Values.redmine.hostname }}
     http:
       paths:
-      - path: /helpdesk_widget/create_ticket.js
+      - path: /helpdesk_widget
         pathType: ImplementationSpecific
         backend:
           service:
