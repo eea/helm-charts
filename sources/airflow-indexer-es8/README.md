@@ -1,7 +1,7 @@
 ## Releases
 
 ### Version 0.1.3 - 09 December 2026
-- Make the eea-crawler-config pre-upgrade hook optional (`eeaCrawlerConfig.enabled`, default true) so upgrades succeed on clusters without github.com egress (01prod), where the crawler config PVC is maintained manually. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198) [Silviu]
+- Make the eea-crawler-config pre-upgrade hook optional (`eeaCrawlerConfig.enabled`, default true) so upgrades succeed on clusters without github.com egress (01prod), where the crawler config PVC is maintained manually. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198) [Silviu - [`901eed122`](https://github.com/eea/helm-charts/commit/901eed122)]
 
 ### Version 0.1.2 - 09 December 2026
 - Fix headless-chrome wedge and ide code-server drift. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198) [Silviu - [`3e7a466ab`](https://github.com/eea/helm-charts/commit/3e7a466ab74ebface7b1b93db482c8ad9904e0a5)]
