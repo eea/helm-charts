@@ -9,7 +9,9 @@ image:
   # the previous checkout, which is how v11.0.97 and v11.0.98 ended up with
   # eea.climateadapt 7.5.dev0. v11.0.99 is the first build that carries the
   # outbound-HTTP timeout/cache fix (PR #382/#386) behind the discodata calls
-  # that took the pods down on 2026-12-09.
+  # that took the pods down on 2026-12-09. v11.0.99 carried the same add-on but
+  # crashed at Zope startup - re-resolving dependencies pulled Plone 6.2/7
+  # packages onto a 6.1.6 base - and was rolled back; v11.0.100 pins them.
   tag: ""
 
 imagePullSecrets: []
