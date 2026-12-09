@@ -10,6 +10,9 @@ and the broken-links cron job.
 Sensitive values are intentionally left empty in `values.yaml`.
 ## Releases
 
+### Version 0.16.2 - 9 December 2026
+- cca-backend 0.16.2: image v11.0.99-plone6.1 (outbound-HTTP timeouts + discodata cache) [Tiberiu Ichim - [`30921812d`](https://github.com/eea/helm-charts/commit/30921812d48867851de33b8990fc65343bdee004)]
+
 ### Version 0.16.1 - 9 December 2026
 - add a plone PodDisruptionBudget and stop readiness from pulling slow pods out of the pool [Tiberiu Ichim - [`d3e85b902`](https://github.com/eea/helm-charts/commit/d3e85b9022e79d258f7adb6c88b4edc6593a5e4a)]
 
