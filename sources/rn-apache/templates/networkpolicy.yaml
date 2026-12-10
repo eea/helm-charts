@@ -20,35 +20,31 @@ spec:
     - Ingress
     - Egress
   ingress:
-    # HTTP from any source, on its port only: the ingress controllers and
-    # gateways (nginx, Traefik, ...) run in other namespaces, with their own
-    # labels
-    - ports:
+    {{- with .Values.networkPolicy.ingressFrom }}
+    # HTTP from the ingress controllers and gateways only (networkPolicy.ingressFrom)
+    - from:
+        {{- toYaml . | nindent 8 }}
+      ports:
         - protocol: TCP
           # the container port (Listen 80)
           port: 80
+    {{- end }}
     {{- with .Values.networkPolicy.additionalIngress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
   egress:
-    # Allow DNS resolution
+    # Allow DNS resolution, to any pod of kube-system: the labels of the DNS
+    # pods differ between distributions (k8s-app: kube-dns, coredns, ...)
     - to:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: kube-system
-          podSelector:
-            matchExpressions:
-              - key: k8s-app
-                operator: In
-                values:
-                  - kube-dns
-                  - coredns
       ports:
         - protocol: UDP
           port: 53
         - protocol: TCP
           port: 53
-    # Allow access to Zope, LDAP, Postgres, Postfix, port 443 everywhere
+    # Allow access to Zope, the registries and their notifications
     - to:
         - podSelector:
             matchLabels:
@@ -81,9 +77,15 @@ spec:
       ports:
         - protocol: TCP
           port: 12301
+    # HTTPS outside the cluster (networkPolicy.clusterCidrs: its pods,
+    # services and link-local addresses are not reachable this way)
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
+            {{- with .Values.networkPolicy.clusterCidrs }}
+            except:
+              {{- toYaml . | nindent 14 }}
+            {{- end }}
       ports:
         - protocol: TCP
           port: 443

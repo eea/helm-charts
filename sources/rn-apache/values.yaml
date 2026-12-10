@@ -69,6 +69,7 @@ podSecurityContext:
 # the vhost into the root-owned conf/, chown logs/ to www-data, bind 80/443 and
 # then run the workers as www-data. Only the capabilities that needs are kept.
 securityContext:
+  privileged: false
   allowPrivilegeEscalation: false
   capabilities:
     drop:
@@ -84,6 +85,17 @@ securityContext:
 networkPolicy:
   # -- Enable network policy
   enabled: false
+  # -- Peers allowed in on port 80: the ingress controllers and Gateway API
+  # implementations (NetworkPolicy peers, ex: a namespaceSelector for their
+  # namespace). Empty: no one; the parent chart sets it.
+  ingressFrom: []
+  # -- Address ranges excluded from the HTTPS egress rule: the cluster's pod
+  # and service networks (RKE2 defaults) and link-local addresses (the cloud
+  # metadata endpoint)
+  clusterCidrs:
+    - 10.42.0.0/16
+    - 10.43.0.0/16
+    - 169.254.0.0/16
   # -- Extra ingress rules
   additionalIngress: []
   # -- Extra egress rules
