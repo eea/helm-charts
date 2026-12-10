@@ -1,4 +1,6 @@
 {{- if .Values.cronjobs.zodbpack.enabled }}
+{{- $secretName := include "appl.envSecretName" . }}
+{{- $secretKeys := .Values.secretEnvKeys | default list }}
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -26,34 +28,67 @@ spec:
             {{- toYaml . | nindent 12 }}
           {{- end }}
           serviceAccountName: {{ include "appl.serviceAccountName" . }}
+          automountServiceAccountToken: false
+          {{- with .Values.plone.podSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           restartPolicy: Never
           containers:
           - name: zodbpack
             image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+            imagePullPolicy: {{ .Values.image.pullPolicy }}
+            {{- with .Values.plone.securityContext }}
+            securityContext:
+              {{- toYaml . | nindent 14 }}
+            {{- end }}
             args:
             - /app/bin/zodbpack
             - /app/etc/zodbpack.conf
             env:
             - name: SERVER_NAME
-              value: "{{ .Values.plone.hostname }}"
+              value: {{ .Values.plone.hostname | quote }}
             - name: SENTRY_SITE
-              value: "{{ .Values.plone.hostname }}"
+              value: {{ .Values.plone.hostname | quote }}
             - name: GRAYLOG_FACILITY
-              value: "{{ .Values.plone.hostname }}"
+              value: {{ .Values.plone.hostname | quote }}
             - name: BACKEND_VERSION
-              value: "{{ .Values.image.tag | default .Chart.AppVersion }}"
+              value: {{ .Values.image.tag | default .Chart.AppVersion | quote }}
             - name: SENTRY_RELEASE
-              value: "{{ .Values.image.tag | default .Chart.AppVersion }}"
+              value: {{ .Values.image.tag | default .Chart.AppVersion | quote }}
             - name: TZ
-              value: "{{ .Values.timezone }}"
+              value: {{ .Values.timezone | quote }}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: POSTGRES_PASSWORD
             - name: RELSTORAGE_DSN
-              value: "host='postgres' dbname='{{ .Values.plone.database.POSTGRES_DB }}' user='{{ .Values.plone.database.POSTGRES_USER }}' password='{{ .Values.plone.database.POSTGRES_PASSWORD }}'"
+              value: "host='{{ .Values.plone.database.HOST | default "postgres" }}' dbname='{{ .Values.plone.database.POSTGRES_DB }}' user='{{ .Values.plone.database.POSTGRES_USER }}' password='$(POSTGRES_PASSWORD)'"
+            {{- if or .Values.existingSecret (index (.Values.plone.environment | default dict) "SENTRY_DSN") }}
+            - name: SENTRY_DSN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: SENTRY_DSN
+                  optional: true
+            {{- end }}
             {{- range $key, $value := .Values.plone.environment }}
-            {{- if ($value) }}
+            {{- if and ($value) (not (has $key $secretKeys)) }}
             - name: {{ $key }}
               value: {{ $value | quote }}
             {{- end }}
             {{- end }}
+            volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
             resources:
               {{- toYaml .Values.cronjobs.zodbpack.resources | nindent 14 }}
+          volumes:
+          - name: data
+            emptyDir: {}
+          - name: tmp
+            emptyDir: {}
 {{- end }}
