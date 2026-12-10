@@ -128,6 +128,9 @@ When `ldapMemcachedServers` is empty the env var is omitted entirely.
 
 ## Releases
 
+### Version 1.0.0 - 10 December 2026
+- Security hardening: CSP added not set, REPORTEK_SITE_URL, clamavFailMode closed, non-root pods without SA tokens, tighter network policies, webforms TLS verify, fixed subchart conditions; bumped rn-zeoserver 0.3.1, rn-varnish 0.10.1, rn-clamav 1.0.1, rn-local-converters 0.1.15 [Olimpiu Rob - [`ccaf7eb5b`](https://github.com/eea/helm-charts/commit/ccaf7eb5b961bce74ed1655785c3195918eb3310)]
+
 ### Version 0.2.24 - 27 November 2026
 - Added clamavFailMode env variable [Olimpiu Rob - [`24c6d77bc`](https://github.com/eea/helm-charts/commit/24c6d77bc6da53bdc7246c74c6c688215f32d390)]
 
