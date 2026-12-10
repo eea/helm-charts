@@ -20,7 +20,7 @@ global:
 nlpSearchlib:
   image:
     repository: eeacms/nlp-service
-    tag: v0.0.63
+    tag: v0.0.63-nonroot
     pullPolicy: IfNotPresent
 
   # Enable on GPU clusters: adds nvidia.com/gpu: 1 to limits and
@@ -28,11 +28,11 @@ nlpSearchlib:
   gpu:
     enabled: false
 
-  # MODEL CACHE — supported modes (see docs/01prod-ai-lab-drift.md, D8):
-  #   download (current 01prod): the nlpcache PVC + this init container pull
-  #     the cache archive at pod start. The archive is being relocated from
-  #     the temporary S3 bucket to CMShare (NextCloud); set the new URL in
-  #     `url` once available.
+  # MODEL CACHE — the nlpcache PVC is a pre-populated data volume: the app
+  # mounts it at /home/nlp/.cache (= the non-root user's ~/.cache) and reads
+  # the models from it. It is populated OUT-OF-BAND (owned by uid 1000); the
+  # pod performs NO download/seed at start, so it runs fully offline (no
+  # S3/CMShare egress required). See docs/01prod-ai-lab-drift.md (D8).
   #   seed (target): the image ships the cache at `seedPath`; the init
   #     container copies it into the (empty) cache volume once — offline,
   #     no network at pod start. The PVC remains the live, persistent cache
@@ -44,7 +44,11 @@ nlpSearchlib:
   # Any change to these values restarts the pod, so flip the flags only as
   # a planned change.
   cacheSetup:
-    enabled: true
+    # false = data-volume mode: no init container; the nlpcache PVC is
+    # pre-populated out-of-band and is ready at pod start.
+    # (true = legacy download/seed init that pulls the cache archive — needs
+    # internet at pod start; NOT used for offline operation.)
+    enabled: false
     mode: "download"
     # image used by the init container in download mode (ignored in seed
     # mode, which reuses nlpSearchlib.image).
@@ -105,6 +109,8 @@ nlpSearchlib:
     SEARCH_FACETEDDOCUMENTSTORE_PARAMS_NESTED_CONTENT_FIELD: "text"
     QA_FACETEDDOCUMENTSTORE_PARAMS_NLP_PATH: "nlp_250"
     CONCURRENT_REQUEST_PER_WORKER: "1000"
+    TRANSFORMERS_OFFLINE: "1"
+    HF_HUB_OFFLINE: "1"
 
 elastic:
   service:
@@ -153,6 +159,7 @@ tika:
 
   environment:
     TZ: "Europe/Copenhagen"
+    JAVA_TOOL_OPTIONS: "-Djava.net.preferIPv4Stack=true"
 
 # Scrubber app: thin Ruby proxy in front of Elasticsearch that strips
 # sensitive keys from responses before they leave the cluster. The app source
@@ -168,7 +175,7 @@ scrubber:
   # clusters without pod-to-internet egress).
   image:
     repository: eeacms/nlp-service
-    tag: scrubber-v0.0.2
+    tag: scrubber-v0.0.2-nonroot
   replicaCount: 1
   # ES endpoint the proxy forwards to (service name in this namespace).
   backendHost: es-master
@@ -229,9 +236,9 @@ networkPolicy:
 # Baseline (always rendered, even with enabled=false): runAsNonRoot=false,
 # allowPrivilegeEscalation=false, writable root filesystem.
 # When enabled, additionally: pod-level seccomp profile (RuntimeDefault)
-# and capabilities drop ALL. The images ship without a non-root user, so
-# runAsNonRoot stays false — flipping it requires rebuilt images (separate
-# task). Enabling changes pod specs, so flip it as a planned change.
+# and capabilities drop ALL. runAsNonRoot/runAsUser are per-component (see
+# below) and require the non-root image builds (the *-nonroot overlays).
+# Enabling changes pod specs, so flip it as a planned change.
 #
   # components.<name>: per-component switch for the full layer (seccomp +
   # capability drop). Set a component to false to keep it on the baseline —
@@ -245,6 +252,23 @@ securityContext:
   seccompProfile: "RuntimeDefault"
   dropAllCapabilities: true
   readOnlyRootFilesystem: false
+  # GID applied to the data volumes of the pods listed in fsGroupFor, so the
+  # non-root uid can read/write them (the nlpcache model-cache volume).
+  fsGroup: 1000
+  fsGroupFor:
+    - nlp-searchlib
+  # Per-component run identity. runAsNonRoot=true + runAsUser require the
+  # non-root image (the *-nonroot overlay). Components not listed run as root
+  # with runAsNonRoot=false — e.g. the deferred rsync utility, which has no
+  # non-root image.
+  runAsNonRoot:
+    nlp-searchlib: true
+    scrubber: true
+    tika: true
+  runAsUser:
+    nlp-searchlib: 1000
+    scrubber: 1000
+    tika: 35002
   components:
     nlp-searchlib: true
     tika: true
@@ -254,9 +278,9 @@ securityContext:
 persistence:
   # Policy: volumes are ALWAYS kept on uninstall (per-PVC `retain: true` as well).
   keepVolumes: true
-  # nlpcache hosts the model cache at /root/.cache (cache mode A).
-  # Disable for cache mode B (cache baked into the image) — do NOT leave a
-  # stale/empty PVC mounted over the image's /root/.cache.
+  # nlpcache hosts the model cache, mounted at /home/nlp/.cache (the non-root
+  # app's ~/.cache). It is a pre-populated data volume (owned by uid 1000),
+  # not pulled at pod start. Keep enabled for offline operation.
   nlpcache:
     enabled: true
     size: 10Gi

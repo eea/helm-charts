@@ -32,17 +32,17 @@ spec:
         - -c
         - |
           {{- if eq .Values.nlpSearchlib.cacheSetup.mode "seed" }}
-          if [ -n "$(ls -A /root/.cache 2>/dev/null)" ]; then
+          if [ -n "$(ls -A /home/nlp/.cache 2>/dev/null)" ]; then
             echo "Cache volume already populated, skipping seed"
             exit 0
           fi
           echo "Seeding cache volume from image seed at {{ .Values.nlpSearchlib.cacheSetup.seedPath }}"
-          mkdir -p /root/.cache
-          cp -a {{ .Values.nlpSearchlib.cacheSetup.seedPath }}/. /root/.cache/
+          mkdir -p /home/nlp/.cache
+          cp -a {{ .Values.nlpSearchlib.cacheSetup.seedPath }}/. /home/nlp/.cache/
           echo "Cache seed completed"
           {{- else }}
           {{- if .Values.nlpSearchlib.cacheSetup.skipIfPresent }}
-          if [ -n "$(ls -A /root/.cache 2>/dev/null)" ]; then
+          if [ -n "$(ls -A /home/nlp/.cache 2>/dev/null)" ]; then
             echo "Cache already present, skipping download"
             exit 0
           fi
@@ -51,13 +51,13 @@ spec:
           apk add --no-cache wget tar
           {{- end }}
           wget -O /tmp/cache_backup.tar.gz {{ .Values.nlpSearchlib.cacheSetup.url }}
-          cd /root/.cache && tar -xzf /tmp/cache_backup.tar.gz --strip-components=1
+          cd /home/nlp/.cache && tar -xzf /tmp/cache_backup.tar.gz --strip-components=1
           rm /tmp/cache_backup.tar.gz
           echo "Cache setup completed"
           {{- end }}
         volumeMounts:
         - name: nlpcache
-          mountPath: /root/.cache
+          mountPath: /home/nlp/.cache
         securityContext:
           {{- include "nlp-service.containerSecurityContext" (dict "root" . "component" "nlp-searchlib") | nindent 10 }}
       {{- end }}
@@ -76,7 +76,7 @@ spec:
         volumeMounts:
         {{- if .Values.persistence.nlpcache.enabled }}
         - name: nlpcache
-          mountPath: /root/.cache
+          mountPath: /home/nlp/.cache
         {{- end }}
         {{- if .Values.persistence.nlplogs.enabled }}
         - name: nlplogs

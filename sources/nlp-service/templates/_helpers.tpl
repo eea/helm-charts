@@ -61,10 +61,21 @@ Pass: (dict "root" . "component" "<name>")
 {{- if hasKey $sc.components .component }}
 {{- $on = and $sc.enabled (index $sc.components .component) }}
 {{- end }}
-{{- if $on }}
+{{- $fsGroup := false }}
+{{- if and $sc.fsGroup $sc.fsGroupFor }}
+{{- if has .component $sc.fsGroupFor }}
+{{- $fsGroup = true }}
+{{- end }}
+{{- end }}
+{{- if or $on $fsGroup }}
 securityContext:
+  {{- if $on }}
   seccompProfile:
     type: {{ $sc.seccompProfile }}
+  {{- end }}
+  {{- if $fsGroup }}
+  fsGroup: {{ $sc.fsGroup }}
+  {{- end }}
 {{- end }}
 {{- end }}
 
@@ -73,9 +84,10 @@ Container-level security context, shared by every container in the chart
 (nlp-searchlib incl. its init container, tika, rsync, scrubber).
 
 Baseline (always rendered, for every component): runAsNonRoot=false, no
-privilege escalation, writable root filesystem. The images ship without a
-non-root user and run as root, so runAsNonRoot stays false — flipping it
-requires rebuilt images (a separate task).
+privilege escalation, writable root filesystem. runAsNonRoot/runAsUser are
+per-component (securityContext.runAsNonRoot/.runAsUser maps) and require the
+non-root image builds (the *-nonroot overlays); components not listed in the
+maps keep the root baseline (e.g. the deferred rsync utility).
 
 When the layer is enabled for the component, additionally: drop ALL
 capabilities, and a read-only root filesystem when
@@ -102,7 +114,24 @@ Pass: (dict "root" . "component" "<name>")
 {{- if hasKey $sc.components .component }}
 {{- $on = and $sc.enabled (index $sc.components .component) }}
 {{- end }}
-runAsNonRoot: false
+{{- $runAsNonRoot := false }}
+{{- $runAsUser := "" }}
+{{- $hasRunAsUser := false }}
+{{- if $sc.runAsNonRoot }}
+{{- if hasKey $sc.runAsNonRoot .component }}
+{{- $runAsNonRoot = index $sc.runAsNonRoot .component }}
+{{- end }}
+{{- end }}
+{{- if $sc.runAsUser }}
+{{- if hasKey $sc.runAsUser .component }}
+{{- $runAsUser = index $sc.runAsUser .component }}
+{{- $hasRunAsUser = true }}
+{{- end }}
+{{- end }}
+runAsNonRoot: {{ $runAsNonRoot }}
+{{- if $hasRunAsUser }}
+runAsUser: {{ $runAsUser }}
+{{- end }}
 allowPrivilegeEscalation: false
 readOnlyRootFilesystem: {{ and $on ($sc.readOnlyRootFilesystem | default false) }}
 {{- if and $on ($sc.dropAllCapabilities | default true) }}
