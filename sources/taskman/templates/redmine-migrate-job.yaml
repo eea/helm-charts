@@ -28,6 +28,8 @@ spec:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: redmine-migrate
     spec:
+      securityContext:
+        fsGroup: {{ .Values.redmine.fsGroup }}
       restartPolicy: OnFailure
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -137,6 +139,8 @@ spec:
           mountPath: /usr/src/redmine/plugins
         resources:
           {{- toYaml ($migrate.resources | default dict) | nindent 10 }}
+        securityContext:
+          {{- toYaml .Values.redmine.securityContext | nindent 10 }}
       volumes:
       - name: redmine-files
         persistentVolumeClaim:

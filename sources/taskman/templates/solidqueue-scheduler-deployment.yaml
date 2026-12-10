@@ -30,6 +30,8 @@ spec:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: solidqueue-scheduler
     spec:
+      securityContext:
+        fsGroup: {{ .Values.redmine.fsGroup }}
       terminationGracePeriodSeconds: 30
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -149,6 +151,8 @@ spec:
           readOnly: true
         resources:
           {{- toYaml .Values.solidQueue.scheduler.resources | nindent 10 }}
+        securityContext:
+          {{- toYaml .Values.redmine.securityContext | nindent 10 }}
       volumes:
       - name: redmine-files
         persistentVolumeClaim:

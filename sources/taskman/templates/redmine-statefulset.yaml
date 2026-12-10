@@ -31,6 +31,8 @@ spec:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: redmine
     spec:
+      securityContext:
+        fsGroup: {{ .Values.redmine.fsGroup }}
       terminationGracePeriodSeconds: 30
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -115,8 +117,6 @@ spec:
           value: {{ $value | quote }}
         {{- end }}
         {{- end }}
-        securityContext:
-          {{- toYaml .Values.securityContext | nindent 10 }}
         volumeMounts:
         - name: redmine-files
           mountPath: /usr/src/redmine/files
@@ -135,7 +135,7 @@ spec:
         resources:
           {{- toYaml .Values.redmine.resources | nindent 10 }}
         securityContext:
-          {{- toYaml .Values.redmine.securityContext | nindent 12 }}
+          {{- toYaml .Values.redmine.securityContext | nindent 10 }}
 
         {{- if (.Values.redmine.livenessProbe) }}
         livenessProbe:

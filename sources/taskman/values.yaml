@@ -94,6 +94,25 @@ redmine:
       memory: 4Gi
     requests:
       memory: 4Gi
+    # Container security context (XMLCONV incident follow-up, same as taskman-wikiman).
+  # Non-root image (6.1.6+): runs as redmine (uid/gid 999). fsGroup below gives
+  # the PVCs and the plugins emptyDir group ownership, so no capabilities need
+  # re-adding and no one-time PVC chown is required for root-owned content.
+  # readOnlyRootFilesystem is deferred: the entrypoint still writes
+  # /etc/environment and config/database.yml on image paths at boot.
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 999
+    seccompProfile:
+      type: RuntimeDefault
+  # Pod-level: group ownership for PVCs and the plugins emptyDir so the
+  # redmine user can write without CAP_DAC_OVERRIDE.
+  fsGroup: 999
   environment:
       START_SERVER: "1"
       START_CRON: "0"
