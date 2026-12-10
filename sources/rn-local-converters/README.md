@@ -21,6 +21,9 @@ Default network policy includes:
 
 ## Releases
 
+### Version 0.1.16 - 10 December 2026
+- Read-only root filesystem with emptyDirs for var, /tmp and home, runAsNonRoot on the pod, ingress only from the allowedComponents set by the parent (none by default), harden the test pod [Olimpiu Rob - [`909d265d1`](https://github.com/eea/helm-charts/commit/909d265d1c193e4b7f44600bc7c390dbf00b996c)]
+
 ### Version 0.1.15 - 09 December 2026
 - Automated release of [eeacms/reportek-local-converters:3.3.4](https://github.com/eea/eea.docker.reportek.local-converters/releases) [EEA Jenkins - [`488a5e11a`](https://github.com/eea/helm-charts/commit/488a5e11a934234c453c3ea76dcdc73e3be2bb23)]
 
