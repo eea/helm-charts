@@ -1,4 +1,7 @@
 {{- if .Values.networkPolicy.enabled }}
+{{- if not .Values.networkPolicy.ingressPeers }}
+{{- fail "networkPolicy.enabled=true requires non-empty networkPolicy.ingressPeers (e.g. ingress controller namespaceSelector or ALB VPC CIDR)" }}
+{{- end }}
 {{- $pgPort := .Values.networkPolicy.postgresPort | default 5432 }}
 {{- $graylogPort := .Values.networkPolicy.graylogPort | default 12201 }}
 {{- $memcachedPort := .Values.memcached.port | default 11211 }}
