@@ -1,5 +1,6 @@
 {{- if .Values.debug.enabled -}}
-
+{{- $secretName := include "appl.envSecretName" . }}
+{{- $secretKeys := .Values.secretEnvKeys | default list }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -7,16 +8,19 @@ metadata:
   labels:
     {{- include "appl.labels" . | nindent 4 }}
     component: debug
-
 spec:
   replicas: 1
   selector:
     matchLabels:
       {{- include "appl.selectorLabels" . | nindent 6 }}
       component: debug
-
   template:
     metadata:
+      annotations:
+        checksum/env-secret: {{ include (print $.Template.BasePath "/env-secret.yaml") . | sha256sum }}
+        {{- with .Values.debug.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: debug
@@ -26,47 +30,71 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.debug.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
       - name: debug
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        {{- with .Values.debug.securityContext }}
+        securityContext:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
         args:
-        - cat
+        - sleep
+        - infinity
         env:
         - name: PORT
           value: "3000"
         - name: RAZZLE_SENTRY_RELEASE
-          value: "{{ .Values.image.tag | default .Chart.AppVersion }}"
+          value: {{ .Values.image.tag | default .Chart.AppVersion | quote }}
         - name: RAZZLE_FRONTEND_VERSION
-          value: "{{ .Values.volto.environment.RAZZLE_FRONTEND_VERSION | default (.Values.image.tag | default .Chart.AppVersion) }}"
+          value: {{ .Values.volto.environment.RAZZLE_FRONTEND_VERSION | default (.Values.image.tag | default .Chart.AppVersion) | quote }}
         - name: RAZZLE_FRONTEND_NAME
-          value: "{{ .Values.volto.environment.RAZZLE_FRONTEND_NAME | default .Chart.Name }}"
+          value: {{ .Values.volto.environment.RAZZLE_FRONTEND_NAME | default .Chart.Name | quote }}
         - name: SENTRY_RELEASE
-          value: "{{ .Values.image.tag | default .Chart.AppVersion }}"
+          value: {{ .Values.image.tag | default .Chart.AppVersion | quote }}
         - name: TZ
-          value: "{{ .Values.timezone }}"
+          value: {{ .Values.timezone | quote }}
         - name: RAZZLE_DEV_PROXY_API_PATH
-          value: "{{ .Values.volto.environment.RAZZLE_INTERNAL_API_PATH }}"
+          value: {{ .Values.volto.environment.RAZZLE_INTERNAL_API_PATH | default "" | quote }}
+        {{- range $key := $secretKeys }}
+        {{- if or $.Values.existingSecret (index ($.Values.volto.environment | default dict) $key) }}
+        - name: {{ $key }}
+          valueFrom:
+            secretKeyRef:
+              name: {{ $secretName }}
+              key: {{ $key }}
+              {{- if $.Values.existingSecret }}
+              optional: true
+              {{- end }}
+        {{- end }}
+        {{- end }}
         {{- range $key, $value := .Values.volto.environment }}
-        {{- if and ($value) (ne $key "RAZZLE_FRONTEND_VERSION") (ne $key "RAZZLE_FRONTEND_NAME") }}
+        {{- if and ($value) (ne $key "RAZZLE_FRONTEND_VERSION") (ne $key "RAZZLE_FRONTEND_NAME") (not (has $key $secretKeys)) }}
         - name: {{ $key }}
           value: {{ $value | quote }}
         {{- end }}
         {{- end }}
-
+        {{- range $key, $value := .Values.debug.environment }}
+        {{- if and ($value) (not (has $key $secretKeys)) }}
+        - name: {{ $key }}
+          value: {{ $value | quote }}
+        {{- end }}
+        {{- end }}
         ports:
-        - containerPort: 3000
+        - containerPort: {{ .Values.debug.port | default 3000 }}
           name: http
-
-        stdin: true
-        tty: true
-
         volumeMounts:
         - mountPath: {{ .Values.debug.addonsPath }}
           name: debug-addons
-
+        - name: tmp
+          mountPath: /tmp
         resources:
           {{- toYaml .Values.debug.resources | nindent 10 }}
-
       {{- with .Values.debug.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -84,5 +112,6 @@ spec:
       - name: debug-addons
         persistentVolumeClaim:
           claimName: debug-addons-pvc
-
+      - name: tmp
+        emptyDir: {}
 {{- end }}
