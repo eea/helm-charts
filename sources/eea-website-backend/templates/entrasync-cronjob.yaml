@@ -1,3 +1,4 @@
+{{- /* POSTGRES_PASSWORD must precede RELSTORAGE_DSN so Kubernetes expands $(POSTGRES_PASSWORD). */ -}}
 {{- if .Values.cronjobs.entrasync.enabled }}
 {{- $secretName := include "appl.envSecretName" . }}
 {{- $secretKeys := .Values.secretEnvKeys | default list }}

@@ -1,6 +1,10 @@
 {{- $renderedConf := tpl .Values.nginx.conf . }}
-{{- $renderedConf = regexReplaceAll "(?m)(^\\s*listen\\s+)80(\\s*;)" $renderedConf "${1}8080${2}" }}
-{{- $renderedConf = regexReplaceAll "(?m)(^\\s*listen\\s+\\[::\\]:)80(\\s*;)" $renderedConf "${1}8080${2}" }}
+{{- $renderedConf = regexReplaceAll "(?m)(^|[;{\\s])listen\\s+80(\\s*;)" $renderedConf "${1}listen 8080${2}" }}
+{{- $renderedConf = regexReplaceAll "(?m)(^|[;{\\s])listen\\s+\\[::\\]:80(\\s*;)" $renderedConf "${1}listen [::]:8080${2}" }}
+{{- $uncommentedConf := regexReplaceAll "(?m)#.*$" $renderedConf "" }}
+{{- if regexMatch "(?m)(^|[;{\\s])listen\\s+([^;]*:)?80(\\s+[^;]*)?;" $uncommentedConf }}
+{{- fail "nginx.conf still contains a port-80 listen directive; nginx runs as non-root uid 101 and must bind port 8080" }}
+{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
