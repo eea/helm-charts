@@ -1,4 +1,4 @@
-{{- if .Values.instance.networkPolicy.enabled }}
+{{- if or .Values.instance.networkPolicy.enabled .Values.defaultNetworkPolicyDeny.enabled }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -10,7 +10,13 @@ spec:
   podSelector:
     matchLabels:
       {{- include "appl.selectorLabels" . | nindent 6 }}
-      app.kubernetes.io/component: zope
+    matchExpressions:
+      # and the cron jobs, which run the same code or call the same services
+      - key: app.kubernetes.io/component
+        operator: In
+        values:
+          - zope
+          - cron
 
   policyTypes:
   - Ingress
@@ -83,6 +89,18 @@ spec:
       ports:
         - protocol: TCP
           port: 11211
+    {{- end }}
+
+    {{- if .Values.valkey.enabled }}
+    # Sessions/cache backend (instance.env.redisUrl)
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Release.Name }}
+              app.kubernetes.io/component: valkey
+      ports:
+        - protocol: TCP
+          port: 6379
     {{- end }}
 
     {{- if and .Values.instance.networkPolicy.egress .Values.instance.networkPolicy.egress.ipBlockRules }}

@@ -10,7 +10,7 @@
 {{- $zUid := .Values.zeoserver.zeoUid | default 500 -}}
 {{- $zGid := .Values.zeoserver.zeoGid | default 500 -}}
 {{- if or (ne (toString $zUid) "1000") (ne (toString $zGid) "1000") -}}
-{{- fail (printf "instance.env.zeoSharedBlobDir=on requires zeoserver.zeoUid/zeoGid to be 1000/1000 (matching the instance pod's hardcoded UID); got %v/%v." $zUid $zGid) -}}
+{{- fail (printf "instance.env.zeoSharedBlobDir=on requires zeoserver.zeoUid/zeoGid to be 1000/1000 (the instance pods run as 1000:1000, see securityContext); got %v/%v." $zUid $zGid) -}}
 {{- end -}}
 {{- end -}}
 apiVersion: apps/v1
@@ -42,10 +42,15 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- if and .Values.instance.env.blobStorageCacheVolumeEnabled (not $sharedBlobs) }}
       initContainers:
       - name: init-blobstorage
-        image: busybox:1.37.0
+        image: busybox:1.38.0
         command:
           [
             "sh",
@@ -61,6 +66,10 @@ spec:
       - name: {{ include "appl.fullname" . }}
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
         imagePullPolicy: {{ .Values.image.pullPolicy }}
+        {{- with .Values.securityContext }}
+        securityContext:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
 
         ports:
         - containerPort: {{ .Values.instance.port }}

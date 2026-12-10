@@ -8,6 +8,12 @@ metadata:
     app.kubernetes.io/component: valkey
 spec:
   replicas: 1
+  {{- if .Values.valkey.persistence.enabled }}
+  # The data volume is ReadWriteOnce: a new pod started next to the old one,
+  # on another node, could not mount it and the rollout would hang
+  strategy:
+    type: Recreate
+  {{- end }}
   selector:
     matchLabels:
       {{- include "appl.selectorLabels" . | nindent 6 }}
@@ -18,9 +24,18 @@ spec:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: valkey
     spec:
+      automountServiceAccountToken: false
+      {{- with .Values.valkey.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: valkey
           image: "{{ .Values.valkey.image.repository }}:{{ .Values.valkey.image.tag }}"
+          {{- with .Values.valkey.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           imagePullPolicy: {{ .Values.valkey.image.pullPolicy }}
           {{- with .Values.valkey.env }}
           env:
