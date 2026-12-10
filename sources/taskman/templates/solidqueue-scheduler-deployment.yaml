@@ -152,6 +152,10 @@ spec:
         - name: redmine-tmp
           mountPath: /usr/src/redmine/public/assets
           subPath: assets
+        - name: redmine-local
+          mountPath: /var/local/redmine
+        - name: tmp
+          mountPath: /tmp
         - name: github
           mountPath: /var/local/redmine/github/
         - name: plugins
@@ -180,6 +184,10 @@ spec:
         persistentVolumeClaim:
           claimName: {{ $pluginsClaim }}
       - name: plugins-workdir
+        emptyDir: {}
+      - name: redmine-local
+        emptyDir: {}
+      - name: tmp
         emptyDir: {}
       - name: recurring-config
         configMap:

@@ -98,8 +98,11 @@ redmine:
   # Non-root image (6.1.6+): runs as redmine (uid/gid 999). fsGroup below gives
   # the PVCs and the plugins emptyDir group ownership, so no capabilities need
   # re-adding and no one-time PVC chown is required for root-owned content.
-  # readOnlyRootFilesystem is deferred: the entrypoint still writes
-  # /etc/environment and config/database.yml on image paths at boot.
+  # readOnlyRootFilesystem needs image >= 6.1.7-1.2: boot-mutable files
+  # (.profile, /etc/environment, /etc/default/cron, config/{database,
+  # configuration,recurring}.yml, config/cache, log, themes) are redirected to
+  # /var/local/redmine via image symlinks, which the redmine-local emptyDir
+  # mount makes writable.
   securityContext:
     allowPrivilegeEscalation: false
     capabilities:
@@ -110,6 +113,7 @@ redmine:
     runAsGroup: 999
     seccompProfile:
       type: RuntimeDefault
+    readOnlyRootFilesystem: true
   # Pod-level: group ownership for PVCs and the plugins emptyDir so the
   # redmine user can write without CAP_DAC_OVERRIDE.
   fsGroup: 999
@@ -545,6 +549,7 @@ memcached:
     runAsGroup: 11211
     seccompProfile:
       type: RuntimeDefault
+    readOnlyRootFilesystem: true
   resources:
     requests:
       memory: 512Mi
@@ -594,6 +599,7 @@ httpd:
     runAsGroup: 101
     seccompProfile:
       type: RuntimeDefault
+    readOnlyRootFilesystem: true
   ratelimiting:
     enabled: false
     period: 10m
