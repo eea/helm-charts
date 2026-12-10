@@ -14,6 +14,7 @@ This chart deployes the PloneSaaS app together with several frontends as Ingress
 | climateEnergy.enabled | bool | false | Activate the climateEnergy Ingress |
 | debug.enabled | bool | false | Activate the Plone debug instance |
 | epanet.enabled | bool | false | Activate the epanet Ingress |
+| epanet.redirectTo | string | "" | When set, the epanet Ingress permanently redirects to this URL, keeping the path (e.g. `https://www.eea.europa.eu/en/epanet`) |
 
 ## Releases
 
