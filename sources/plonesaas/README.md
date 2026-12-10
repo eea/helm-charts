@@ -18,6 +18,9 @@ This chart deployes the PloneSaaS app together with several frontends as Ingress
 
 ## Releases
 
+### Version 2.18.4 - 10 December 2026
+- Add epanet.redirectTo to redirect epanet.eea.europa.eu, keeping the path [nileshgulia1 - [`aa21be990`](https://github.com/eea/helm-charts/commit/aa21be990960ec8d4c59f7f87c97c7a2cd7228f1)]
+
 ### Version 2.18.3 - 11 November 2026
 - add climate energy api annotations [valentinab25 - [`a74d84176`](https://github.com/eea/helm-charts/commit/a74d84176cff37fdd34bd2709a166c87f3c816be)]
 
