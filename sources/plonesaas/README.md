@@ -18,6 +18,9 @@ This chart deployes the PloneSaaS app together with several frontends as Ingress
 
 ## Releases
 
+### Version 2.18.5 - 10 December 2026
+- epanet.redirectTo: redirect with a rewrite rule, as the ingress webhook rejects variables in permanent-redirect [nileshgulia1 - [`80baf830a`](https://github.com/eea/helm-charts/commit/80baf830a46c108bb0cefb8f5e9922e6c140ab94)]
+
 ### Version 2.18.4 - 10 December 2026
 - Add epanet.redirectTo to redirect epanet.eea.europa.eu, keeping the path [nileshgulia1 - [`aa21be990`](https://github.com/eea/helm-charts/commit/aa21be990960ec8d4c59f7f87c97c7a2cd7228f1)]
 
