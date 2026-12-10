@@ -47,6 +47,10 @@ secrets:
   existingSecret: ""
 
 volto:
+  # Secret (created out-of-band) whose keys are env var names for this
+  # workload - LLM_API_KEY, ONYX_API_KEY in production. Falls back to
+  # secrets.existingSecret when unset.
+  existingSecret: ""
   serviceType: ClusterIP
   hostname: climate-adapt.eea.europa.eu
   publicScheme: https
@@ -159,6 +163,10 @@ ragFactsCheck:
   # /_ha/generate to the Volto SSR proxy, which forwards it here. One instance per
   # release; the service is cluster-internal and has no auth.
   enabled: true
+  # Its own Secret: the LLM key here is NOT the same credential as Volto's
+  # LLM_API_KEY, so they cannot share one Secret. Falls back to
+  # secrets.existingSecret when unset.
+  existingSecret: ""
   image:
     repository: eeacms/rag-facts-check
     pullPolicy: Always

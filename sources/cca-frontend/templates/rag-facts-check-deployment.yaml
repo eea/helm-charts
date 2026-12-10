@@ -29,10 +29,11 @@ spec:
       - name: rag-facts-check
         image: "{{ .Values.ragFactsCheck.image.repository }}:{{ .Values.ragFactsCheck.image.tag }}"
         imagePullPolicy: {{ .Values.ragFactsCheck.image.pullPolicy }}
-        {{- if .Values.secrets.existingSecret }}
+        {{- $sec := default .Values.secrets.existingSecret .Values.ragFactsCheck.existingSecret }}
+        {{- if $sec }}
         envFrom:
           - secretRef:
-              name: {{ .Values.secrets.existingSecret }}
+              name: {{ $sec }}
         {{- end }}
         env:
         - name: TZ

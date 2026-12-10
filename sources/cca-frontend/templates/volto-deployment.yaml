@@ -30,10 +30,11 @@ spec:
         - name: volto
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          {{- if .Values.secrets.existingSecret }}
+          {{- $sec := default .Values.secrets.existingSecret .Values.volto.existingSecret }}
+          {{- if $sec }}
           envFrom:
             - secretRef:
-                name: {{ .Values.secrets.existingSecret }}
+                name: {{ $sec }}
           {{- end }}
           env:
             - name: PORT
