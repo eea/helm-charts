@@ -495,6 +495,9 @@ grunt
 
 ## Releases
 
+### Version 0.51.1 - 10 December 2026
+- eeacms/redmine:6.1.7-1.1 with fixed non-root plugin ownership (chown plugins/theme_overrides/config for addon-sync) [Silviu Panaite - [`39676981f`](https://github.com/eea/helm-charts/commit/39676981f9f0a9f47bf195a5dd600cffe3018b4f)]
+
 ### Version 0.51.0 - 10 December 2026
 - eeacms/redmine:6.1.7-1.0 with non-root runtime (uid 999, drop ALL caps, fsGroup 999) [Silviu Panaite - [`d2564f97d`](https://github.com/eea/helm-charts/commit/d2564f97df472d00996e71f4ad154232a8085a1b)]
 
