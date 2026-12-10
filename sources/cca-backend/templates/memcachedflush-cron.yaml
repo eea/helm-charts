@@ -14,6 +14,10 @@ spec:
   jobTemplate:
     spec:
       template:
+        metadata:
+          labels:
+            {{- include "appl.selectorLabels" . | nindent 12 }}
+            component: memcachedflush
         spec:
           {{- with .Values.imagePullSecrets }}
           imagePullSecrets:

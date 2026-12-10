@@ -428,7 +428,18 @@ egress:
     eea-ingress-lb:
       cidr: 10.50.7.90/32
       ports: [443]
-      note: the hairpin back to climate-adapt.eea.europa.eu, and sentry
+      note: |
+        INEFFECTIVE - do not reference this from a component. 10.50.7.90 is this
+        cluster's own ingress load-balancer: traffic to it is DNAT'd to the
+        ingress-controller pods, and egress policy is evaluated on the
+        post-DNAT address, so an ipBlock for the VIP matches nothing. Measured:
+        a pod allowed 10.50.7.90/32:443 gets 000 where the same pod with no
+        policy gets 200. The controller lives in a namespace this RBAC cannot
+        read, so it cannot be named by podSelector either. Anything that calls
+        back over the public hostname has to use the internal service instead
+        (backend-varnish / backend-plone) before it can be locked down.
+        By contrast 10.50.7.31 and 10.50.4.30 are real external VIPs and their
+        ipBlock rules were measured working.
     eea-logcentral:
       cidr: 10.50.7.60/32
       ports: [514, 6000]
@@ -472,12 +483,18 @@ egress:
     async:
       enabled: false
       services: [redis, plone]
-      external: [eea-ingress-lb]
-      note: it calls back into the site over the public hostname, hence the hairpin
+      external: []
+      blocked_by: |
+        it calls back into the site over the public hostname, and that hairpin
+        cannot be expressed as an ipBlock (see eea-ingress-lb). Verified in
+        production on 2026-12-10: with this component's policy applied, the
+        hairpin request returns 000 while the same pod unrestricted returns 200.
+        Fix the callback URL to use backend-varnish first.
     plone-translate:
       enabled: false
       services: [redis, plone, converter]
-      external: [eea-ingress-lb]
+      external: []
+      blocked_by: same hairpin as async - see the note on eea-ingress-lb
     postfix:
       enabled: false
       services: []
@@ -493,11 +510,13 @@ egress:
     plone:
       enabled: false
       services: [postgres, redis, memcached, converter, plone-translate, postfix]
-      external: [eea-disco, eea-services-lb, eea-ingress-lb]
+      external: [eea-disco, eea-services-lb]
       blocked_by: |
         the OAuth2 code exchange with login.microsoftonline.com is server-side,
-        and the broken-link checker fetches whatever URLs editors publish. Both
-        need the egress proxy, not a CIDR list.
+        the broken-link checker fetches whatever URLs editors publish, and the
+        site's own hostname is used in callbacks - which cannot be expressed as
+        an ipBlock (see eea-ingress-lb). All three need the egress proxy, not a
+        CIDR list.
     entrasync:
       enabled: false
       podLabels:

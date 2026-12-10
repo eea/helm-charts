@@ -31,6 +31,17 @@ Two properties of NetworkPolicy that shape the design:
      other outgoing traffic from that pod. A missing entry is a connection that
      hangs until it times out, not an error - so roll out one component at a
      time, and `enabled: false` is the default for a reason.
+  3. Egress is evaluated on the POST-DNAT address. An ipBlock for an address
+     that belongs to this cluster - the ingress load-balancer at 10.50.7.90 -
+     matches nothing, because the packet is really going to a controller pod.
+     Addresses that belong to other systems (10.50.7.31, 10.50.4.30) are fine.
+     Measured in production on 2026-12-10; see the note on eea-ingress-lb.
+
+  What was actually verified after applying this in production: converter still
+  converts (/blocks2html and /html2content both 200), the varnish/plone chain
+  still serves, a pod under the zodbpack rules reaches postgres:5432 and is
+  denied plone:8080, and a pod under the detect-broken-links rules reaches
+  plone:8080 and is denied redis and postgres.
 
 Cron job pods are only selectable once they carry a component label; the four
 cron templates in this chart now add one. Without it a policy silently does not
