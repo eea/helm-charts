@@ -10,6 +10,9 @@ and the broken-links cron job.
 Sensitive values are intentionally left empty in `values.yaml`.
 ## Releases
 
+### Version 0.17.0 - 10 December 2026
+- cca-backend 0.16.6: credentials move to Secrets (RELSTORAGE_DSN, tokens, broken-links header); postfix 3.3.0 [Tiberiu Ichim - [`164180ef7`](https://github.com/eea/helm-charts/commit/164180ef7c23525f327e1cf0866ce8b56e00a400)]
+
 ### Version 0.16.5 - 9 December 2026
 - cca-backend 0.16.5: image v11.0.101-plone6.1 (add-on 7.6, REDIS_PASSWORD support) [Tiberiu Ichim - [`55ab824dc`](https://github.com/eea/helm-charts/commit/55ab824dcaff4d104be0aa821c425f6fe92f90a0)]
 
