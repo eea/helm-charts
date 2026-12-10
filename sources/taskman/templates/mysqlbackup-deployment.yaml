@@ -64,6 +64,8 @@ spec:
                    
         resources:
           {{- toYaml .Values.mysqlbackup.resources | nindent 10 }}
+        securityContext:
+          {{- toYaml .Values.mysqlbackup.securityContext | nindent 10 }}
 
       {{- with .Values.mysqlbackup.nodeSelector }}
       nodeSelector:

@@ -46,6 +46,8 @@ spec:
 
         resources:
           {{- toYaml .Values.drawio.resources | nindent 10 }}
+        securityContext:
+          {{- toYaml .Values.drawio.securityContext | nindent 10 }}
 
       {{- with .Values.drawio.nodeSelector }}
       nodeSelector:

@@ -344,6 +344,18 @@ drawio:
   enabled: true
   serviceType: ClusterIP
   hostname: drawio.eea.europa.eu
+  # eeacms/redmine-drawio-alpine already runs as tomcat (uid 1001, gid 999);
+  # this pins that in the pod spec and adds the enforcement.
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+    runAsNonRoot: true
+    runAsUser: 1001
+    runAsGroup: 999
+    seccompProfile:
+      type: RuntimeDefault
   ingress:
     enabled: true
     className: "nginx"
@@ -489,7 +501,18 @@ mysqlbackup:
   pullPolicy: IfNotPresent
   podAnnotations: {}
   podSecurityContext: {}
-  securityContext: {}
+  # databack/mysql-backup already runs as appuser (uid/gid 1005);
+  # this pins that in the pod spec and adds the enforcement.
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+    runAsNonRoot: true
+    runAsUser: 1005
+    runAsGroup: 1005
+    seccompProfile:
+      type: RuntimeDefault
   environment:
     DB_DUMP_BEGIN: '1720'
     DB_DUMP_FILENAME_PATTERN: taskman_db_dump.gz
@@ -510,7 +533,18 @@ mysqlbackup:
 memcached:
   enabled: true
   replicas: 1
-  securityContext: {}
+  # memcached:1.6.31-alpine already runs as memcache (uid/gid 11211);
+  # this pins that in the pod spec and adds the enforcement.
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+    runAsNonRoot: true
+    runAsUser: 11211
+    runAsGroup: 11211
+    seccompProfile:
+      type: RuntimeDefault
   resources:
     requests:
       memory: 512Mi
@@ -546,7 +580,17 @@ memcached:
 httpd:
   replicas: 2
   serviceType: ClusterIP
-  securityContext: {}
+  # nginxinc/nginx-unprivileged: runs as the nginx user (uid/gid 101), listens 8080.
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+    runAsNonRoot: true
+    runAsUser: 101
+    runAsGroup: 101
+    seccompProfile:
+      type: RuntimeDefault
   ratelimiting:
     enabled: false
     period: 10m
@@ -560,7 +604,7 @@ httpd:
   livenessProbe:
     httpGet:
       path: /
-      port: 80
+      port: 8080
     periodSeconds: 60
     timeoutSeconds: 15
     failureThreshold: 5
@@ -568,7 +612,7 @@ httpd:
   startupProbe:
     httpGet:
       path: /
-      port: 80
+      port: 8080
     periodSeconds: 15
     timeoutSeconds: 15
     initialDelaySeconds: 5
@@ -577,7 +621,7 @@ httpd:
   readinessProbe:
     httpGet:
       path: /robots.txt
-      port: 80
+      port: 8080
     periodSeconds: 10
     timeoutSeconds: 5
     failureThreshold: 3
