@@ -495,6 +495,9 @@ grunt
 
 ## Releases
 
+### Version 0.51.6 - 10 December 2026
+- Read-only root filesystem for Redmine workloads (emptyDirs + readOnlyRootFilesystem), pre-upgrade migrate job, netpol fix: allow ingress controller to nginx on container port 8080 (port 80 dropped ingress traffic) in taskman: 0.51.6 [Silviu Panaite - [`b31af5576`](https://github.com/eea/helm-charts/commit/b31af557603b83cb5258aed172aed1efd7afd855)]
+
 ### Version 0.51.5 - 10 December 2026
 - nginx non-root image fix: eeacms/nginx-unprivileged:1.31.11-alpine (nginxinc repo is abandoned, no 1.31 tags) + pod fsGroup 101 for emptyDir writability [Silviu Panaite - [`087a9ebce`](https://github.com/eea/helm-charts/commit/087a9ebce75f3439f0fc286d5f4c2356fa95f18d)]
 
