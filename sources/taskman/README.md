@@ -495,6 +495,9 @@ grunt
 
 ## Releases
 
+### Version 0.51.5 - 10 December 2026
+- nginx non-root image fix: eeacms/nginx-unprivileged:1.31.11-alpine (nginxinc repo is abandoned, no 1.31 tags) + pod fsGroup 101 for emptyDir writability [Silviu Panaite - [`087a9ebce`](https://github.com/eea/helm-charts/commit/087a9ebce75f3439f0fc286d5f4c2356fa95f18d)]
+
 ### Version 0.51.4 - 10 December 2026
 - Non-root enforcement: nginx (nginxinc/nginx-unprivileged on 8080), drawio, memcached, mysqlbackup — pinned uids, drop ALL, seccomp, added missing securityContext rendering [Silviu Panaite - [`5d4b3c4ad`](https://github.com/eea/helm-charts/commit/5d4b3c4ade4de06209e750aeec6571ce20b185a1)]
 
