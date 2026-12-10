@@ -36,6 +36,9 @@ ask for the password again for these paths.
 
 ## Releases
 
+### Version 3.45.3 - 10 December 2026
+- Automated release of [eeacms/eea-website-frontend:7.6.2-beta.7](https://github.com/eea/eea-website-frontend/releases) [EEA Jenkins - [`ce421a76a`](https://github.com/eea/helm-charts/commit/ce421a76a93b728bdbe2e8598e1ffd53bc21d924)]
+
 ### Version 3.45.2 - 09 December 2026
 - Mount the release notes from release-notes/ into the Volto container (ConfigMap, read-only, RELEASE_NOTES_DIR) for the release banner, plus demo release notes - Refs [#310310](https://taskman.eionet.europa.eu/issues/310310) [Dobricean Ioan Dorian - [`b4c82e929`](https://github.com/eea/helm-charts/commit/b4c82e92986cf44354e7f2c473d8829d39ee23af)]
 
