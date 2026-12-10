@@ -9,7 +9,6 @@ Clamav scanner for Reportek.
 - `maxScanSize` - Maximum scan size.
 - `streamMaxLength` - Maximum stream length.
 - `extraClamdConf` / `extraFreshclamConf` - Extra directives appended to `clamd.conf` / `freshclam.conf`.
-- `clamdStartupTimeout` - Seconds `/init` waits for clamd's socket.
 - `storage` - Size of the persistent volume claim.
 - `storageName` - Name of the persistent volume claim.
 - `podSecurityContext` / `securityContext` - The image's `/init` has to start as root (it creates `/run/clamav` and chowns the signature volume), then runs freshclam and clamd as `clamav` (uid 100, gid 101; clamd via `User clamav` in `clamd.conf`). The default keeps only CHOWN, FOWNER, SETUID and SETGID, with RuntimeDefault seccomp and no privilege escalation.

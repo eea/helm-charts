@@ -20,11 +20,19 @@ spec:
     - Ingress
     - Egress
   ingress:
+    {{- with .Values.networkPolicy.allowedComponents }}
+    # Only the pods of this release whose component is listed in
+    # networkPolicy.allowedComponents (the parent chart's Zope pods, ...)
     - from:
-        - namespaceSelector:
+        - podSelector:
             matchLabels:
-              kubernetes.io/metadata.name: {{ .Release.Namespace }}
-        {{- with .Values.networkPolicy.nodeCidr }}
+              app.kubernetes.io/instance: {{ $.Release.Name }}
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values:
+                  {{- toYaml . | nindent 18 }}
+        {{- with $.Values.networkPolicy.nodeCidr }}
         - ipBlock:
             cidr: {{ . }}
         {{- end }}
@@ -32,6 +40,7 @@ spec:
         - protocol: TCP
           # the container port (clamd.conf fixes TCPSocket 3310)
           port: 3310
+    {{- end }}
     {{- with .Values.networkPolicy.additionalIngress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
