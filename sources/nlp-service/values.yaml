@@ -57,9 +57,10 @@ nlpSearchlib:
     # Where the image keeps its baked cache in seed mode.
     seedPath: "/opt/nlp-cache-seed"
     # download mode only: when true, download only if the cache volume is
-    # empty (idempotent). When false (current prod behaviour), re-download
-    # on every pod start.
-    skipIfPresent: false
+    # empty (idempotent). When false, re-download on every pod start.
+    # Default true: prod keeps the populated cache volume and skips the
+    # multi-GB re-download when it is already present.
+    skipIfPresent: true
     # download mode only: install wget/tar via apk first. Alpine's busybox
     # already ships both, so this can be dropped in a planned hardening
     # step.
