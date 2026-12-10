@@ -95,7 +95,7 @@ questions:
 
   - variable: "commonEnv.SENTRY_DSN"
     label: "Sentry DSN"
-    description: "If set, Sentry error reporting will be enabled"
+    description: "If set, Sentry error reporting will be enabled. Prefer leaving this empty and putting SENTRY_DSN in the Secret named by secrets.existingSecret - production does. Anything typed here is stored in plaintext in every Helm revision of the release. Note that a non-empty value here wins over the Secret (env beats envFrom)."
     type: "string"
     default: ""
     required: false
@@ -178,7 +178,7 @@ questions:
 
   - variable: "commonEnv.PLONE_REGISTRY_YAML_CONTENT"
     label: "Plone Registry YAML"
-    description: "Registry overrides in YAML format for collective.regenv"
+    description: "Registry overrides in YAML format for collective.regenv. This is a credential carrier, not just config - the authomatic block holds the Microsoft Entra ID consumer_secret. Production keeps it in the Secret named by secrets.existingSecret. Anything typed here is stored in plaintext in every Helm revision of the release, and a non-empty value here wins over the Secret."
     type: "multiline"
     default: ""
     required: false

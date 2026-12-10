@@ -61,6 +61,8 @@ commonEnv:
   # changing it. Left false the helper skips it entirely and the night window
   # stays active.
   ETRANSLATION_DISABLE_DAYTIME_DELAY: false
+  # The four keys below are credentials in production and are supplied from
+  # secrets.existingSecret instead. Keep them empty here.
   GRAYLOG: "logcentral.eea.europa.eu:12201"
   GRAYLOG_FACILITY: ""
   MARINE_PASS: ""
@@ -302,11 +304,19 @@ memcachedflush:
 # Secrets referenced by the workloads instead of inline values.
 #
 # Set existingSecret to the name of a Secret created out-of-band (kubectl)
-# whose keys are env var names - TRANSLATION_AUTH_TOKEN, MARINE_PASS, ... The
-# workloads that read commonEnv get them via envFrom, so the values blob and
-# the Rancher form stop carrying credentials. Helm keeps every revision's
-# values in a Secret in the namespace, so anything placed in values is readable
-# by anyone who can read secrets in `cca`.
+# whose keys are env var names. The workloads that read commonEnv get them via
+# envFrom, so the values blob and the Rancher form stop carrying credentials.
+# Helm keeps every revision's values in a Secret in the namespace, so anything
+# placed in values is readable by anyone who can read secrets in `cca`.
+#
+# Production (Secret `cca-backend-secrets`, 2026-12-10) holds: RELSTORAGE_DSN,
+# TRANSLATION_AUTH_TOKEN, MARINE_PASS, MTP_PASS, DETECT_BROKEN_LINKS_TOKEN,
+# PLONE_REGISTRY_YAML_CONTENT, SENTRY_DSN.
+#
+# Empty values in commonEnv are not rendered at all (see the `if and $value`
+# guard in templates/_helpers.tpl), which is what makes the empty defaults below
+# safe: they cannot mask a Secret value. A NON-empty value here does win over
+# envFrom, because Kubernetes gives `env` precedence over `envFrom`.
 #
 # Deliberately NOT in questions.yaml: a field that takes a secret name is fine,
 # but the form has historically been used for the values themselves.
@@ -439,6 +449,7 @@ async:
       memory: 512Mi
   environment:
     PORTAL_URL: "https://climate-adapt.eea.europa.eu"
+    # Supplied from secrets.existingSecret in production.
     TRANSLATION_AUTH_TOKEN: ""
     # etranslation_submit is the queue the bundled-submission stage uses. It is
     # inert on older builds, but the worker disables grouping at startup if the
