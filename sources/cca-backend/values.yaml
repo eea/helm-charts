@@ -334,6 +334,183 @@ podDisruptionBudgets:
     plone:
       minAvailable: 3
 
+# Outgoing-access allow-list, one NetworkPolicy per workload. Off by default:
+# selecting a pod for any egress rule makes every other destination denied for
+# that pod, and a denied connection hangs until it times out rather than
+# erroring. Roll out one component at a time and watch for hangs.
+#
+# The numbers below were measured from a scratch pod in this namespace on
+# 2026-12-09, not read off a diagram. Re-run scripts/egress-measure.sh to
+# refresh them - the EEA addresses are stable, the cloud ones are not.
+egress:
+  enabled: false
+
+  dns:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+
+  # In-cluster targets, referenced by name from the components below.
+  services:
+    postgres:
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: plone-postgres
+          app.kubernetes.io/instance: database
+          component: postgres
+      ports:
+        - { port: 5432 }
+      note: RelStorage; the postgres pods come from the database release, not this one
+    redis:
+      podSelector:
+        matchLabels:
+          component: redis
+      ports:
+        - { port: 6379 }
+      note: BullMQ queues only, see the redis-clients ingress policy
+    memcached:
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: plone-postgres
+          app.kubernetes.io/instance: database
+          component: memcached
+      ports:
+        - { port: 11211 }
+    converter:
+      podSelector:
+        matchLabels:
+          component: converter
+      ports:
+        - { port: 8000 }
+      note: called by the add-on for document conversion
+    plone:
+      podSelector:
+        matchLabels:
+          component: plone
+      ports:
+        - { port: 8080 }
+    plone-translate:
+      podSelector:
+        matchLabels:
+          component: plone-translate
+      ports:
+        - { port: 8080 }
+    varnish:
+      podSelector:
+        matchLabels:
+          component: varnish
+      ports:
+        - { port: 8080 }
+    postfix:
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: postfix
+          app.kubernetes.io/instance: cca-backend
+      ports:
+        - { port: 25 }
+      note: Plone hands mail to this service; relayhost is currently empty
+
+  # External destinations. NetworkPolicy matches CIDRs, so this list can only
+  # hold destinations whose addresses are stable. Anything behind a CDN or a
+  # cloud provider is deliberately absent - see the notes.
+  external:
+    eea-disco:
+      cidr: 10.50.4.30/32
+      ports: [443]
+      note: discodata and discomap both resolve here; discodata answers TCP but never replies
+    eea-services-lb:
+      cidr: 10.50.7.31/32
+      ports: [443]
+      note: taskman, aihub, llmgw share this internal load balancer
+    eea-ingress-lb:
+      cidr: 10.50.7.90/32
+      ports: [443]
+      note: the hairpin back to climate-adapt.eea.europa.eu, and sentry
+    eea-logcentral:
+      cidr: 10.50.7.60/32
+      ports: [514, 6000]
+      note: referenced by values but currently unreachable from this namespace
+    # NOT pinning Microsoft (login.microsoftonline.com, graph.microsoft.com) or
+    # CloudFront (mission-adaptation-portal) - those addresses rotate weekly and
+    # a stale CIDR shows up as a login outage at 3am. Microsoft publishes
+    # service tags for this; the durable answer is an egress proxy, which also
+    # gives the daily review log the recovery condition asks for.
+
+  components:
+    # Safe to enable today - nothing they need is missing from the list.
+    converter:
+      enabled: false
+      services: []
+      external: []
+      note: DNS only; it is called by plone and calls nothing itself
+    varnish:
+      enabled: false
+      services: [plone]
+      external: []
+    zodbpack:
+      enabled: false
+      podLabels:
+        component: zodbpack
+      services: [postgres]
+      external: []
+    detect-broken-links:
+      enabled: false
+      podLabels:
+        component: detect-broken-links
+      services: [plone]
+      external: []
+      note: the fan-out to arbitrary URLs happens from the plone pods, not here
+    memcachedflush:
+      enabled: false
+      podLabels:
+        component: memcachedflush
+      services: [memcached]
+      external: []
+    async:
+      enabled: false
+      services: [redis, plone]
+      external: [eea-ingress-lb]
+      note: it calls back into the site over the public hostname, hence the hairpin
+    plone-translate:
+      enabled: false
+      services: [redis, plone, converter]
+      external: [eea-ingress-lb]
+    postfix:
+      enabled: false
+      services: []
+      external: []
+      note: |
+        relayhost is empty, so postfix would deliver directly to any MX on the
+        planet on tcp/25 - an unbounded egress path. It only looks compliant
+        because the platform firewall drops it, which is also why no mail has
+        been delivered in the last 14 days. Set mtpRelay/relayhost to the EEA
+        gateway first, then allow that one address here.
+
+    # NOT safe to enable yet - each of these needs something the list cannot hold.
+    plone:
+      enabled: false
+      services: [postgres, redis, memcached, converter, plone-translate, postfix]
+      external: [eea-disco, eea-services-lb, eea-ingress-lb]
+      blocked_by: |
+        the OAuth2 code exchange with login.microsoftonline.com is server-side,
+        and the broken-link checker fetches whatever URLs editors publish. Both
+        need the egress proxy, not a CIDR list.
+    entrasync:
+      enabled: false
+      podLabels:
+        component: entrasync
+      services: [postgres]
+      external: []
+      blocked_by: graph.microsoft.com - the cron's only real job, confirmed working in its own logs
+    redis:
+      enabled: false
+      services: []
+      external: []
+      note: DNS only; it has no outbound dependencies and already has an ingress policy
+
 redis:
   enabled: true
   serviceType: ClusterIP
