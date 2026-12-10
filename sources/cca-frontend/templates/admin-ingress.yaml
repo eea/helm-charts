@@ -83,7 +83,7 @@ metadata:
       if ($uri ~* "portal_modifier") {
         return 403;
       }
-      rewrite ^{{ $admin.path | default "/_admin" }}(.*)$ /VirtualHostBase/https/$host:443/{{ include "cca-frontend.virtualHostRoot" . }}/VirtualHostRoot/_vh__admin$1 break;
+      rewrite ^{{ $admin.path | default "/_admin" }}/?(.*)$ /VirtualHostBase/https/$host:443/{{ include "cca-frontend.virtualHostRoot" . }}/VirtualHostRoot/_vh__admin/$1 break;
       more_set_headers "X-Frame-Options: SAMEORIGIN";
       more_set_headers "X-Content-Type-Options: nosniff";
       more_set_headers "Referrer-Policy: strict-origin-when-cross-origin";
