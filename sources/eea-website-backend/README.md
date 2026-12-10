@@ -10,6 +10,9 @@ This chart deployes the EEA Website Plone 6 backend app
 
 ## Releases
 
+### Version 1.98.1 - 09 December 2026
+- Add demo backend release notes under release-notes/ (release-notes agent format, not mounted) - Refs [#310310](https://taskman.eionet.europa.eu/issues/310310) [Dobricean Ioan Dorian - [`95085e232`](https://github.com/eea/helm-charts/commit/95085e232f7fca5af898180fddb58f5b83323589)]
+
 ### Version 1.98.0 - 26 November 2026
 - Release nginx 1.31.10 [Alin Voinea - [`6f9dd1f07`](https://github.com/eea/helm-charts/commit/6f9dd1f07975bbe2d9afc38a54d7f9106180a22d)]
 

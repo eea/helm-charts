@@ -1,0 +1,50 @@
+{
+  "schema": "release-notes-agent/manifest/v1",
+  "release": "3.45.2-demo",
+  "stack": "eea-website",
+  "generated_at": "2026-12-09",
+  "chart": {
+    "repo": "eea/helm-charts",
+    "ref": "release-notes",
+    "path": "sources/eea-website-frontend"
+  },
+  "artifacts": {
+    "changelog": "release-notes/CHANGELOG.md",
+    "release_notes": "release-notes/RELEASE_NOTES.md",
+    "manifest": "release-notes/MANIFEST.json"
+  },
+  "packages": [
+    {
+      "name": "eea-website-backend",
+      "repo": "eea/eea-website-backend",
+      "range": {"from": "6.1.6-2", "to": "next"},
+      "commits": [
+        {"sha": "ac3f118", "subject": "eea.banner: Plone only gates the release banner - refs #310310", "date": "2026-11-27"},
+        {"sha": "81358c7", "subject": "eea.banner: drop the release banner dismiss days setting", "date": "2026-11-25"},
+        {"sha": "fecb12d", "subject": "eea.banner: show the release banner to authenticated users only", "date": "2026-11-25"},
+        {"sha": "702004e", "subject": "eea.banner: add release banner settings to @banner", "date": "2026-11-25"}
+      ],
+      "changed_files": [
+        {"path": "eea.banner/eea/banner/interfaces.py", "status": "modified"},
+        {"path": "eea.banner/eea/banner/restapi/get.py", "status": "modified"},
+        {"path": "eea.banner/eea/banner/upgrades/configure.zcml", "status": "modified"}
+      ]
+    },
+    {
+      "name": "eea-website-frontend",
+      "repo": "eea/eea-website-frontend",
+      "range": {"from": "7.6.2-beta.6", "to": "next"},
+      "commits": [
+        {"sha": "b83e452", "subject": "volto-banner: serve the release notes from the Volto server - refs #310310", "date": "2026-11-27"},
+        {"sha": "999d67b", "subject": "volto-banner: render generated release notes as text and refetch on login", "date": "2026-11-25"},
+        {"sha": "8099c9b", "subject": "volto-banner: use a fixed 365-day lifetime for the release banner cookie", "date": "2026-11-25"},
+        {"sha": "e6d628f", "subject": "volto-banner: add a separate ReleaseBanner with a dismiss cookie", "date": "2026-11-25"}
+      ],
+      "changed_files": [
+        {"path": "volto-banner/src/ReleaseBanner.jsx", "status": "added"},
+        {"path": "volto-banner/src/server/releaseNotes.js", "status": "added"},
+        {"path": "volto-banner/src/index.js", "status": "modified"}
+      ]
+    }
+  ]
+}
