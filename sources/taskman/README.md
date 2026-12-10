@@ -495,6 +495,9 @@ grunt
 
 ## Releases
 
+### Version 0.51.3 - 10 December 2026
+- nginx 1.31.10→1.31.11 (latest stable), mysql 8.4.8→8.4.13 (latest 8.4 LTS) [Silviu Panaite - [`77f424f8c`](https://github.com/eea/helm-charts/commit/77f424f8cca615a608cd873c779765f316b9d55c)]
+
 ### Version 0.51.2 - 10 December 2026
 - Fix addon-sync init overlay in redmineJobs and solidqueue templates (timestamp-gated, matching statefulset/migrate-job) so uid-999 entrypoint can remove local plugin copies [Silviu Panaite - [`3a0b2b619`](https://github.com/eea/helm-charts/commit/3a0b2b619b8d3758e1f8fcf154a8fc4d4cbb044c)]
 
