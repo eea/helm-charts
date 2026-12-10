@@ -495,6 +495,9 @@ grunt
 
 ## Releases
 
+### Version 0.51.0 - 10 December 2026
+- eeacms/redmine:6.1.7-1.0 with non-root runtime (uid 999, drop ALL caps, fsGroup 999) [Silviu Panaite - [`d2564f97d`](https://github.com/eea/helm-charts/commit/d2564f97df472d00996e71f4ad154232a8085a1b)]
+
 ### Version 0.50.4 - 09 December 2026
 - Specify the list of paths for widget [valentinab25 - [`e75adb841`](https://github.com/eea/helm-charts/commit/e75adb841c6c4c633b6d696c497e152a4172e85b)]
 
