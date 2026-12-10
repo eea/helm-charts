@@ -1,3 +1,6 @@
+{{- $renderedConf := tpl .Values.nginx.conf . }}
+{{- $renderedConf = regexReplaceAll "(?m)(^\\s*listen\\s+)80(\\s*;)" $renderedConf "${1}8080${2}" }}
+{{- $renderedConf = regexReplaceAll "(?m)(^\\s*listen\\s+\\[::\\]:)80(\\s*;)" $renderedConf "${1}8080${2}" }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -5,10 +8,36 @@ metadata:
   labels:
     {{- include "appl.labels" . | nindent 4 }}
 data:
+  nginx.conf: |
+    worker_processes auto;
+    error_log /dev/stderr notice;
+    pid /tmp/nginx.pid;
+
+    events {
+      worker_connections 1024;
+    }
+
+    http {
+      include /etc/nginx/mime.types;
+      default_type application/octet-stream;
+      server_tokens off;
+
+      client_body_temp_path /var/cache/nginx/client_temp;
+      proxy_temp_path /var/cache/nginx/proxy_temp;
+      fastcgi_temp_path /var/cache/nginx/fastcgi_temp;
+      uwsgi_temp_path /var/cache/nginx/uwsgi_temp;
+      scgi_temp_path /var/cache/nginx/scgi_temp;
+
+      sendfile on;
+      keepalive_timeout 65;
+
+      include /etc/nginx/conf.d/*.conf;
+    }
+
   upstream.conf: |
     upstream varnish_backend {
-        server {{ .Values.varnish.serviceName }}:{{ .Values.varnish.port }};
+      server {{ .Values.varnish.serviceName }}:{{ .Values.varnish.port }};
     }
 
   default.conf: |
-{{ tpl .Values.nginx.conf . | indent 4 }}
+{{ $renderedConf | indent 4 }}

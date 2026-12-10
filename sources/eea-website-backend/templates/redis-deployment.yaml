@@ -6,14 +6,12 @@ metadata:
   labels:
     {{- include "appl.labels" . | nindent 4 }}
     component: redis
-
 spec:
   replicas: {{ .Values.redis.replicaCount }}
   selector:
     matchLabels:
       {{- include "appl.selectorLabels" . | nindent 6 }}
       component: redis
-
   template:
     metadata:
       labels:
@@ -24,35 +22,51 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.redis.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
       - name: redis
         image: "{{ .Values.redis.image.repository }}:{{ .Values.redis.image.tag }}"
         imagePullPolicy: {{ .Values.redis.image.pullPolicy }}
+        {{- with .Values.redis.securityContext }}
+        securityContext:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
         command:
           - redis-server
           - --appendonly
           - "yes"
         env:
         - name: TZ
-          value: "{{ .Values.timezone }}"
+          value: {{ .Values.timezone | quote }}
         {{- range $key, $value := .Values.redis.environment }}
         {{- if ($value) }}
         - name: {{ $key }}
           value: {{ $value | quote }}
         {{- end }}
         {{- end }}
-
         ports:
         - name: redis
           containerPort: {{ .Values.redis.port }}
-
+        {{- if .Values.redis.livenessProbe }}
+        livenessProbe:
+          {{- toYaml .Values.redis.livenessProbe | nindent 10 }}
+        {{- end }}
+        {{- if .Values.redis.readinessProbe }}
+        readinessProbe:
+          {{- toYaml .Values.redis.readinessProbe | nindent 10 }}
+        {{- end }}
         volumeMounts:
         - name: redis-data
           mountPath: /data
-
+        - name: tmp
+          mountPath: /tmp
         resources:
           {{- toYaml .Values.redis.resources | nindent 10 }}
-
       volumes:
       - name: redis-data
         {{- if .Values.redis.persistence.enabled }}
@@ -61,7 +75,8 @@ spec:
         {{- else }}
         emptyDir: {}
         {{- end }}
-
+      - name: tmp
+        emptyDir: {}
       {{- with .Values.redis.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
