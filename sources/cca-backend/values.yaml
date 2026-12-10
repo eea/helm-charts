@@ -363,26 +363,26 @@ redis:
     - SLAVEOF
   extraArgs: []
   # ---------------------------------------------------------------------------
-  # requirepass is scaffolded but deliberately OFF.
+  # requirepass. ENABLED in production since 2026-12-09 (release revision 78);
+  # the default here stays false so that other environments opt in deliberately.
   #
-  # Neither client can authenticate today, so switching this on breaks the
-  # translation pipeline in both directions:
+  # Both clients must be able to authenticate before this is switched on, or the
+  # translation pipeline breaks in both directions:
   #
   #   Plone side - eea/climateadapt/translation/core.py builds
   #     redisOpts = dict(host=REDIS_HOST, port=REDIS_PORT, db=0)
-  #   and never reads a password. bullmq accepts password= in that dict, so the
-  #   fix is one line plus a new image release.
+  #   and must pass password=. Done in add-on 7.6 (PR #380); the value comes from
+  #   REDIS_PASSWORD, injected by the chart whenever redis.auth.enabled.
   #
   #   async side - src/index.ts does
   #     new IORedis({ maxRetriesPerRequest: null, port, host })
-  #   ioredis takes password= too. Production runs the async-src ConfigMap over
-  #   /usr/src/app/src, so this one can be patched without an image release.
+  #   ioredis takes password= too. Done in async v1.4.0.
   #
-  # Sequence that does not interrupt the pipeline:
-  #   1. patch async (async-src ConfigMap) to pass password when REDIS_PASSWORD
-  #      is set, and give the Deployment the Secret;
-  #   2. ship the Plone add-on change, roll plone and plone-translate;
-  #   3. set redis.auth.enabled (or redis.auth.existingSecret) and upgrade.
+  # Production uses existingSecret (`cca-backend-redis-auth`, created with
+  # kubectl, never through a values file). If you set auth.enabled with no
+  # existingSecret, the chart will create the Secret from auth.password - which
+  # means the value passes through the values blob, and Helm keeps every
+  # revision of that in readable storage. Prefer existingSecret.
   # ---------------------------------------------------------------------------
   auth:
     enabled: false
