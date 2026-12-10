@@ -4,14 +4,31 @@ metadata:
   name: "{{ include "appl.fullname" . }}-test-connection"
   labels:
     {{- include "appl.labels" . | nindent 4 }}
+    # not allowed in by the network policy unless "test" is added to its
+    # allowedComponents (or ingressFrom) while running helm test
+    app.kubernetes.io/component: test
   annotations:
     "helm.sh/hook": test
 spec:
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    seccompProfile:
+      type: RuntimeDefault
   containers:
     # Only checks that Varnish accepts connections, so the test does not
     # depend on the backend being up
     - name: tcp-check
       image: busybox:1.38.0
+      securityContext:
+        readOnlyRootFilesystem: true
+        privileged: false
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
       command: ['nc']
       args: ['-z', '-w', '5', '{{ include "appl.fullname" . }}', '{{ .Values.service.port }}']
   restartPolicy: Never

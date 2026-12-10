@@ -26,7 +26,16 @@ serviceAccount:
 networkPolicy:
   # -- Enable network policy
   enabled: false
-  # -- Additional ingress rules for access beyond the default Varnish port rule
+  # -- Peers allowed in on varnishHTTPPort: the ingress controllers and Gateway
+  # API implementations (NetworkPolicy peers, ex: a namespaceSelector for
+  # their namespace). Empty: no one; the parent chart sets it.
+  ingressFrom: []
+  # -- Components (app.kubernetes.io/component) of the pods of the same release
+  # allowed in on varnishHTTPPort (ex: [zope], which PURGE the cache). Empty:
+  # no one; the parent chart sets it.
+  allowedComponents: []
+  # -- Additional ingress rules (ex: a Gateway API implementation in another
+  # namespace)
   additionalIngress: []
     # - from:
     #     - podSelector:
@@ -63,6 +72,7 @@ podAnnotations: {}
 podLabels: {}
 
 podSecurityContext:
+  runAsNonRoot: true
   seccompProfile:
     type: RuntimeDefault
 
@@ -72,10 +82,15 @@ podSecurityContext:
 # non-root (the entrypoint overwrites the root-owned default.vcl). Keep
 # varnishHTTPPort at 1024 or above: a non-root process needs NET_BIND_SERVICE
 # for lower ports unless the container runtime allows unprivileged ports.
+# The root filesystem is read-only: an init container copies the image's
+# /etc/varnish to an emptyDir, where the entrypoint fills the VCL from the
+# VARNISH_* variables; varnishd works in /var/lib/varnish (workdirTmpfs)
 securityContext:
   runAsNonRoot: true
   runAsUser: 1000
   runAsGroup: 1000
+  readOnlyRootFilesystem: true
+  privileged: false
   allowPrivilegeEscalation: false
   capabilities:
     drop:

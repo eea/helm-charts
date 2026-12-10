@@ -32,6 +32,18 @@ spec:
       automountServiceAccountToken: false
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      initContainers:
+        # The root filesystem is read-only: copy the image's VCL files to the
+        # emptyDir that the main container mounts on /etc/varnish
+        - name: vcl
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["sh", "-c", "cp -R /etc/varnish/. /vcl/"]
+          volumeMounts:
+            - name: vcl
+              mountPath: /vcl
       containers:
         - name: {{ .Chart.Name }}
           securityContext:
@@ -90,20 +102,30 @@ spec:
             {{- toYaml .Values.readinessProbe | nindent 12 }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
-          {{- if .Values.workdirTmpfs.enabled }}
           volumeMounts:
+            - name: vcl
+              mountPath: /etc/varnish
+            - name: tmp
+              mountPath: /tmp
             - name: workdir
               mountPath: /var/lib/varnish
-          {{- end }}
-      {{- if .Values.workdirTmpfs.enabled }}
       volumes:
-        # varnishd's working directory (shared-memory log, compiled VCL) on a
-        # tmpfs, as upstream recommends; it must not be noexec
+        # the VCL files, filled by the vcl init container
+        - name: vcl
+          emptyDir:
+            sizeLimit: 16Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        # varnishd's working directory (shared-memory log, compiled VCL), on a
+        # tmpfs as upstream recommends (workdirTmpfs), else on disk; it must
+        # not be noexec
         - name: workdir
           emptyDir:
+            {{- if .Values.workdirTmpfs.enabled }}
             medium: Memory
+            {{- end }}
             sizeLimit: {{ .Values.workdirTmpfs.sizeLimit }}
-      {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

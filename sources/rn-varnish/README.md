@@ -10,7 +10,7 @@ Varnish for Reportek.
 - `varnishHTTPPort` - Port Varnish listens on (container, Service target and policy port). Default 8080; keep it at 1024 or above with the default non-root `securityContext`.
 - `varnishHTTPSPort` - Port for HTTPS traffic.
 - `varnishSize` - Size of the varnish cache.
-- `varnishCFGContent` - Content of the configuration file. Does not work with the default non-root `securityContext` (the image's entrypoint overwrites the root-owned `default.vcl`).
+- `varnishCFGContent` - Content of the configuration file.
 - `varnishBackend` - Backend to use.
 - `varnishBackendPort` - Port of the backend.
 - `varnishDNSTTL` - TTL for DNS.
@@ -18,19 +18,21 @@ Varnish for Reportek.
 - `varnishStaticTTL` - TTL for STATIC. Default 6h.
 - `varnishBERESPGrace` - Grace period for BERESP.
 - `varnishBERESPKeep` - Keep period for BERESP.
-- `workdirTmpfs.enabled` / `workdirTmpfs.sizeLimit` - Put varnishd's working directory (`/var/lib/varnish`: shared-memory log, compiled VCL) on a memory-backed emptyDir, as upstream recommends. Defaults to true / 256Mi. Uses ~82 MB at the default log size, counted toward the memory limit.
+- `workdirTmpfs.enabled` / `workdirTmpfs.sizeLimit` - Put varnishd's working directory (`/var/lib/varnish`: shared-memory log, compiled VCL) on a memory-backed emptyDir, as upstream recommends; when disabled it is a disk emptyDir (the root filesystem is read-only). Defaults to true / 256Mi. Uses ~82 MB at the default log size, counted toward the memory limit.
 - `networkPolicy.enabled` - Enable network policy. Defaults to false.
+- `networkPolicy.ingressFrom` - Peers allowed in on the Varnish port: the ingress controllers and Gateway API implementations. Defaults to [] (no one): the parent chart sets it.
+- `networkPolicy.allowedComponents` - Components (`app.kubernetes.io/component`) of the pods of the same release allowed in on the Varnish port, to PURGE the cache. Defaults to [] (no one): the parent chart sets it.
 - `networkPolicy.additionalIngress` - Additional ingress rules to be added to the default ones. Defaults to [].
 - `networkPolicy.additionalEgress` - Additional egress rules to be added to the default ones. Defaults to [].
 - `networkPolicy.spec` - Other NetworkPolicy spec keys; `podSelector`, `policyTypes`, `ingress` and `egress` are rejected (use the `additional*` lists). Defaults to {}.
 - `networkPolicy.backendSelectorLabels` - Labels to select the backend pods.
-- `podSecurityContext` / `securityContext` - Default: RuntimeDefault seccomp; non-root 1000:1000 (the image's `varnish` user), no privilege escalation, all capabilities dropped. The image itself is `USER root`; as non-root, varnishd runs without its jail.
+- `podSecurityContext` / `securityContext` - Default: RuntimeDefault seccomp; non-root 1000:1000 (the image's `varnish` user), no privilege escalation, all capabilities dropped, read-only root filesystem (an init container copies `/etc/varnish` to an emptyDir). The image itself is `USER root`; as non-root, varnishd runs without its jail.
 
 Default network policy includes:
 - Ingress:
-  - Allow access from any source on the Varnish port (`varnishHTTPPort`): ingress controllers and Gateway API implementations may run in other namespaces, with other labels.
+  - Allow access on the Varnish port (`varnishHTTPPort`) only from `networkPolicy.ingressFrom` (the ingress controllers) and the `networkPolicy.allowedComponents` pods of the release.
 - Egress:
-  - Allow DNS resolution (kube-dns/coredns in kube-system namespace)
+  - Allow DNS resolution (port 53) to any pod in the kube-system namespace, whatever the labels of the DNS pods
   - Allow access to the backend pods. These need to be defined in the backendSelectorLabels.
 
 Example using additionalIngress/Egress (adds to defaults):
