@@ -10,6 +10,9 @@ and the broken-links cron job.
 Sensitive values are intentionally left empty in `values.yaml`.
 ## Releases
 
+### Version 0.18.1 - 10 December 2026
+- cca-backend 0.18.1: mark the ingress-LB ipBlock as ineffective (egress is evaluated post-DNAT, measured in production) and block async/plone-translate on it; memcachedflush cron pods get component labels [Tiberiu Ichim - [`5338efd00`](https://github.com/eea/helm-charts/commit/5338efd00b8206b3e24a6e2c1d8fba53b09bb943)]
+
 ### Version 0.18.0 - 10 December 2026
 - cca-backend 0.18.0: egress NetworkPolicy templates with the measured destination list; cron pods get component labels so policies can select them [Tiberiu Ichim - [`fd90b5f68`](https://github.com/eea/helm-charts/commit/fd90b5f68d854b26c4cb7f6bb7292c80ae43c973)]
 
