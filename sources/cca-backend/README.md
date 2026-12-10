@@ -10,6 +10,9 @@ and the broken-links cron job.
 Sensitive values are intentionally left empty in `values.yaml`.
 ## Releases
 
+### Version 0.18.0 - 10 December 2026
+- cca-backend 0.18.0: egress NetworkPolicy templates with the measured destination list; cron pods get component labels so policies can select them [Tiberiu Ichim - [`fd90b5f68`](https://github.com/eea/helm-charts/commit/fd90b5f68d854b26c4cb7f6bb7292c80ae43c973)]
+
 ### Version 0.17.0 - 10 December 2026
 - cca-backend 0.16.6: credentials move to Secrets (RELSTORAGE_DSN, tokens, broken-links header); postfix 3.3.0 [Tiberiu Ichim - [`164180ef7`](https://github.com/eea/helm-charts/commit/164180ef7c23525f327e1cf0866ce8b56e00a400)]
 
