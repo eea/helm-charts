@@ -129,6 +129,14 @@ plone:
     POSTGRES_DB: datafs
     POSTGRES_USER: zope
     POSTGRES_PASSWORD: ""
+    # Prefer this over POSTGRES_PASSWORD: the name of a Secret holding the
+    # complete RelStorage DSN (host/db/user/password in one string, because a
+    # single env var cannot be assembled from a secretKeyRef plus literal text).
+    # When set, POSTGRES_DB/USER/PASSWORD are ignored and RELSTORAGE_DSN comes
+    # from the Secret. Created out-of-band with kubectl, never in a values file
+    # or a catalog form.
+    existingSecret: ""
+    secretKey: RELSTORAGE_DSN
   environment:
     REDIS_PORT: "6379"
     # Only the web pods may queue translations when content changes. The translation
@@ -290,6 +298,23 @@ memcachedflush:
 
 # Voluntary-disruption floors (templates/pdb.yaml). `cca` had no
 # PodDisruptionBudgets at all before 2026-12-09.
+# ---------------------------------------------------------------------------
+# Secrets referenced by the workloads instead of inline values.
+#
+# Set existingSecret to the name of a Secret created out-of-band (kubectl)
+# whose keys are env var names - TRANSLATION_AUTH_TOKEN, MARINE_PASS, ... The
+# workloads that read commonEnv get them via envFrom, so the values blob and
+# the Rancher form stop carrying credentials. Helm keeps every revision's
+# values in a Secret in the namespace, so anything placed in values is readable
+# by anyone who can read secrets in `cca`.
+#
+# Deliberately NOT in questions.yaml: a field that takes a secret name is fine,
+# but the form has historically been used for the values themselves.
+# ---------------------------------------------------------------------------
+secrets:
+  existingSecret: ""
+
+# ---------------------------------------------------------------------------
 podDisruptionBudgets:
   enabled: true
   components:
@@ -556,6 +581,11 @@ detectBrokenLinks:
     tag: "8.8.0"
   authHeaderName: Authentication
   authToken: ""
+  # Prefer this over authToken: the token used to be interpolated into the shell
+  # command, so it was readable in `kubectl get cronjob -o yaml`.
+  authTokenExistingSecret: ""
+  secretKey: DETECT_BROKEN_LINKS_TOKEN
+  mountPath: /etc/cca-secrets
   resources:
     limits:
       memory: 64Mi

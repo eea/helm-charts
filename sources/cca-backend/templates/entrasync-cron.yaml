@@ -28,6 +28,11 @@ spec:
               args:
                 {{- toYaml .Values.entrasync.args | nindent 16 }}
               {{- end }}
+              {{- if .Values.secrets.existingSecret }}
+              envFrom:
+                - secretRef:
+                    name: {{ .Values.secrets.existingSecret }}
+              {{- end }}
               env:
 {{ include "cca-backend.backendEnv" (dict "root" . "component" .Values.entrasync) | nindent 16 }}
               {{- $mounts := include "cca-backend.sharedVolumeMounts" . | trim }}

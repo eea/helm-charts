@@ -105,8 +105,21 @@ Render the shared Plone-related environment variables.
   value: "{{ default (include "cca-backend.releaseVersion" (dict "root" $root "component" $component)) (get $env "SENTRY_RELEASE") }}"
 - name: TZ
   value: "{{ default $root.Values.timezone (get $env "TZ") }}"
+{{- if $root.Values.plone.database.existingSecret }}
+{{- /*
+The DSN carries the password, so it lives in a Secret whole - a single env var
+cannot be assembled from a secretKeyRef plus literal text. The Secret value is
+the complete RelStorage DSN string.
+*/}}
+- name: RELSTORAGE_DSN
+  valueFrom:
+    secretKeyRef:
+      name: {{ $root.Values.plone.database.existingSecret }}
+      key: {{ default "RELSTORAGE_DSN" $root.Values.plone.database.secretKey }}
+{{- else }}
 - name: RELSTORAGE_DSN
   value: "host='postgres' dbname='{{ $root.Values.plone.database.POSTGRES_DB }}' user='{{ $root.Values.plone.database.POSTGRES_USER }}' password='{{ $root.Values.plone.database.POSTGRES_PASSWORD }}'"
+{{- end }}
 {{- if $root.Values.redis.enabled }}
 - name: REDIS_HOST
   value: "redis"

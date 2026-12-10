@@ -1,4 +1,14 @@
-{{- if and .Values.detectBrokenLinks.enabled .Values.detectBrokenLinks.authToken }}
+{{- /*
+Broken-link detection cron job.
+
+The request carries a shared secret in a header. It used to be interpolated
+straight into the shell command, which meant the token was readable by anyone
+who could `kubectl get cronjob -o yaml`. Prefer `authTokenExistingSecret`: the
+token is then mounted from a Secret and read at run time. The inline
+`authToken` remains for dev/staging convenience.
+*/}}
+{{- if and .Values.detectBrokenLinks.enabled (or .Values.detectBrokenLinks.authToken .Values.detectBrokenLinks.authTokenExistingSecret) }}
+{{- $secretName := .Values.detectBrokenLinks.authTokenExistingSecret }}
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -28,10 +38,29 @@ spec:
                 - -c
                 - >
                   curl -v
+                  {{- if $secretName }}
+                  -H "{{ .Values.detectBrokenLinks.authHeaderName }}:$(cat {{ .Values.detectBrokenLinks.mountPath }}/{{ .Values.detectBrokenLinks.secretKey }})"
+                  {{- else }}
                   -H "{{ .Values.detectBrokenLinks.authHeaderName }}:{{ .Values.detectBrokenLinks.authToken }}"
+                  {{- end }}
                   "http://backend-plone:8080/VirtualHostBase/https/{{ .Values.plone.hostname }}:443/{{ .Values.plone.site }}/VirtualHostRoot/_vh_admin/@@compute-broken-links-trigger"
+              {{- if $secretName }}
+              volumeMounts:
+                - name: auth-token
+                  mountPath: {{ .Values.detectBrokenLinks.mountPath }}
+                  readOnly: true
+              {{- end }}
               resources:
                 {{- toYaml .Values.detectBrokenLinks.resources | nindent 16 }}
+          {{- if $secretName }}
+          volumes:
+            - name: auth-token
+              secret:
+                secretName: {{ $secretName }}
+                items:
+                  - key: {{ .Values.detectBrokenLinks.secretKey }}
+                    path: {{ .Values.detectBrokenLinks.secretKey }}
+          {{- end }}
           {{- with .Values.detectBrokenLinks.nodeSelector }}
           nodeSelector:
             {{- toYaml . | nindent 12 }}
