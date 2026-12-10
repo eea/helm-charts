@@ -75,7 +75,9 @@ metadata:
     nginx.ingress.kubernetes.io/proxy-body-size: {{ default "100m" $admin.proxyBodySize | quote }}
     nginx.ingress.kubernetes.io/auth-type: basic
     nginx.ingress.kubernetes.io/auth-secret: {{ $admin.basicAuthSecret | quote }}
-    nginx.ingress.kubernetes.io/auth-secret-type: auth
+    {{- /* auth-secret-type omitted: the default (auth-file) expects the htpasswd
+       under the key "auth", which is what the Secret is created with. The only
+       other value is auth-map, and the admission webhook rejects anything else. */}}
     nginx.ingress.kubernetes.io/auth-realm: {{ default "Climate-ADAPT management" $admin.basicAuthRealm | quote }}
     nginx.ingress.kubernetes.io/configuration-snippet: |
       if ($uri ~* "portal_modifier") {
