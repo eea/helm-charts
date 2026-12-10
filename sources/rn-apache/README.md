@@ -24,6 +24,9 @@ Network Policy:
 
 ## Releases
 
+### Version 0.3.3 - 10 December 2026
+- Ingress only from the ingressFrom peers set by the parent (none by default), HTTPS egress excludes the cluster ranges, DNS to any kube-system pod, harden the test pod [Olimpiu Rob - [`c94280126`](https://github.com/eea/helm-charts/commit/c94280126f669dd4e0e1593e9f1004eaa59f4e11)]
+
 ### Version 0.3.2 - 03 December 2026
 - Tighten proxy rewrite patterns, minimal capabilities, TCP liveness, access log to stdout, roll pods on config change, policy guard, pinned helm test [Olimpiu Rob - [`a18d16a1e`](https://github.com/eea/helm-charts/commit/a18d16a1e12cf413d4f3efe9cbb4cf565132079d)]
 
