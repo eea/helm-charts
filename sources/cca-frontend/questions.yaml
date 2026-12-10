@@ -45,6 +45,27 @@ questions:
     type: "string"
     group: "General"
 
+  - variable: "ingress.admin.enabled"
+    label: "Expose /_admin (Plone management)"
+    description: "OFF by default. When on, a dedicated ingress route serves /_admin from the backend Varnish, restricted to ingress.admin.sourceRanges AND protected by Basic Auth. The public frontend nginx keeps its 404 for /_admin, so this does not re-open the public path. See templates/admin-ingress.yaml."
+    default: false
+    type: "boolean"
+    group: "General"
+
+  - variable: "ingress.admin.sourceRanges"
+    label: "Admin source ranges"
+    description: "Comma-separated CIDRs allowed to reach /_admin, e.g. 192.168.60.0/22,10.0.9.0/24. Never include the cluster's own networks (10.50.0.0/16 nodes and load balancer, 10.42.0.0/16 pods) - public traffic arrives from those, so including them makes the restriction a no-op."
+    default: ""
+    type: "string"
+    group: "General"
+
+  - variable: "ingress.admin.basicAuthSecret"
+    label: "Admin Basic Auth Secret name"
+    description: "Name of a pre-created Secret holding an htpasswd under the key 'auth'. Only the name goes here - the credential must not be typed into this form, because Helm keeps every revision of the values in readable storage in the namespace."
+    default: ""
+    type: "string"
+    group: "General"
+
   - variable: "volto.serviceType"
     label: "Expose frontend"
     description: "Select NodePort to expose frontend"

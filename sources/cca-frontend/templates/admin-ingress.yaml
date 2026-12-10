@@ -1,0 +1,116 @@
+{{- /*
+VPN-only access to the Plone management interface (the ZMI at /_admin).
+
+Why an Ingress instead of a location in the frontend nginx
+----------------------------------------------------------
+The public nginx in this release answers 404 for /_admin and for the rewritten
+form (_vh__admin / _vh_admin). That stays exactly as it is - it is the control
+that closed the exposure, and it keeps protecting any request that reaches
+Varnish or the pods by another route (direct pod access, a NodePort, another
+release).
+
+This object is a *separate* route at the ingress-nginx layer: `/_admin(.*)` is
+matched before the `Prefix /` catch-all that sends everything to the frontend
+nginx, and it goes straight to the backend Varnish. That is the same trick the
+cca-api ingress (from the cca-backend release) already uses for /++api++, so the
+precedence behaviour is proven in this namespace.
+
+Two independent controls
+------------------------
+1. `whitelist-source-range` - only the listed CIDRs may open the path at all.
+   This is the control that satisfies "management access only from the admin
+   network".
+2. Basic Auth - the credential, from a pre-created htpasswd Secret.
+
+Neither is enough alone. The 2026-12 recovery review removed Basic Auth from
+/_admin because one shared password on a public host does not satisfy "dedicated
+admin network"; with the source range in place it becomes a second factor
+instead of the only one.
+
+The source-range footgun
+------------------------
+Do NOT copy the CIDR list used by other EEA charts unchanged. It normally
+includes 10.50.0.0/16 (this cluster's node and load-balancer network - the
+public traffic arrives from the front proxy on that network) and sometimes
+10.42.0.0/16 (the pod network). Including either turns the allow-list into a
+no-op that lets the whole internet in while looking like a restriction.
+
+Verify after deploying, from a connection that is NOT on the VPN: the request
+must be refused by the source range (403 from ingress-nginx), not by Basic Auth
+(401). A 401 means the client IP was not preserved and the list is not doing
+anything.
+
+Both guards below are required, not decoration
+----------------------------------------------
+`portal_modifier` is blocked here as well, because this route bypasses the
+frontend nginx that normally carries the guard. `_vh__admin` is deliberately NOT
+blocked on this route - it is what the rewrite produces and what Plone maps to
+the ZMI.
+*/}}
+{{- $admin := default dict .Values.ingress.admin }}
+{{- if $admin.enabled }}
+  {{- /* sourceRanges may be a list (values.yaml) or a comma-separated string
+       (the Rancher form field) - normalise both to a list. */}}
+  {{- $ranges := $admin.sourceRanges }}
+  {{- if kindIs "string" $ranges }}
+    {{- $ranges = regexSplit ",\\s*" $ranges -1 }}
+  {{- end }}
+  {{- if not $ranges }}
+    {{- fail "ingress.admin.enabled requires ingress.admin.sourceRanges - an admin path with no allow-list is the old exposure back" }}
+  {{- end }}
+  {{- if not $admin.basicAuthSecret }}
+    {{- fail "ingress.admin.enabled requires ingress.admin.basicAuthSecret (name of a pre-created htpasswd Secret with an 'auth' key). Do not put the password in values: Helm keeps every revision's values in readable storage." }}
+  {{- end }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: cca-admin
+  labels:
+    {{- include "appl.labels" . | nindent 4 }}
+    component: cca-admin
+  annotations:
+    nginx.ingress.kubernetes.io/use-regex: "true"
+    nginx.ingress.kubernetes.io/whitelist-source-range: {{ join "," $ranges | quote }}
+    nginx.ingress.kubernetes.io/limit-rps: {{ default "5" $admin.rateLimitRps | quote }}
+    nginx.ingress.kubernetes.io/proxy-body-size: {{ default "100m" $admin.proxyBodySize | quote }}
+    nginx.ingress.kubernetes.io/auth-type: basic
+    nginx.ingress.kubernetes.io/auth-secret: {{ $admin.basicAuthSecret | quote }}
+    nginx.ingress.kubernetes.io/auth-secret-type: auth
+    nginx.ingress.kubernetes.io/auth-realm: {{ default "Climate-ADAPT management" $admin.basicAuthRealm | quote }}
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      if ($uri ~* "portal_modifier") {
+        return 403;
+      }
+      rewrite ^{{ $admin.path | default "/_admin" }}(.*)$ /VirtualHostBase/https/$host:443/{{ include "cca-frontend.virtualHostRoot" . }}/VirtualHostRoot/_vh__admin$1 break;
+      more_set_headers "X-Frame-Options: SAMEORIGIN";
+      more_set_headers "X-Content-Type-Options: nosniff";
+      more_set_headers "Referrer-Policy: strict-origin-when-cross-origin";
+      more_set_headers "Cache-Control: no-store";
+      proxy_set_header X-Forwarded-Host {{ .Values.volto.hostname }};
+      proxy_set_header X-Forwarded-Proto https;
+      proxy_set_header X-Forwarded-Port 443;
+  {{- with .Values.ingress.annotations }}
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: {{ .Values.volto.hostname }}
+      http:
+        paths:
+          - path: {{ $admin.path | default "/_admin" }}(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: {{ $admin.serviceName | default "backend-varnish" }}
+                port:
+                  number: {{ $admin.servicePort | default 8080 }}
+  {{- if .Values.ingress.tls }}
+  tls:
+    - hosts:
+        - {{ .Values.volto.hostname }}
+      {{- if .Values.ingress.certificate }}
+      secretName: {{ .Values.ingress.certificate }}
+      {{- end }}
+  {{- end }}
+{{- end }}
