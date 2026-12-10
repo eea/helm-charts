@@ -2,6 +2,46 @@
 
 Postgres for plone Apps.
 
+## External PostgreSQL Service and Backup CronJobs
+
+When connecting to an external managed PostgreSQL cluster (instead of the in-cluster StatefulSet), declare `postgresExternalService` explicitly so the ExternalName `Service` stays independent of the backup workload lifecycle.
+
+To replace the legacy `admin` Deployment (which runs an in-container cron daemon as root) with non-root Kubernetes `CronJob` workloads, disable `admin` and configure `backupCronJobs`:
+
+```yaml
+postgres:
+  enabled: false
+
+postgresExternalService:
+  enabled: true
+  serviceName: postgres-external
+  link: postgres.example.internal
+
+admin:
+  enabled: false
+
+backupCronJobs:
+  enabled: true
+  existingSecret: pg-backup-credentials
+  storage:
+    size: 500Gi
+    storageClassName: efs
+    accessMode: ReadWriteMany
+  jobs:
+    primary:
+      database: app
+      schedule: "0 1 * * *"
+      outputFile: /backup/app.gz
+      rotate: true
+    staging:
+      database: staging
+      schedule: "0 20 * * *"
+      outputFile: /backup/staging.gz
+      rotate: true
+```
+
+Each entry under `backupCronJobs.jobs` creates a separate `batch/v1` `CronJob` that runs `pg_dump` as uid `999` with a read-only root filesystem, writes atomically to a temp file before rotating, and mounts the `postgresql-backup` PVC (annotated with `helm.sh/resource-policy: keep`).
+
 ## Releases
 
 ### Version 1.2.1 - 26 November 2026
@@ -79,4 +119,3 @@ Postgres for plone Apps.
 
 ### Version 1.0.0
 - First production release of sqlservice.
-

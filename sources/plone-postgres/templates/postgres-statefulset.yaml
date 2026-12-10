@@ -109,6 +109,8 @@ spec:
   volumeClaimTemplates:
   - metadata:
       name: psqldata
+      annotations:
+        helm.sh/resource-policy: keep
     spec:
       accessModes:
       - ReadWriteOnce
@@ -121,6 +123,8 @@ spec:
   {{- if .Values.backupstorage.enabled }}
   - metadata:
       name: psqldata-backup
+      annotations:
+        helm.sh/resource-policy: keep
     spec:
       accessModes:
       - ReadWriteOnce
@@ -134,6 +138,8 @@ spec:
   {{- if .Values.archivestorage.enabled }}
   - metadata:
       name: psqldata-archive
+      annotations:
+        helm.sh/resource-policy: keep
     spec:
       accessModes:
       - ReadWriteOnce

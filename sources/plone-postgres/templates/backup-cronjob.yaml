@@ -1,6 +1,15 @@
 {{- if .Values.backupCronJobs.enabled }}
 {{- $root := . }}
-{{- $pgHost := .Values.backupCronJobs.serviceName | default .Values.admin.serviceName | default .Values.postgres.serviceName | default "postgres" }}
+{{- $enabledCount := 0 }}
+{{- range $name, $job := .Values.backupCronJobs.jobs }}
+{{- if ne $job.enabled false }}
+{{- $enabledCount = add1 $enabledCount }}
+{{- end }}
+{{- end }}
+{{- if eq $enabledCount 0 }}
+{{- fail "backupCronJobs.enabled=true requires at least one enabled entry in backupCronJobs.jobs" }}
+{{- end }}
+{{- $pgHost := .Values.postgresExternalService.serviceName | default .Values.backupCronJobs.serviceName | default .Values.admin.serviceName | default .Values.postgres.serviceName | default "postgres" }}
 {{- $pgPort := .Values.backupCronJobs.port | default 5432 }}
 {{- $imageTag := .Values.backupCronJobs.tag | default .Values.admin.tag | default .Chart.AppVersion }}
 {{- $secretName := include "appl.backupSecretName" . }}
