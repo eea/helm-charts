@@ -1,4 +1,6 @@
 {{- if .Values.admin.enabled }}
+{{- $secretName := include "appl.backupSecretName" . }}
+{{- $secretKeys := list "PGUSER" "PGPASSWORD" "POSTGRES_USER" "POSTGRES_PASSWORD" }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -6,16 +8,19 @@ metadata:
   labels:
     {{- include "appl.labels" . | nindent 4 }}
     component: admin
-
 spec:
   replicas: 1
   selector:
     matchLabels:
       {{- include "appl.selectorLabels" . | nindent 6 }}
       component: admin
-
   template:
     metadata:
+      annotations:
+        checksum/backup-secret: {{ include (print $.Template.BasePath "/env-secret.yaml") . | sha256sum }}
+        {{- with .Values.admin.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: admin
@@ -25,30 +30,62 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.admin.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
       - name: admin
         image: "{{ .Values.image.repository }}:{{ .Values.admin.tag | default .Chart.AppVersion }}"
+        {{- with .Values.admin.securityContext }}
+        securityContext:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
         env:
-        - name: "POSTGRES_HOST"
-          value:  "{{ .Values.admin.serviceName }}"
+        - name: POSTGRES_HOST
+          value: {{ .Values.admin.serviceName | quote }}
         - name: TZ
-          value: "{{ .Values.timezone }}"
-        - name: "PGHOST" 
-          value: "{{ .Values.admin.serviceName }}"
+          value: {{ .Values.timezone | quote }}
+        - name: PGHOST
+          value: {{ .Values.admin.serviceName | quote }}
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              name: {{ $secretName }}
+              key: PGUSER
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $secretName }}
+              key: PGPASSWORD
+        {{- if or .Values.admin.existingSecret (index (.Values.admin.environment | default dict) "POSTGRES_USER") }}
+        - name: POSTGRES_USER
+          valueFrom:
+            secretKeyRef:
+              name: {{ $secretName }}
+              key: POSTGRES_USER
+              optional: true
+        {{- end }}
+        {{- if or .Values.admin.existingSecret (index (.Values.admin.environment | default dict) "POSTGRES_PASSWORD") }}
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $secretName }}
+              key: POSTGRES_PASSWORD
+              optional: true
+        {{- end }}
         {{- range $key, $value := .Values.admin.environment }}
-        {{- if ($value) }}
+        {{- if and ($value) (not (has $key $secretKeys)) }}
         - name: {{ $key }}
           value: {{ $value | quote }}
         {{- end }}
         {{- end }}
-
         volumeMounts:
         - mountPath: /backup
           name: postgresql-backup
-
         resources:
           {{- toYaml .Values.admin.resources | nindent 10 }}
-
       {{- with .Values.admin.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -66,5 +103,4 @@ spec:
       - name: postgresql-backup
         persistentVolumeClaim:
           claimName: postgresql-backup
-
 {{- end }}

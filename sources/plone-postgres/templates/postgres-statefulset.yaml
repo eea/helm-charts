@@ -1,4 +1,5 @@
 {{- if .Values.postgres.enabled }}
+{{- $secretName := include "appl.postgresSecretName" . }}
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -15,6 +16,11 @@ spec:
       component: postgres
   template:
     metadata:
+      annotations:
+        checksum/postgres-secret: {{ include (print $.Template.BasePath "/env-secret.yaml") . | sha256sum }}
+        {{- with .Values.postgres.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: postgres
@@ -25,6 +31,11 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.postgres.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
       - name: postgres
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
@@ -34,76 +45,79 @@ spec:
           protocol: TCP
         env:
         - name: TZ
-          value: "{{ .Values.timezone }}"
+          value: {{ .Values.timezone | quote }}
         - name: POSTGRES_USER
-          value: "{{ .Values.postgres.env.SuperUser.Name }}"
+          value: {{ .Values.postgres.env.SuperUser.Name | quote }}
         - name: POSTGRES_PASSWORD
-          value: "{{ .Values.postgres.env.SuperUser.Password }}"
+          valueFrom:
+            secretKeyRef:
+              name: {{ $secretName }}
+              key: POSTGRES_PASSWORD
         - name: POSTGRES_DBNAME
-          value: "{{ .Values.postgres.env.Database.Name }}"
+          value: {{ .Values.postgres.env.Database.Name | quote }}
         - name: POSTGRES_DBUSER
-          value: "{{ .Values.postgres.env.Database.UserName }}"
+          value: {{ .Values.postgres.env.Database.UserName | quote }}
         - name: POSTGRES_DBPASS
-          value: "{{ .Values.postgres.env.Database.Password }}"
+          valueFrom:
+            secretKeyRef:
+              name: {{ $secretName }}
+              key: POSTGRES_DBPASS
         - name: POSTGRES_CONFIG
-          value: "{{ .Values.postgres.env.Configuration }}"
+          value: {{ .Values.postgres.env.Configuration | quote }}
         - name: POSTGRES_CRONS
-          value: "{{ .Values.postgres.env.Crons }}"
+          value: {{ .Values.postgres.env.Crons | default "" | quote }}
         - name: POSTGRES_REPLICATION_NETWORK
-          value: "{{ .Values.postgres.env.ReplicationNetwork }}"
+          value: {{ .Values.postgres.env.ReplicationNetwork | default "" | quote }}
+        {{- with .Values.postgres.securityContext }}
         securityContext:
-          {{- toYaml .Values.postgres.env.securityContext | nindent 10 }}
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
         volumeMounts:
         - mountPath: /var/lib/postgresql/data
           name: psqldata
         {{- if .Values.backupstorage.enabled }}
         - mountPath: /postgresql.backup
-          name:  psqldata-backup
+          name: psqldata-backup
         {{- end }}
         {{- if .Values.archivestorage.enabled }}
         - mountPath: /var/lib/postgresql/archive
-          name:  psqldata-archive
+          name: psqldata-archive
         {{- end }}
-
-        {{- if (.Values.postgres.livenessProbe) }}
+        {{- if .Values.postgres.livenessProbe }}
         livenessProbe:
           {{- toYaml .Values.postgres.livenessProbe | nindent 10 }}
         {{- end }}
-        {{- if (.Values.postgres.startupProbe) }}
+        {{- if .Values.postgres.startupProbe }}
         startupProbe:
           {{- toYaml .Values.postgres.startupProbe | nindent 10 }}
         {{- end }}
-
         resources:
           {{- toYaml .Values.postgres.resources | nindent 10 }}
-
-      {{- with .Values.nodeSelector }}
+      {{- with .Values.postgres.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.affinity }}
+      {{- with .Values.postgres.affinity }}
       affinity:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.tolerations }}
+      {{- with .Values.postgres.tolerations }}
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       restartPolicy: Always
   volumeClaimTemplates:
-
   - metadata:
       name: psqldata
     spec:
       accessModes:
       - ReadWriteOnce
       {{- if .Values.datastorage.storageClassName }}
-      storageClassName: "{{ .Values.datastorage.storageClassName }}"
+      storageClassName: {{ .Values.datastorage.storageClassName | quote }}
       {{- end }}
       resources:
         requests:
-          storage: "{{ .Values.datastorage.size }}"
-
+          storage: {{ .Values.datastorage.size | quote }}
   {{- if .Values.backupstorage.enabled }}
   - metadata:
       name: psqldata-backup
@@ -111,13 +125,12 @@ spec:
       accessModes:
       - ReadWriteOnce
       {{- if .Values.backupstorage.storageClassName }}
-      storageClassName: "{{ .Values.backupstorage.storageClassName }}"
+      storageClassName: {{ .Values.backupstorage.storageClassName | quote }}
       {{- end }}
       resources:
         requests:
-          storage: "{{ .Values.backupstorage.size }}"
+          storage: {{ .Values.backupstorage.size | quote }}
   {{- end }}
-
   {{- if .Values.archivestorage.enabled }}
   - metadata:
       name: psqldata-archive
@@ -125,11 +138,10 @@ spec:
       accessModes:
       - ReadWriteOnce
       {{- if .Values.archivestorage.storageClassName }}
-      storageClassName: "{{ .Values.archivestorage.storageClassName }}"
+      storageClassName: {{ .Values.archivestorage.storageClassName | quote }}
       {{- end }}
       resources:
         requests:
-          storage: "{{ .Values.archivestorage.size }}"
+          storage: {{ .Values.archivestorage.size | quote }}
   {{- end }}
-
-{{- end }}  
+{{- end }}

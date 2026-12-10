@@ -1,13 +1,9 @@
-# Default values
-
 replicaCount: 1
 
 image:
   repository: eeacms/postgres
   pullPolicy: IfNotPresent
-  # Overrides the image tag whose default is the chart appVersion.
   tag: ""
-
 
 imagePullSecrets: []
 nameOverride: ""
@@ -16,19 +12,71 @@ fullnameOverride: ""
 timezone: "Europe/Copenhagen"
 
 serviceAccount:
-  # Specifies whether a service account should be created
   create: true
-  # Annotations to add to the service account
   annotations: {}
-  # The name of the service account to use.
-  # If not set and create is true, a name is generated using the fullname template
   name: ""
+
+networkPolicy:
+  enabled: false
+  postgresEgressPeers:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except:
+          - 169.254.169.254/32
+  additionalEgress: []
+
+backupCronJobs:
+  enabled: false
+  existingSecret: ""
+  tag: ""
+  serviceName: ""
+  link: ""
+  port: 5432
+  user: ""
+  password: ""
+  storage:
+    size: ""
+    storageClassName: ""
+    accessMode: ""
+  podAnnotations: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 999
+    fsGroup: 999
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 999
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  resources:
+    requests:
+      memory: 512Mi
+    limits:
+      memory: 2Gi
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  jobs: {}
 
 admin:
   enabled: false
-  tag: "17.5-1" 
+  existingSecret: ""
+  tag: "17.5-1"
   link: postgres
   serviceName: master
+  podAnnotations: {}
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext: {}
   storage:
     size: 500Gi
     storageClassName: efs
@@ -37,18 +85,24 @@ admin:
     PGUSER: zope
     PGPASSWORD: zope
     POSTGRES_PASSWORD: zope
-    POSTGRES_USER: zope  
+    POSTGRES_USER: zope
     POSTGRES_CRONS: |-
   resources:
     requests:
       memory: 1024Mi
     limits:
       memory: 1024Mi
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
 
 postgres:
   enabled: true
+  existingSecret: ""
   podAnnotations: {}
-  podSecurityContext: {}
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
   securityContext: {}
   serviceName: postgres
   serviceType: ClusterIp
@@ -62,11 +116,10 @@ postgres:
     SuperUser:
       Name: "postgres"
       Password: "postgres"
-    Database: 
+    Database:
       Name: "test"
       UserName: "test"
       Password: "test"
-    # configuration options, given in multiline
     Configuration: |-
         max_connections = 150
     Crons: |-
@@ -95,7 +148,6 @@ postgres:
     timeoutSeconds: 2
     successThreshold: 1
 
-
 datastorage:
   size: 10G
   storageClassName:
@@ -112,14 +164,26 @@ backupstorage:
 
 memcached:
   enabled: true
-  securityContext: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 11211
+    runAsGroup: 11211
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 11211
+    runAsGroup: 11211
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   resources:
     requests:
       memory: 3Gi
     limits:
       memory: 3Gi
-  # cache_size_m (-m) must leave headroom below the container memory limit
-  # for OS/libevent/network buffer overhead, or the cgroup OOM-kills memcached.
   cache_size_m: 2048
   slab_page_size: 50m
   nodeSelector: {}
@@ -142,7 +206,6 @@ memcached:
     timeoutSeconds: 3
     successThreshold: 1
 
-
 securityEnabled: true
 security:
   allowAnyNamespace: false
@@ -150,9 +213,22 @@ security:
 
 memcachedflush:
   schedule: "0 3 * * *"
-  securityContext: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   nodeSelector: {}
   tolerations: []
   affinity: {}
   resources: {}
-

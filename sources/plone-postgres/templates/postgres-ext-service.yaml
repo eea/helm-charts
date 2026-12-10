@@ -1,9 +1,13 @@
-{{- if .Values.admin.enabled }}
+{{- if or .Values.admin.enabled .Values.backupCronJobs.enabled }}
+{{- $serviceName := .Values.backupCronJobs.serviceName | default .Values.admin.serviceName }}
+{{- $link := .Values.backupCronJobs.link | default .Values.admin.link }}
+{{- if and $serviceName $link }}
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ .Values.admin.serviceName }}
+  name: {{ $serviceName }}
 spec:
   type: ExternalName
-  externalName: "{{ .Values.admin.link }}"
+  externalName: {{ $link | quote }}
+{{- end }}
 {{- end }}
