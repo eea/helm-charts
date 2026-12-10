@@ -62,4 +62,8 @@ stringData:
   DATABASES_PASSWORD: {{ $r.secrets.databasesPassword | quote }}
   LDAP_EDIT_PASSWORD: {{ $r.secrets.ldapEditPassword | quote }}
   SENTRY_DSN: {{ $r.secrets.sentryDsn | quote }}
+  {{- /* Django secret key; without one the image falls back to a key published in it */}}
+  {{- $sk := required "registries.bdrRegistry.secrets.secretKey is required (Django SECRET_KEY; the image's fallback is public)" $r.secrets.secretKey }}
+  {{- if eq $sk "moo4ge4F" }}{{ fail "registries.bdrRegistry.secrets.secretKey must not be the image's public default" }}{{ end }}
+  SECRET_KEY: {{ $sk | quote }}
 {{- end }}

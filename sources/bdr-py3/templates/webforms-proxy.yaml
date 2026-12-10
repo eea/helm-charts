@@ -1,8 +1,45 @@
+{{- define "appl.webformsProxyConfig" -}}
+server {
+    listen 8080;
+
+    location / {
+        proxy_pass https://{{ .upstream.host }};
+        proxy_redirect off;
+        proxy_set_header Host {{ .upstream.host }};
+        proxy_ssl_server_name on;
+        proxy_ssl_name {{ .upstream.host }};
+        {{- if .upstream.sslVerify }}
+        # nginx does not check the certificate unless told to: the users'
+        # cookies go to this host
+        proxy_ssl_verify on;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+        proxy_ssl_verify_depth 3;
+        {{- else }}
+        proxy_ssl_verify off;
+        {{- end }}
+        proxy_read_timeout {{ .upstream.readTimeout }}s;
+        proxy_send_timeout {{ .upstream.sendTimeout }}s;
+        proxy_http_version 1.1;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Port 443;
+        {{- if .upstream.forwardClientIP }}
+        proxy_set_header X-Client-IP $http_x_real_ip;
+        {{- end }}
+        {{- if .upstream.forwardHost }}
+        proxy_set_header X-Forwarded-Host $host;
+        {{- else }}
+        proxy_set_header X-Forwarded-Host {{ .upstream.host }};
+        {{- end }}
+    }
+}
+{{- end }}
+
 {{- range .Values.webforms }}
 {{- if .enabled }}
 {{- $wfName := .name }}
 {{- $fullName := include "appl.fullname" $ }}
 {{- $proxyName := printf "%s-%s-proxy" $fullName $wfName }}
+{{- $config := include "appl.webformsProxyConfig" . }}
 # Nginx reverse proxy for {{ $wfName }} external service
 # Replaces ExternalName service to avoid Traefik ExternalName limitations
 ---
@@ -15,33 +52,7 @@ metadata:
     app.kubernetes.io/component: {{ $wfName }}-proxy
 data:
   default.conf: |
-    server {
-        listen 8080;
-
-        location / {
-            proxy_pass https://{{ .upstream.host }};
-            proxy_redirect off;
-            proxy_set_header Host {{ .upstream.host }};
-            proxy_ssl_server_name on;
-            proxy_ssl_name {{ .upstream.host }};
-            {{- if not .upstream.sslVerify }}
-            proxy_ssl_verify off;
-            {{- end }}
-            proxy_read_timeout {{ .upstream.readTimeout }}s;
-            proxy_send_timeout {{ .upstream.sendTimeout }}s;
-            proxy_http_version 1.1;
-            proxy_set_header X-Forwarded-Proto https;
-            proxy_set_header X-Forwarded-Port 443;
-            {{- if .upstream.forwardClientIP }}
-            proxy_set_header X-Client-IP $http_x_real_ip;
-            {{- end }}
-            {{- if .upstream.forwardHost }}
-            proxy_set_header X-Forwarded-Host $host;
-            {{- else }}
-            proxy_set_header X-Forwarded-Host {{ .upstream.host }};
-            {{- end }}
-        }
-    }
+    {{- $config | nindent 4 }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -62,8 +73,13 @@ spec:
         {{- include "appl.labels" $ | nindent 8 }}
         app.kubernetes.io/component: {{ $wfName }}-proxy
       annotations:
-        checksum/config: {{ print .upstream.host .upstream.sslVerify .upstream.readTimeout .upstream.sendTimeout .upstream.forwardClientIP .upstream.forwardHost | sha256sum }}
+        checksum/config: {{ $config | sha256sum }}
     spec:
+      # nginx needs nothing from the Kubernetes API
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       {{- with .affinity }}
       affinity:
         {{- toYaml . | nindent 8 }}
@@ -75,6 +91,17 @@ spec:
       containers:
         - name: nginx
           image: nginx:1.31.10-alpine
+          # the master runs as root: it only needs to chown its cache
+          # directories and to switch the workers to the nginx user
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+              add:
+                - CHOWN
+                - SETUID
+                - SETGID
           ports:
             - containerPort: 8080
           volumeMounts:
@@ -117,5 +144,56 @@ spec:
   selector:
     app.kubernetes.io/instance: {{ $.Release.Name }}
     app.kubernetes.io/component: {{ $wfName }}-proxy
+---
+{{- if or $.Values.webformsNetworkPolicy.enabled $.Values.defaultNetworkPolicyDeny.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $proxyName }}
+  labels:
+    {{- include "appl.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+      app.kubernetes.io/component: {{ $wfName }}-proxy
+
+  policyTypes:
+  - Ingress
+  - Egress
+
+  ingress:
+    # From any source, on its port only: the ingress controllers and gateways
+    # may run in other namespaces, with other labels, or on the host network.
+    - ports:
+        - protocol: TCP
+          port: 8080
+
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchExpressions:
+              - key: k8s-app
+                operator: In
+                values:
+                  - kube-dns
+                  - coredns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # The upstream host, over HTTPS
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - protocol: TCP
+          port: 443
+{{- end }}
 {{- end }}
 {{- end }}

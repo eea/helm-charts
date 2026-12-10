@@ -18,9 +18,18 @@ spec:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: memcached
     spec:
+      automountServiceAccountToken: false
+      {{- with .Values.memcached.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: memcached
           image: "{{ .Values.memcached.image.repository }}:{{ .Values.memcached.image.tag | default "1.6.34-alpine" }}"
+          {{- with .Values.memcached.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           imagePullPolicy: {{ .Values.memcached.image.pullPolicy }}
           args:
             - "-m"

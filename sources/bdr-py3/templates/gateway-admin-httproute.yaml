@@ -38,13 +38,32 @@ spec:
             kind: Middleware
             name: {{ $fullName }}-admin-auth
         {{- if $.Values.ingress.responseHeaders }}
+        {{- $setHeaders := list }}
+        {{- $addHeaders := list }}
+        {{- range $.Values.ingress.responseHeaders }}
+        {{- if eq (lower .name) "content-security-policy" }}
+        {{- $addHeaders = append $addHeaders . }}
+        {{- else }}
+        {{- $setHeaders = append $setHeaders . }}
+        {{- end }}
+        {{- end }}
         - type: ResponseHeaderModifier
           responseHeaderModifier:
+            {{- with $setHeaders }}
             set:
-              {{- range $.Values.ingress.responseHeaders }}
+              {{- range . }}
               - name: {{ .name }}
                 value: {{ .value | quote }}
               {{- end }}
+            {{- end }}
+            {{- with $addHeaders }}
+            # added, not set: the policy a response of the backend has is kept
+            add:
+              {{- range . }}
+              - name: {{ .name }}
+                value: {{ .value | quote }}
+              {{- end }}
+            {{- end }}
         {{- end }}
         {{- if $.Values.ingress.proxyBodySize }}
         - type: ExtensionRef

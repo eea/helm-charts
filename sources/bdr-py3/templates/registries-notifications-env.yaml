@@ -64,6 +64,10 @@ stringData:
   ECR_REGISTRY_TOKEN: {{ $n.secrets.ecrRegistryToken | quote }}
   NOTIFICATIONS_TOKEN: {{ $n.secrets.notificationsToken | quote }}
   SENTRY_DSN: {{ $n.secrets.sentryDsn | quote }}
+  {{- /* Django secret key; without one the image falls back to a key published in it */}}
+  {{- $sk := required "registries.notifications.secrets.secretKey is required (Django SECRET_KEY; the image's fallback is public)" $n.secrets.secretKey }}
+  {{- if eq $sk "secret" }}{{ fail "registries.notifications.secrets.secretKey must not be the image's public default" }}{{ end }}
+  SECRET_KEY: {{ $sk | quote }}
 {{- end }}
 {{- with $n.async.config }}
 ---

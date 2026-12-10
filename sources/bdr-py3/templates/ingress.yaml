@@ -24,7 +24,12 @@ metadata:
     {{- if $.Values.ingress.responseHeaders }}
     {{ $prefix }}/configuration-snippet: |
       {{- range $.Values.ingress.responseHeaders }}
+      {{- if eq (lower .name) "content-security-policy" }}
+      # added, not set: the policy a response of the backend has is kept
+      add_header {{ .name }} "{{ .value }}" always;
+      {{- else }}
       more_set_headers "{{ .name }}: {{ .value }}";
+      {{- end }}
       {{- end }}
     {{- end }}
     {{- if $.Values.ingress.nginx.serverSnippet }}

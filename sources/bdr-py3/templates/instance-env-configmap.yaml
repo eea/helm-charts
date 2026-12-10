@@ -67,6 +67,10 @@ data:
   SESSION_COOKIE_HTTPONLY: {{ .Values.instance.env.sessionCookieHttpOnly | quote }}
   SESSION_COOKIE_SAMESITE: {{ .Values.instance.env.sessionCookieSameSite | quote }}
   LOCAL_CONVERTERS_HOST: {{ .Values.instance.env.localConvertersHost | quote }}
+  {{- if .Values.ingress.hostname }}
+  # the URL of the files Reportek sends to the QA and conversion services
+  REPORTEK_SITE_URL: {{ printf "https://%s" .Values.ingress.hostname | quote }}
+  {{- end }}
   {{- if .Values.instance.env.ldapMemcachedServers }}
   LDAP_MEMCACHED_SERVERS: {{ .Values.instance.env.ldapMemcachedServers | quote }}
   {{- end }}

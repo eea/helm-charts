@@ -306,6 +306,22 @@ questions:
     default: ""
     group: "BDR auxiliary components"
 
+  - variable: registries.bdrRegistry.secrets.secretKey
+    label: "BDR Registry Django SECRET_KEY"
+    description: "Required. A long random string, distinct per environment; changing it logs users out."
+    type: password
+    required: true
+    default: ""
+    group: "BDR auxiliary components"
+
+  - variable: registries.notifications.secrets.secretKey
+    label: "Notifications Django SECRET_KEY"
+    description: "Required. A long random string, distinct per environment; changing it logs users out."
+    type: password
+    required: true
+    default: ""
+    group: "BDR auxiliary components"
+
   - variable: registries.bdrRegistry.config.databasesName
     label: "BDR Registry Database Name"
     type: string
@@ -1066,12 +1082,12 @@ questions:
 
   - variable: instance.env.clamavFailMode
     label: "Virus scan: when a file could not be scanned"
-    description: "open accepts the upload, closed refuses it; logged either way"
+    description: "closed refuses the upload, open accepts it; logged either way"
     type: enum
     options:
-      - "open"
       - "closed"
-    default: "open"
+      - "open"
+    default: "closed"
     group: "Advanced Settings"
 
   - variable: instance.env.localConvertersHost

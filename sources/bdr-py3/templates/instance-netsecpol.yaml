@@ -10,7 +10,13 @@ spec:
   podSelector:
     matchLabels:
       {{- include "appl.selectorLabels" . | nindent 6 }}
-      app.kubernetes.io/component: zope
+    matchExpressions:
+      # and the cron jobs, which run the same code or call the same services
+      - key: app.kubernetes.io/component
+        operator: In
+        values:
+          - zope
+          - cron
 
   policyTypes:
   - Ingress
@@ -100,6 +106,27 @@ spec:
           port: 389
         - protocol: TCP
           port: 636
+
+    # The registries: the BDR registry, the European cache registry and the
+    # registry notifications (also called by the sync cron jobs)
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Release.Name }}
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values:
+                  - bdr-registry
+                  - bdr-registry-notifications
+                  - european-cache-registry
+      ports:
+        - protocol: TCP
+          port: 5000
+        - protocol: TCP
+          port: 12300
+        - protocol: TCP
+          port: 12301
 
     {{- if and .Values.instance.networkPolicy.egress .Values.instance.networkPolicy.egress.ipBlockRules }}
     # IP Block based egress rules

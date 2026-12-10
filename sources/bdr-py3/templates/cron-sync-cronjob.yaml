@@ -31,15 +31,28 @@ spec:
           - type: DisruptionTarget
             status: "True"
       template:
+        metadata:
+          labels:
+            {{- include "appl.selectorLabels" $ | nindent 12 }}
+            app.kubernetes.io/component: cron
         spec:
           {{- with $.Values.imagePullSecrets }}
           imagePullSecrets:
             {{- toYaml . | nindent 8 }}
           {{- end }}
           serviceAccountName: {{ include "appl.serviceAccountName" $ }}
+          automountServiceAccountToken: false
+          {{- with $.Values.podSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           containers:
           - name: {{ include "appl.fullname" $ }}
             image: {{ $.Values.cron.sharedCronJobImage }}
+            {{- with $.Values.securityContext }}
+            securityContext:
+              {{- toYaml . | nindent 14 }}
+            {{- end }}
             imagePullPolicy: {{ $.Values.image.pullPolicy }}
             resources:
               {{- toYaml ($cronjob.resources | default $.Values.cron.sharedResources) | nindent 14 }}

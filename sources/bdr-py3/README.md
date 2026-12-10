@@ -2,15 +2,15 @@
 
 The Business Data Repository is part of the Reportnet architecture. The Business Data Repository is like a bookshelf, with data reports on the environment as submitted to international clients.
 
-This chart is almost configured for production use.
+The chart runs the `eeacms/reportek-bdr` image (Zope 6 on Python 3), with a ZEO server, Valkey for sessions, memcached for LDAP lookups, ClamAV and the local converters, the BDR registries, PostgreSQL, LDAP, Apache and the webforms proxy.
 
 ## Network Security Policies
 
-This Helm chart deploys Kubernetes Network Policies to enhance the security of the BDR application. If `defaultNetworkPolicyDeny` is enabled, these policies enforce a **whitelist** approach, meaning that network traffic is only allowed if explicitly permitted.
+This Helm chart deploys Kubernetes Network Policies to enhance the security of the BDR application. Several are on by default (see below); with `defaultNetworkPolicyDeny.enabled: true` every pod is denied by default and these policies enforce a **whitelist** approach, meaning that network traffic is only allowed if explicitly permitted. Policies cannot use hostnames: outside services are allowed by IP range (`ipBlock`) and port.
 
 **Key Network Policy Configurations:**
 
-*   **Instance Pod Egress (`instance.networkPolicy.egress` in `values.yaml`):**  Configures outbound traffic from the `bdr-instance` pods. You can configure egress rules in two ways:
+*   **Instance Pod Egress (`instance.networkPolicy` in `values.yaml`):** on by default. Applies to the Zope instance and cron pods. Built-in rules cover DNS, ZEO, the local converters, ClamAV, Valkey, memcached, the in-release LDAP and the registries; `instance.networkPolicy.egress` adds the rest (RabbitMQ, Sentry, Graylog, ...). A list set in an environment's values replaces the chart's default list instead of adding to it, so repeat any default rule you still need. You can configure egress rules in two ways:
 
     1. Using `ipBlockRules`: Define IP-based rules with specific ports for each CIDR block:
     ```yaml
@@ -58,10 +58,17 @@ This Helm chart deploys Kubernetes Network Policies to enhance the security of t
 
 *   **Default Deny Policies:** The chart includes deny Network Policies (`netsecpol-ingress-default.yaml` and `netsecpol-egress-default.yaml`) that, when enabled with `defaultNetworkPolicyDeny.enabled: true`, block all ingress and egress traffic unless overridden by more specific policies. This ensures a secure starting point and encourages explicit definition of allowed traffic.
 
-    Under default-deny, the chart auto-deploys ingress allows for the in-cluster `valkey` and `memcached` pods (when enabled), permitting traffic from any pod in the same release — no extra rules needed.
+*   **Valkey and memcached (`valkey.networkPolicy`, `memcached.networkPolicy`):** on by default, and always on under default-deny. Neither has authentication, so only the Zope instance and cron pods of the release may connect (plus the registry notifications for Valkey). Add other sources with `extraFrom` (a list of NetworkPolicy peers).
+
+*   **Webforms proxy (`webformsNetworkPolicy.enabled`):** on by default, and always on under default-deny. Ingress from any source on the proxy port (ingress controllers and gateways may live in other namespaces or on the host network); egress only to DNS and HTTPS. With `upstream.sslVerify: true` nginx verifies the upstream certificate against the public CA bundle.
+
+*   **ClamAV (`clamav.networkPolicy.nodeCidr: ""`):** the subchart's policy admits only this namespace; the subchart default would also admit 10.0.0.0/8, i.e. every pod in the cluster.
+
+*   **LDAP and PostgreSQL:** the `ldap` subchart's policy is on (`ldap.networkPolicy.enabled`) and admits this namespace on 389/636. PostgreSQL admits only the registry pods on 5432 (`postgresql.primary.networkPolicy`).
 
 **Modifying Network Policies:**
 
+To customize the network policies, modify the `instance.networkPolicy.egress` section and the subcharts' `networkPolicy` values in your `values.yaml` file. Refer to the Kubernetes Network Policy documentation for details on how to define rules using `ipBlock`, `namespaceSelector`, `podSelector`, ports, and protocols.
 
 ## Shared Blob Storage
 
@@ -92,8 +99,10 @@ Constraints (enforced via `helm template`-time fail-fast):
 - `instance.env.zeoSharedBlobDir: on` requires `zeoserver.accessMode: ReadWriteMany`.
 - `instance.env.zeoSharedBlobDir: on` requires `instance.env.blobStorageCacheVolumeEnabled: false`.
 - `instance.env.zeoSharedBlobDir: on` requires `zeoserver.zeoUid: 1000` and
-  `zeoserver.zeoGid: 1000` (the instance pod's hardcoded UID). The ZEO server
-  and instance pods share the same filesystem, so their UIDs must match.
+  `zeoserver.zeoGid: 1000` (the instance pods run as 1000:1000, see
+  `securityContext`). The ZEO server and instance pods share the same
+  filesystem, so their UIDs must match. rn-zeoserver 0.3.1 and later run ZEO
+  as 1000:1000 by default.
 
 When `zeoSharedBlobDir: on`, the instance Deployment mounts the StatefulSet's
 PVC by computed name: `<zeoserver.storageName>-<Release.Name>-zeoserver-0`.
@@ -106,6 +115,22 @@ If you're deploying for the first time:
 2. Make sure your storage class supports `ReadWriteMany` (the chart only
    declares the access mode; the cluster must back it).
 
+
+## Pod security
+
+- `podSecurityContext` / `securityContext` apply to the Zope instances and the
+  cron jobs: RuntimeDefault seccomp, non-root 1000:1000 (the image user
+  `zope-www`), no privilege escalation, all capabilities dropped. The
+  instances' init container, which chowns the blob cache, still runs as root.
+- Valkey runs as 999:1000 and memcached as 11211, with the same restrictions
+  (`valkey.securityContext`, `memcached.securityContext`). With
+  `valkey.persistence.enabled` the Valkey Deployment uses the `Recreate`
+  strategy, so the old pod releases its ReadWriteOnce volume before the new
+  one starts; sessions are kept, but Valkey is unreachable while it restarts.
+  Without persistence a restart drops all sessions (users log in again).
+- The webforms proxy's nginx master runs as root with only CHOWN, SETUID and
+  SETGID; its workers run as `nginx`.
+- None of these pods mount a service account token.
 
 ## LDAP cache (memcached)
 
@@ -136,6 +161,15 @@ No credential placeholders are shipped. Inline Secret changes alter the pod
 checksum and roll the instance Deployment. For an external Secret, changing the
 Secret name rolls the Deployment; changing only its contents requires a
 reloader controller or an explicit rollout.
+
+The BDR registry and the registry notifications are Django apps whose images
+fall back to a `SECRET_KEY` published in the image. With `createSecret: true`,
+`registries.bdrRegistry.secrets.secretKey` and
+`registries.notifications.secrets.secretKey` are required (rendering fails
+without them, or with the image defaults); use long random values, distinct per
+environment and per app. With `createSecret: false`, the external Secret must
+provide `SECRET_KEY`. Changing a key logs users out of that app. The apps read
+it at start, so a changed key takes effect when their pods restart.
 
 PostgreSQL supports `postgresql.auth.existingSecret` with the configured
 `postgres-password`, `password`, and `replication-password` keys. Admin ingress

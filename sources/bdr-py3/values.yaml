@@ -39,17 +39,24 @@ instance:
     periodSeconds: 10
     failureThreshold: 30
     timeoutSeconds: 6
+  # In: from this namespace (Apache). Out: the services of this release, and
+  # the ipBlockRules / rawRules below, which must cover everything else Zope
+  # is configured to reach (RabbitMQ, the MailHost, LDAP servers, ...). Also
+  # covers the cron jobs.
   networkPolicy:
-    enabled: false
+    enabled: true
     egress:
+      # Outside the release, by port: hostnames cannot be used, and the EEA
+      # services resolve to private addresses (10.50.x). LDAP is in the release.
       ipBlockRules:
-        []
-        # - cidr: 10.50.4.0/24  # Example: Legacy service network
-        #   ports:
-        #     - protocol: TCP
-        #       port: 443     # HTTPS
-        #     - protocol: TCP
-        #       port: 80      # HTTP
+        - cidr: 0.0.0.0/0
+          ports:
+            - protocol: TCP
+              port: 443     # HTTPS: XMLCONV, UNS, ROD, DD, Sentry, ...
+            - protocol: TCP
+              port: 5672    # RabbitMQ
+            - protocol: TCP
+              port: 12201   # Graylog
       rawRules:
         []
         # - to:
@@ -89,9 +96,9 @@ instance:
     cacheSettingsEnabled: false
     clamavHost: bdr-py3-clamav
     # what happens to an upload that could not be scanned for viruses (scanner
-    # unreachable or failing, file too big): "open" accepts it, "closed" refuses
-    # it; it is logged either way
-    clamavFailMode: "open"
+    # unreachable or failing, file too big): "closed" refuses it, "open"
+    # accepts it; it is logged either way
+    clamavFailMode: "closed"
     graylog: ""
     graylogFacility: ""
     rabbitmqEnabled: true
@@ -237,6 +244,11 @@ local-converters:
 
 clamav:
   enabled: true
+  networkPolicy:
+    # Only this namespace may connect: the subchart also lets in this range
+    # (10.0.0.0/8 by default), which covers every pod of the cluster. The
+    # kubelet's TCP probes get through without it, as they do for ZEO.
+    nodeCidr: ""
   resources:
     requests:
       memory: 3.5Gi
@@ -251,7 +263,9 @@ clamav:
     minReplicas: 1
     maxReplicas: 2
     targetCPUUtilizationPercentage: 80
-    targetMemoryUtilizationPercentage: 80
+    # Not on memory: clamd's memory is mostly the signature database, and a
+    # signature reload briefly doubles it, which is not load. 0 = no metric.
+    targetMemoryUtilizationPercentage: 0
 
 rabbitmq:
   create: false
@@ -269,9 +283,21 @@ serviceAccount:
 
 podAnnotations: {}
 
-podSecurityContext: {}
+# The Zope instances and the cron jobs (not the subcharts). The images already
+# run as uid 1000; this makes Kubernetes enforce it. The instances' init
+# container (chown of the blob cache) is left as it is.
+podSecurityContext:
+  seccompProfile:
+    type: RuntimeDefault
 
-securityContext: {}
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
 
 service:
   type: ClusterIP
@@ -319,6 +345,11 @@ webforms:
       sendTimeout: "60"
       forwardClientIP: true
       forwardHost: true
+
+# The webforms proxies: in on their port only, out to DNS and HTTPS only.
+# Always on when defaultNetworkPolicyDeny is.
+webformsNetworkPolicy:
+  enabled: true
 
 ingress:
   enabled: false
@@ -396,6 +427,25 @@ affinity: {}
 
 memcached:
   enabled: true
+  # The image's own user, enforced
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 11211
+    runAsGroup: 11211
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+  # memcached has no authentication: only the Zope instances and the
+  # cron jobs may connect.
+  # Always on when defaultNetworkPolicyDeny is.
+  networkPolicy:
+    enabled: true
+    # More NetworkPolicy peers allowed to connect
+    extraFrom: []
   image:
     repository: memcached
     tag: 1.6.34-alpine
@@ -421,9 +471,31 @@ memcached:
 
 valkey:
   enabled: true
+  # The image's own user, enforced
+  podSecurityContext:
+    # the data volume (persistence) is writable by the valkey group
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 1000
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+  # Valkey has no password and holds the sessions: only the Zope instances,
+  # the cron jobs and the registry notifications may connect.
+  # Always on when defaultNetworkPolicyDeny is.
+  networkPolicy:
+    enabled: true
+    # More NetworkPolicy peers allowed to connect
+    extraFrom: []
   image:
     repository: valkey/valkey
-    tag: 7.2.5-alpine
+    tag: 7.2.16-alpine
     pullPolicy: IfNotPresent
   env: []
   # Valkey holds the Beaker sessions and the registry cache: every key has a
@@ -469,6 +541,26 @@ postgresql:
     database: ""
     username: ""
   primary:
+    # Only the registries use the database (Bitnami's default lets in any
+    # source). Its own pods and pods labelled bdr-py3-postgres-client=true
+    # are still let in by the chart.
+    networkPolicy:
+      allowExternal: false
+      extraIngress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/instance: "{{ .Release.Name }}"
+                matchExpressions:
+                  - key: app.kubernetes.io/component
+                    operator: In
+                    values:
+                      - bdr-registry
+                      - bdr-registry-notifications
+                      - european-cache-registry
+          ports:
+            - protocol: TCP
+              port: 5432
     persistence:
       size: 8Gi
     resources:
@@ -555,6 +647,9 @@ registries:
       databasesPassword: ""
       ldapEditPassword: ""
       sentryDsn: ""
+      # Django SECRET_KEY, required when createSecret is true (a long random
+      # string, distinct per environment and per app; changing it logs users out)
+      secretKey: ""
 
   notifications:
     createSecret: true
@@ -596,6 +691,9 @@ registries:
       ecrRegistryToken: ""
       notificationsToken: ""
       sentryDsn: ""
+      # Django SECRET_KEY, required when createSecret is true (a long random
+      # string, distinct per environment and per app; changing it logs users out)
+      secretKey: ""
     async:
       # Rendered into -notifications-async-env and layered last in the -async
       # release's envFrom, so these override the shared values above.
@@ -693,6 +791,10 @@ european-registry-sync:
 
 ldap:
   storage: 1Gi
+  # LDAP and LDAPS only, from this namespace;
+  # out: DNS, and 389/443/636 for the sync from Eionet's LDAP
+  networkPolicy:
+    enabled: true
   rootDN: ""
   rootPW: ""
   bdrrootDN: ""

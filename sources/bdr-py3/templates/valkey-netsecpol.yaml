@@ -1,4 +1,4 @@
-{{- if and .Values.defaultNetworkPolicyDeny.enabled .Values.valkey.enabled }}
+{{- if and .Values.valkey.enabled (or .Values.valkey.networkPolicy.enabled .Values.defaultNetworkPolicyDeny.enabled) }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -16,11 +16,23 @@ spec:
   - Ingress
 
   ingress:
-    # Allow ingress from any pod in this release (instance pods and cron jobs).
+    # Valkey has no password and holds the sessions: only the pods that use
+    # it may connect.
     - from:
         - podSelector:
             matchLabels:
               app.kubernetes.io/instance: {{ .Release.Name }}
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values:
+                  - zope
+                  - cron
+                  # the registry notifications (web and async)
+                  - bdr-registry-notifications
+        {{- with .Values.valkey.networkPolicy.extraFrom }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       ports:
         - protocol: TCP
           port: 6379
