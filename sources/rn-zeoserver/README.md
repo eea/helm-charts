@@ -23,6 +23,9 @@ Zeoserver is the Zope server for Reportek
 
 ## Releases
 
+### Version 0.3.2 - 10 December 2026
+- Read-only root filesystem with emptyDirs for /opt/zeo/etc, /opt/zeo/var and /tmp, runAsNonRoot on the pod, ingress only from the allowedComponents set by the parent (none by default), harden the test pod [Olimpiu Rob - [`27dd11cf1`](https://github.com/eea/helm-charts/commit/27dd11cf1246e196e9e4a4d2b9fec4f1a8e258e0)]
+
 ### Version 0.3.1 - 03 December 2026
 - Run non-root without init container, configurable grace period and policy rules, fix helm test [Olimpiu Rob - [`5977e6e78`](https://github.com/eea/helm-charts/commit/5977e6e785bbfbf54f879826ca4ed2efdf34404f)]
 
