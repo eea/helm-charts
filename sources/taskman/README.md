@@ -495,6 +495,9 @@ grunt
 
 ## Releases
 
+### Version 0.51.4 - 10 December 2026
+- Non-root enforcement: nginx (nginxinc/nginx-unprivileged on 8080), drawio, memcached, mysqlbackup — pinned uids, drop ALL, seccomp, added missing securityContext rendering [Silviu Panaite - [`5d4b3c4ad`](https://github.com/eea/helm-charts/commit/5d4b3c4ade4de06209e750aeec6571ce20b185a1)]
+
 ### Version 0.51.3 - 10 December 2026
 - nginx 1.31.10→1.31.11 (latest stable), mysql 8.4.8→8.4.13 (latest 8.4 LTS) [Silviu Panaite - [`77f424f8c`](https://github.com/eea/helm-charts/commit/77f424f8cca615a608cd873c779765f316b9d55c)]
 
