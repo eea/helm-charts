@@ -20,47 +20,45 @@ spec:
     - Ingress
     - Egress
   ingress:
+    {{- with .Values.networkPolicy.allowedComponents }}
     # LDAP and LDAPS (the pod's ports, which the service's ports lead to),
-    # from this namespace. Clients elsewhere go in additionalIngress.
+    # only from the pods of this release whose component is listed in
+    # networkPolicy.allowedComponents. Other clients go in additionalIngress.
     - from:
-        - namespaceSelector:
+        - podSelector:
             matchLabels:
-              kubernetes.io/metadata.name: {{ .Release.Namespace }}
+              app.kubernetes.io/instance: {{ $.Release.Name }}
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values:
+                  {{- toYaml . | nindent 18 }}
       ports:
         - protocol: TCP
           port: 389
         - protocol: TCP
           port: 636
+    {{- end }}
     {{- with .Values.networkPolicy.additionalIngress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
   egress:
-    # Allow DNS resolution
+    # Allow DNS resolution, to any pod of kube-system: the labels of the DNS
+    # pods differ between distributions (k8s-app: kube-dns, coredns, ...)
     - to:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: kube-system
-          podSelector:
-            matchExpressions:
-              - key: k8s-app
-                operator: In
-                values:
-                  - kube-dns
-                  - coredns
       ports:
         - protocol: UDP
           port: 53
         - protocol: TCP
           port: 53
-    # Allow access everywhere port 389,443,636 everywhere
+    # LDAPS everywhere: the replication from the upstream server (syncURL)
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
       ports:
-        - protocol: TCP
-          port: 389
-        - protocol: TCP
-          port: 443
         - protocol: TCP
           port: 636
     {{- with .Values.networkPolicy.additionalEgress }}

@@ -47,6 +47,9 @@ serviceAccount:
 networkPolicy:
   # -- Enable network policy
   enabled: false
+  # -- Components (app.kubernetes.io/component) of the pods of the same release
+  # allowed in on 389/636 (ex: [zope]). Empty: no one; the parent chart sets it.
+  allowedComponents: []
   # -- Extra ingress rules
   additionalIngress: []
   # -- Extra egress rules
@@ -70,6 +73,7 @@ podSecurityContext:
 # move slapd.d aside and slapd starts on the image's built-in cn=config,
 # ignoring this chart's configuration.
 securityContext:
+  privileged: false
   allowPrivilegeEscalation: false
   capabilities:
     drop:
