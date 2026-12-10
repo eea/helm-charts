@@ -18,6 +18,7 @@ spec:
         app.kubernetes.io/component: nlp-searchlib
     spec:
       {{- include "nlp-service.podSecurityContext" (dict "root" . "component" "nlp-searchlib") | nindent 6 }}
+      automountServiceAccountToken: false
       initContainers:
       {{- if .Values.persistence.nlplogs.enabled }}
       # The nlplogs PVC is an NFS export whose root (/nlp_log) is owned by root
@@ -85,6 +86,8 @@ spec:
         volumeMounts:
         - name: nlpcache
           mountPath: /home/nlp/.cache
+        - name: tmp
+          mountPath: /tmp
         securityContext:
           {{- include "nlp-service.containerSecurityContext" (dict "root" . "component" "nlp-searchlib") | nindent 10 }}
       {{- end }}
@@ -117,6 +120,10 @@ spec:
         - name: shm
           mountPath: /dev/shm
         {{- end }}
+        - name: tmp
+          mountPath: /tmp
+        - name: appvar
+          mountPath: /app/var
         resources:
           limits:
             memory: {{ .Values.nlpSearchlib.resources.limits.memory | quote }}
@@ -151,6 +158,10 @@ spec:
           medium: Memory
           sizeLimit: {{ .Values.nlpSearchlib.sharedMemory.size }}
       {{- end }}
+      - name: tmp
+        emptyDir: {}
+      - name: appvar
+        emptyDir: {}
       {{- if .Values.global.nodeSelector.enabled }}
       nodeSelector:
         {{- range $key, $value := .Values.global.nodeSelector }}

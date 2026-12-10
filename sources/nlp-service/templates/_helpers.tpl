@@ -133,7 +133,13 @@ runAsNonRoot: {{ $runAsNonRoot }}
 runAsUser: {{ $runAsUser }}
 {{- end }}
 allowPrivilegeEscalation: false
-readOnlyRootFilesystem: {{ and $on ($sc.readOnlyRootFilesystem | default false) }}
+{{- $readOnlyRoot := $sc.readOnlyRootFilesystem | default false }}
+{{- if $sc.readOnlyRootFilesystemByComponent }}
+{{- if hasKey $sc.readOnlyRootFilesystemByComponent .component }}
+{{- $readOnlyRoot = index $sc.readOnlyRootFilesystemByComponent .component }}
+{{- end }}
+{{- end }}
+readOnlyRootFilesystem: {{ and $on $readOnlyRoot }}
 {{- if and $on ($sc.dropAllCapabilities | default true) }}
 capabilities:
   drop:

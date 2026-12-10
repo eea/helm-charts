@@ -112,6 +112,9 @@ nlpSearchlib:
     CONCURRENT_REQUEST_PER_WORKER: "1000"
     TRANSFORMERS_OFFLINE: "1"
     HF_HUB_OFFLINE: "1"
+    # Read-only root fs (0.2.4): stop Python writing __pycache__/.pyc into the
+    # read-only image filesystem.
+    PYTHONDONTWRITEBYTECODE: "1"
 
 elastic:
   service:
@@ -253,6 +256,12 @@ securityContext:
   seccompProfile: "RuntimeDefault"
   dropAllCapabilities: true
   readOnlyRootFilesystem: false
+  # Per-component read-only root fs override (0.2.4). nlp-searchlib is safe
+  # read-only: /tmp is an emptyDir and Python bytecode writes are disabled
+  # (PYTHONDONTWRITEBYTECODE). Other workloads stay on the writable baseline
+  # until they get their own /tmp + scratch mounts.
+  readOnlyRootFilesystemByComponent:
+    nlp-searchlib: true
   # GID applied to the data volumes of the pods listed in fsGroupFor, so the
   # non-root uid can read/write them (the nlpcache model-cache volume).
   fsGroup: 1000
