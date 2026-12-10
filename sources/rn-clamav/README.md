@@ -19,6 +19,9 @@ Clamav scanner for Reportek.
 
 ## Releases
 
+### Version 1.0.2 - 10 December 2026
+- Run as the clamav user (100:101) without the image's root /init, read-only root filesystem, no added capabilities, ingress only from the allowedComponents set by the parent (none by default), harden the test pod [Olimpiu Rob - [`9ee00a89c`](https://github.com/eea/helm-charts/commit/9ee00a89cfd4258eca7413b51b71d072d427d0d1)]
+
 ### Version 1.0.1 - 03 December 2026
 - run clamd as clamav with minimal capabilities, ship freshclam.conf, tighten policy defaults, fix helm test [Olimpiu Rob - [`497ede53d`](https://github.com/eea/helm-charts/commit/497ede53de657f6a1f70caf2be9516af39786438)]
 
