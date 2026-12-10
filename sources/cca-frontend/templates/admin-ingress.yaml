@@ -69,6 +69,20 @@ metadata:
     {{- include "appl.labels" . | nindent 4 }}
     component: cca-admin
   annotations:
+    {{- /*
+      Ingress order matters here. The shared ingress.annotations in production
+      carries its own nginx.ingress.kubernetes.io/configuration-snippet (the
+      /mission 301 redirect). YAML keeps the LAST duplicate key, so the shared
+      annotations are rendered first and this route's own keys after them -
+      otherwise the shared snippet silently replaces the rewrite below, and the
+      ZMI 404s because Plone receives /_admin unchanged. The shared snippet is
+      dropped rather than merged: a public-site redirect rule has no business on
+      a management route.
+    */}}
+    {{- $shared := omit (default dict .Values.ingress.annotations) "nginx.ingress.kubernetes.io/configuration-snippet" }}
+    {{- with $shared }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
     nginx.ingress.kubernetes.io/use-regex: "true"
     nginx.ingress.kubernetes.io/whitelist-source-range: {{ join "," $ranges | quote }}
     nginx.ingress.kubernetes.io/limit-rps: {{ default "5" $admin.rateLimitRps | quote }}
@@ -91,9 +105,6 @@ metadata:
       proxy_set_header X-Forwarded-Host {{ .Values.volto.hostname }};
       proxy_set_header X-Forwarded-Proto https;
       proxy_set_header X-Forwarded-Port 443;
-  {{- with .Values.ingress.annotations }}
-    {{- toYaml . | nindent 4 }}
-  {{- end }}
 spec:
   ingressClassName: nginx
   rules:
