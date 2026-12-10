@@ -65,8 +65,16 @@ spec:
         {{- else }}
         - name: MTP_HOST
           value: {{ .Values.serverName }}
+        {{- if .Values.mtpPassExistingSecret }}
+        - name: MTP_PASS
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.mtpPassExistingSecret }}
+              key: {{ default "MTP_PASS" .Values.mtpPassSecretKey }}
+        {{- else }}
         - name: MTP_PASS
           value: {{ .Values.mtpPass | squote }}
+        {{- end }}
         - name: MTP_PORT
           value: "{{ .Values.mtpPort }}"
         - name: MTP_RELAY

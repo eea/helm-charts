@@ -26,6 +26,12 @@ image:
 serverName: application.eionet.europa.eu
 
 mtpPass: ''
+# Prefer these over mtpPass: name of a Secret (created out-of-band) holding the
+# SMTP relay password. Helm keeps every revision of the values in a Secret in
+# the namespace and Rancher renders them in the values pane, so an inline
+# mtpPass is readable by anyone who can read secrets in that namespace.
+mtpPassExistingSecret: ''
+mtpPassSecretKey: MTP_PASS
 mtpPort: ''
 mtpRelay: ''
 mtpUser: ''
