@@ -59,8 +59,14 @@ spec:
           value: {{ .Values.image.tag | default .Chart.AppVersion | quote }}
         - name: TZ
           value: {{ .Values.timezone | quote }}
+        - name: HOME
+          value: "/tmp"
+        - name: TMPDIR
+          value: "/tmp"
+        {{- if .Values.debug.mountAddonsPvc }}
         - name: RAZZLE_DEV_PROXY_API_PATH
           value: {{ .Values.volto.environment.RAZZLE_INTERNAL_API_PATH | default "" | quote }}
+        {{- end }}
         {{- range $key := $secretKeys }}
         {{- if or $.Values.existingSecret (index ($.Values.volto.environment | default dict) $key) }}
         - name: {{ $key }}
@@ -89,8 +95,10 @@ spec:
         - containerPort: {{ .Values.debug.port | default 3000 }}
           name: http
         volumeMounts:
+        {{- if .Values.debug.mountAddonsPvc }}
         - mountPath: {{ .Values.debug.addonsPath }}
           name: debug-addons
+        {{- end }}
         - name: tmp
           mountPath: /tmp
         resources:
@@ -109,9 +117,11 @@ spec:
       {{- end }}
       restartPolicy: Always
       volumes:
+      {{- if .Values.debug.mountAddonsPvc }}
       - name: debug-addons
         persistentVolumeClaim:
           claimName: debug-addons-pvc
+      {{- end }}
       - name: tmp
         emptyDir: {}
 {{- end }}

@@ -1,4 +1,7 @@
 {{- if .Values.networkPolicy.enabled }}
+{{- if not .Values.networkPolicy.ingressPeers }}
+{{- fail "networkPolicy.enabled=true requires non-empty networkPolicy.ingressPeers (e.g. ingress controller namespaceSelector or ALB VPC CIDR)" }}
+{{- end }}
 {{- $varnishPort := .Values.varnish.port | default 3000 }}
 {{- $backendVarnishPort := .Values.networkPolicy.backendVarnishPort | default 8080 }}
 ---
