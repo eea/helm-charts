@@ -54,12 +54,7 @@ ingress:
     proxy-body-size: "100m"
     proxy-read-timeout: "120s"
     proxy-send-timeout: "60s"
-    configuration-snippet: |-
-      add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
-      add_header X-Content-Type-Options "nosniff" always;
-      add_header X-Frame-Options "SAMEORIGIN" always;
-      add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-      add_header Permissions-Policy "accelerometer=(), autoplay=(), camera=(), encrypted-media=(), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), sync-xhr=(self), usb=()" always;
+    configuration-snippet: ""
   tls: true
   certificate: "demo-www.01dev.eea.europa.eu-tls"
   ingressClassName: "nginx"
@@ -251,6 +246,7 @@ ragFactsCheck:
 
 debug:
   enabled: false
+  mountAddonsPvc: false
   serviceName: frontend-debug
   port: 3000
   addonsPath: /app/src/addons
