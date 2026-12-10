@@ -29,6 +29,11 @@ spec:
       - name: rag-facts-check
         image: "{{ .Values.ragFactsCheck.image.repository }}:{{ .Values.ragFactsCheck.image.tag }}"
         imagePullPolicy: {{ .Values.ragFactsCheck.image.pullPolicy }}
+        {{- if .Values.secrets.existingSecret }}
+        envFrom:
+          - secretRef:
+              name: {{ .Values.secrets.existingSecret }}
+        {{- end }}
         env:
         - name: TZ
           value: "{{ .Values.timezone }}"

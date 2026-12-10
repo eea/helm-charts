@@ -34,6 +34,18 @@ ingress:
 
 ingressredirects: []
 
+# ---------------------------------------------------------------------------
+# Secrets referenced by the workloads instead of inline values.
+#
+# Name of a Secret created out-of-band (kubectl) whose keys are env var names -
+# LLM_API_KEY, ONYX_API_KEY, ... Volto and rag-facts-check pick them up via
+# envFrom. Helm stores every revision's values in a Secret in the namespace and
+# Rancher renders them in the values pane, so anything placed in values is
+# readable by anyone who can read secrets in the namespace.
+# ---------------------------------------------------------------------------
+secrets:
+  existingSecret: ""
+
 volto:
   serviceType: ClusterIP
   hostname: climate-adapt.eea.europa.eu
