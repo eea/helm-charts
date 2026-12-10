@@ -8,15 +8,21 @@ metadata:
     component: epanet
   annotations:
     {{- if .Values.epanet.redirectTo }}
-    nginx.ingress.kubernetes.io/permanent-redirect: {{ printf "%s$request_uri" (trimSuffix "/" .Values.epanet.redirectTo) | quote }}
+    {{- /* The validating webhook rejects variables in permanent-redirect, so
+           redirect with a rewrite placed before the configured snippet. */}}
+    {{- $annotations := deepCopy (.Values.epanet.annotations | default dict) }}
+    {{- $snippetKey := "nginx.ingress.kubernetes.io/configuration-snippet" }}
+    {{- $rewrite := printf "rewrite ^/(.*)$ %s/$1 permanent;\n" (trimSuffix "/" .Values.epanet.redirectTo) }}
+    {{- $_ := set $annotations $snippetKey (printf "%s%s" $rewrite (get $annotations $snippetKey | default "")) }}
     nginx.ingress.kubernetes.io/use-regex: "true"
+    {{- toYaml $annotations | nindent 4 }}
     {{- else }}
     nginx.ingress.kubernetes.io/rewrite-target: /VirtualHostBase/https/{{ .Values.epanet.hostname }}:443/epanet/VirtualHostRoot/$1
     nginx.ingress.kubernetes.io/use-regex: "true"
     nginx.ingress.kubernetes.io/proxy-body-size: 100m
-    {{- end }}
     {{- with .Values.epanet.annotations }}
     {{- toYaml . | nindent 4 }}
+    {{- end }}
     {{- end }}
 
 spec:
