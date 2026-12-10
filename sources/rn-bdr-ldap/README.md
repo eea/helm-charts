@@ -21,6 +21,9 @@ Network Policy:
 
 ## Releases
 
+### Version 0.1.5 - 10 December 2026
+- Ingress only from the allowedComponents set by the parent (none by default), egress only LDAPS, DNS to any kube-system pod, harden the test pod [Olimpiu Rob - [`1a1227a8e`](https://github.com/eea/helm-charts/commit/1a1227a8ea8dfe35833ceb52547f9c248227aa9d)]
+
 ### Version 0.1.4 - 03 December 2026
 - Database config in a Secret, minimal capabilities, roll pod on config change, fix helm test, policy guard [Olimpiu Rob - [`6facfa82f`](https://github.com/eea/helm-charts/commit/6facfa82f132215707722ed663df66499a9b6400)]
 
