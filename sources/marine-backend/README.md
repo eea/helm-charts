@@ -2,6 +2,9 @@
 
 ## Releases
 
+### Version 1.112.0 - 10 December 2026
+- release marine-backend 6.1.6-4.beta.01 [laszlocseh - [`7d5ee8bb0`](https://github.com/eea/helm-charts/commit/7d5ee8bb08ab80f8a2e5bd7776a0c5e86b44ad31)]
+
 ### Version 1.111.2 - 08 December 2026
 - release marine-backend 6.1.6-3.beta.01 [laszlocseh - [`f7fa4be1d`](https://github.com/eea/helm-charts/commit/f7fa4be1daa03ccadcd9fa1757d0e0223b0e67c6)]
 
