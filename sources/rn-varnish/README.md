@@ -67,6 +67,9 @@ rn-varnish: # Assuming you named your rn-varnish subchart "rn-varnish"
 
 ## Releases
 
+### Version 0.10.2 - 10 December 2026
+- Read-only root filesystem (VCL copied to an emptyDir by an init container), runAsNonRoot on the pod, ingress only from the ingressFrom peers and allowedComponents set by the parent (none by default), DNS to any kube-system pod, harden the test pod [Olimpiu Rob - [`ba801ba44`](https://github.com/eea/helm-charts/commit/ba801ba445f8fb3b3392866cbac7623f31f8510d)]
+
 ### Version 0.10.1 - 03 December 2026
 - Run as non-root with all capabilities dropped, tmpfs workdir, fix VARNISH_BERESP_KEEP, quote env values, port and policy fixes, pin helm test [Olimpiu Rob - [`afbae8a1e`](https://github.com/eea/helm-charts/commit/afbae8a1effe92d44099008d2c80954f1150076a)]
 
