@@ -69,10 +69,23 @@
     default: "ClusterIP"
     required: true
     group: "General"
+  - variable: "networkPolicy.enabled"
+    label: "Enable NetworkPolicy"
+    description: "Apply strict ingress and egress NetworkPolicies to all frontend workloads"
+    type: "boolean"
+    default: false
+    required: true
+    group: "General"
+  - variable: "existingSecret"
+    label: "Existing Secret for Volto credentials"
+    description: "Optional Secret holding sensitive Volto environment keys"
+    type: "string"
+    default: ""
+    group: "General"
   - variable: "debug.enabled"
     label: "Debug"
     description: "Add frontend debugging"
-    default: true
+    default: false
     type: "boolean"
     required: true
     group: "General"
@@ -208,6 +221,12 @@
     label: "Deploy the fact-check service"
     description: "Runs rag-facts-check inside this release. Volto then reaches it at http://rag-facts-check:8000 through the /_ha proxy."
     type: "boolean"
+    group: "Fact-check configuration"
+  - variable: "ragFactsCheck.existingSecret"
+    label: "Existing Secret for fact-check LLM key"
+    description: "Optional Secret holding LLM_API_KEY for rag-facts-check"
+    type: "string"
+    default: ""
     group: "Fact-check configuration"
   - variable: "volto.environment.RAG_FACT_CHECKER_URL"
     label: "Fact-checker URL"
@@ -410,6 +429,22 @@
     type: "multiline"
     required: true
     group: "Nginx"
+  - variable: "nginx.basicAuth.existingSecret"
+    label: "Existing Secret for nginx basic auth"
+    description: "Optional Secret holding .htpasswd for protected routes"
+    type: "string"
+    default: ""
+    group: "Nginx"
+  - variable: "nginx.basicAuth.username"
+    label: "Basic auth username"
+    type: "string"
+    default: "eeaploneadmin"
+    group: "Nginx"
+  - variable: "nginx.basicAuth.password"
+    label: "Basic auth password"
+    type: "password"
+    default: ""
+    group: "Nginx"
   - variable: "volto.environment.CSP_HEADER"
     label: "CSP Header"
     description: "Content Security Policy header, used by Volto Frontend"
@@ -417,3 +452,4 @@
     required: false
     group: "Nginx"
     default: "default-src 'none'; base-uri 'self'; worker-src 'self' blob:; script-src 'self' {nonce} https://public.tableau.com https://*.discomap.eea.europa.eu https://api.openaire.eu https://api.openaire.com https://api.zotero.org https://taskman.eionet.europa.eu https://matomo.eea.europa.eu https://openlayers.org https://js.arcgis.com https://geocode.arcgis.com https://services.arcgis.com https://*.eea.europa.eu; style-src 'self' 'unsafe-inline' https://api.openaire.eu https://*.discomap.eea.europa.eu https://api.openaire.com https://api.zotero.org https://taskman.eionet.europa.eu https://openlayers.org https://js.arcgis.com https://*.eea.europa.eu; img-src 'self' https: data: blob:; font-src 'self' data: https://js.arcgis.com https://*.eea.europa.eu; frame-src 'self' https://*.europa.eu https://europa.eu https://*.discomap.eea.europa.eu https://*.eea.europa.eu; connect-src 'self' https://*.arcgis.com https://*.arcgisonline.com https://*.discomap.eea.europa.eu https://api.openaire.eu https://api.openaire.com https://api.zotero.org https://taskman.eionet.europa.eu https://api.friendlycaptcha.com/api/v1/ https://*.openstreetmap.org https://*.eea.europa.eu https://*.ec.europa.eu; form-action 'self' https://*.eea.europa.eu; frame-ancestors 'self' https://biodiversity.europa.eu https://*.eea.europa.eu; object-src 'none'; manifest-src 'self'; upgrade-insecure-requests; report-uri https://sentry.eea.europa.eu/api/22/security/?sentry_key=c2d7a7ca8deb46909d3bfc1bd468eb3d"
+
