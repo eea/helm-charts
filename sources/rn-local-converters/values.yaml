@@ -26,26 +26,39 @@ podAnnotations: {}
 podLabels: {}
 
 podSecurityContext:
+  runAsNonRoot: true
   seccompProfile:
     type: RuntimeDefault
 
 # The image runs as zope-www (1000:1000) and only writes /tmp and
 # $LC_HOME/var. Numeric IDs are needed for runAsNonRoot to be checked
 # against the image's named user.
+# The root filesystem is read-only: gunicorn writes its pid to
+# /opt/local_converters/var, the converters their work files to /tmp and the
+# JVM and fontconfig their caches to the home directory, all emptyDirs
 securityContext:
   runAsNonRoot: true
   runAsUser: 1000
   runAsGroup: 1000
+  readOnlyRootFilesystem: true
+  privileged: false
   allowPrivilegeEscalation: false
   capabilities:
     drop:
       - ALL
 
+# -- Size limit of the /tmp emptyDir, where the converters unpack and convert
+# the uploaded files ("" for no limit)
+tmpSizeLimit: ""
+
 # Network Policy configuration
 networkPolicy:
   # -- Enable network policy
   enabled: true
-  # -- Extra ingress rules, appended to the same-namespace rule on 5000
+  # -- Components (app.kubernetes.io/component) of the pods of the same release
+  # allowed in on 5000 (ex: [zope]). Empty: no one; the parent chart sets it.
+  allowedComponents: []
+  # -- Extra ingress rules
   additionalIngress: []
   # -- Egress rules; the converters need none, so egress is denied by default
   additionalEgress: []

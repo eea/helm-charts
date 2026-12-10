@@ -53,6 +53,28 @@ spec:
             {{- toYaml .Values.readinessProbe | nindent 12 }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
+          # the root filesystem is read-only
+          volumeMounts:
+            - name: var
+              mountPath: /opt/local_converters/var
+            - name: tmp
+              mountPath: /tmp
+            - name: home
+              mountPath: /home/zope-www
+      volumes:
+        - name: var
+          emptyDir:
+            sizeLimit: 16Mi
+        - name: tmp
+          {{- with .Values.tmpSizeLimit }}
+          emptyDir:
+            sizeLimit: {{ . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: home
+          emptyDir:
+            sizeLimit: 256Mi
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
