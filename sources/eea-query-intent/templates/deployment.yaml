@@ -1,4 +1,3 @@
-
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -6,55 +5,71 @@ metadata:
   labels:
     {{- include "appl.labels" . | nindent 4 }}
     component: eea-query
-
 spec:
   replicas: 1
   selector:
     matchLabels:
       {{- include "appl.selectorLabels" . | nindent 6 }}
       component: eea-query
-
   template:
     metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: eea-query
     spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.podSecurityContext }}
       securityContext:
-        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: eea-query-intent
+          {{- with .Values.securityContext }}
           securityContext:
-            {{- toYaml .Values.securityContext | nindent 12 }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-
+          ports:
+            - name: http
+              containerPort: 8100
+              protocol: TCP
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           env:
           {{- range $key, $value := .Values.environment }}
-          {{- if ($value)  }}
-          - name: {{ $key }}
-            value: {{ $value | quote }}
+          {{- if ne (toString $value) "" }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
           {{- end }}
           {{- end }}
-
- 
-          {{- if (.Values.livenessProbe) }}
+          {{- if .Values.livenessProbe }}
           livenessProbe:
             {{- toYaml .Values.livenessProbe | nindent 12 }}
           {{- end }}
-
-          {{- if (.Values.startupProbe) }}
+          {{- if .Values.startupProbe }}
           startupProbe:
             {{- toYaml .Values.startupProbe | nindent 12 }}
           {{- end }}
-
-          {{- if (.Values.readinessProbe) }}
+          {{- if .Values.readinessProbe }}
           readinessProbe:
             {{- toYaml .Values.readinessProbe | nindent 12 }}
           {{- end }}
-        
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -67,4 +82,3 @@ spec:
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-

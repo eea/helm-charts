@@ -1,15 +1,16 @@
 questions:
 
-  - variable: "securityEnabled"
-    label: "Enable Security"
-    default: true
+  - variable: "networkPolicy.enabled"
+    label: "Enable NetworkPolicy"
+    description: "Restrict ingress to allowed peers on port 8100 and deny all egress"
+    default: false
     type: "boolean"
     required: true
     group: "General"
-  
+
   - variable: "ingress.enabled"
     label: "Enable Ingress"
-    default: true
+    default: false
     type: "boolean"
     required: true
     group: "General"
@@ -69,7 +70,6 @@ questions:
     type: "string"
     show_if: "ingress.tls=true && ingress.enabled=true"
     group: "General"
-
 
   - variable: "resources.requests.memory"
     label: "Memory reservation"

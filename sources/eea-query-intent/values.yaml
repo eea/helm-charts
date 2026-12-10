@@ -5,9 +5,17 @@ image:
 
 securityEnabled: false
 
+networkPolicy:
+  enabled: false
+  allowedPeers:
+    - podSelector:
+        matchLabels:
+          component: volto
+  ingressPeers: []
+  additionalEgress: []
 
 ingress:
-  enabled: true
+  enabled: false
   className: nginx
   annotations: {}
   letsencrypt: "01dev-eea-letsencrypt"
@@ -18,7 +26,6 @@ ingress:
   tls: true
   certificate: ""
   url: "eea-query-intent.eea.europa.eu"
-
 
 imagePullSecrets: []
 
@@ -32,6 +39,11 @@ serviceAccount:
 
 environment:
   TZ: "Europe/Copenhagen"
+  HOME: "/tmp"
+  PYTHONDONTWRITEBYTECODE: "1"
+  HF_HOME: "/tmp/hf"
+  TORCH_HOME: "/tmp/torch"
+  XDG_CACHE_HOME: "/tmp"
 
 livenessProbe:
   httpGet:
@@ -59,10 +71,7 @@ readinessProbe:
   initialDelaySeconds: 0
   failureThreshold: 5
   successThreshold: 1
-    
 
-# Enter the names of the Persistent Volume Claims.
-# They will be mounted under /mnt
 mounts: []
 
 resources:
@@ -71,13 +80,26 @@ resources:
   requests:
     memory: 2024Mi
 
-
-
 podAnnotations: {}
 
-podSecurityContext: {}
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
 
-securityContext: {}
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
 
 nodeSelector: {}
 
