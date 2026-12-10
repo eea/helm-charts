@@ -580,7 +580,10 @@ memcached:
 httpd:
   replicas: 2
   serviceType: ClusterIP
-  # nginxinc/nginx-unprivileged: runs as the nginx user (uid/gid 101), listens 8080.
+  # eeacms/nginx-unprivileged: nginx:1.31.11-alpine + USER 101 (the nginx user),
+  # listens 8080. fsGroup makes the emptyDir mounts (pid, cache, shm) writable by 101.
+  podSecurityContext:
+    fsGroup: 101
   securityContext:
     allowPrivilegeEscalation: false
     capabilities:
