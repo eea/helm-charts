@@ -1,4 +1,16 @@
 {{- if or .Values.networkPolicy.enabled .Values.securityEnabled }}
+{{- $peers := list }}
+{{- range .Values.networkPolicy.allowedPeers }}
+  {{- $peers = append $peers . }}
+{{- end }}
+{{- if .Values.ingress.enabled }}
+{{- range .Values.networkPolicy.ingressPeers }}
+  {{- $peers = append $peers . }}
+{{- end }}
+{{- end }}
+{{- if not $peers }}
+{{- fail "networkPolicy.enabled=true requires at least one entry in networkPolicy.allowedPeers (or networkPolicy.ingressPeers when ingress.enabled=true)" }}
+{{- end }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -18,19 +30,8 @@ spec:
     - ports:
         - protocol: TCP
           port: 8100
-      {{- $peers := list }}
-      {{- range .Values.networkPolicy.allowedPeers }}
-        {{- $peers = append $peers . }}
-      {{- end }}
-      {{- if .Values.ingress.enabled }}
-      {{- range .Values.networkPolicy.ingressPeers }}
-        {{- $peers = append $peers . }}
-      {{- end }}
-      {{- end }}
-      {{- if $peers }}
       from:
         {{- toYaml $peers | nindent 8 }}
-      {{- end }}
   egress:
     {{- with .Values.networkPolicy.additionalEgress }}
     {{- toYaml . | nindent 4 }}
