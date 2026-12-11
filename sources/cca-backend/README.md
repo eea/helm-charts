@@ -10,6 +10,9 @@ and the broken-links cron job.
 Sensitive values are intentionally left empty in `values.yaml`.
 ## Releases
 
+### Version 0.21.0 - 11 December 2026
+- drop the Expect-CT header and set X-XSS-Protection to 0 in the ingress security-header snippet, matching cca-frontend. Expect-CT has reported nothing since Chrome 94 removed it in October 2021; Firefox and Safari never implemented it. Its only remaining effect was publishing an internal Sentry endpoint and key on every response of the api, images and vibriomap ingresses. X-XSS-Protection: 1 enabled the legacy reflective-XSS auditor, removed from modern browsers and an attack surface in the legacy ones; omitting it leaves that auditor enabled there, so 0 is the safer value. Rendered check across all three ingresses: no Expect-CT, X-XSS-Protection 0, rest unchanged [Tiberiu Ichim - [`9a3d6e3dc`](https://github.com/eea/helm-charts/commit/9a3d6e3dc37aea9c1b821c96c127a9193d57db2e)]
+
 ### Version 0.20.6 - 11 December 2026
 - remove the import and sources PVCs. Both created a claim that no volume or volumeMount ever referenced, so enabling them produced a volume attached to nothing - cca-backend-import sat empty in production and was recreated by every upgrade because the deployed values still enabled it. Upgrading past this version lets Helm delete the orphaned claim (no keep annotation, nothing mounted it) [Tiberiu Ichim - [`efb666b59`](https://github.com/eea/helm-charts/commit/efb666b596233164a23ecb9e70ad84ac466e1276)]
 
