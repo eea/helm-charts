@@ -1062,6 +1062,12 @@ postfix:
   fullnameOverride: ""
   dryrun: false
   serverName: climate-adapt.eea.europa.eu
+  # Prefer these over mtpPass: the relay password is read from a Secret created
+  # out-of-band (production uses cca-backend-secrets). Anything typed into mtpPass
+  # is stored in the release values, readable by anyone with secret read access to
+  # the namespace, and copied into every past revision of those values as well.
+  mtpPassExistingSecret: ""
+  mtpPassSecretKey: "MTP_PASS"
   mtpPass: ""
   mtpPort: ""
   mtpRelay: ""
