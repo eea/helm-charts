@@ -174,6 +174,20 @@ varnish:
   port: 3000
   backend: "frontend-volto"
   podAnnotations: {}
+  command:
+    - /usr/sbin/varnishd
+  proxyPort: 8443
+  size: ""
+  extraParams:
+    - ban_any_variant=100
+    - thread_pools=8
+    - thread_pool_timeout=120
+    - thread_pool_add_delay=0.002
+    - ban_lurker_sleep=0.1
+    - send_timeout=3600
+    - connect_timeout=2s
+    - first_byte_timeout=300s
+    - between_bytes_timeout=60s
   podSecurityContext:
     runAsNonRoot: true
     runAsUser: 1000
@@ -187,7 +201,7 @@ varnish:
     runAsUser: 1000
     runAsGroup: 1000
     allowPrivilegeEscalation: false
-    readOnlyRootFilesystem: false
+    readOnlyRootFilesystem: true
     capabilities:
       drop:
         - ALL
