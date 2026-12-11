@@ -1,5 +1,7 @@
+{{- /* POSTGRES_PASSWORD must precede RELSTORAGE_DSN so Kubernetes expands $(POSTGRES_PASSWORD). */ -}}
 {{- if .Values.entrasync.enabled }}
-
+{{- $secretName := include "appl.envSecretName" . }}
+{{- $secretKeys := .Values.secretEnvKeys | default list }}
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -7,9 +9,8 @@ metadata:
   labels:
     {{- include "appl.labels" . | nindent 4 }}
     component: entrasync
-
 spec:
-  schedule: "{{ .Values.entrasync.schedule }}"
+  schedule: {{ .Values.entrasync.schedule | quote }}
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: {{ .Values.entrasync.keepSuccessfulPods }}
   failedJobsHistoryLimit: {{ .Values.entrasync.keepFailedPods }}
@@ -17,15 +18,33 @@ spec:
     spec:
       activeDeadlineSeconds: {{ .Values.entrasync.activeDeadlineSeconds }}
       template:
+        metadata:
+          {{- with .Values.entrasync.podAnnotations }}
+          annotations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          labels:
+            {{- include "appl.selectorLabels" . | nindent 12 }}
+            component: entrasync
         spec:
           {{- with .Values.imagePullSecrets }}
           imagePullSecrets:
-            {{- toYaml . | nindent 8 }}
+            {{- toYaml . | nindent 12 }}
           {{- end }}
           serviceAccountName: {{ include "appl.serviceAccountName" . }}
+          automountServiceAccountToken: false
+          {{- with .Values.entrasync.podSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           containers:
           - name: entrasync
             image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+            imagePullPolicy: {{ .Values.image.pullPolicy }}
+            {{- with .Values.entrasync.securityContext }}
+            securityContext:
+              {{- toYaml . | nindent 14 }}
+            {{- end }}
             args:
             - /app/bin/sync_eea_entra
             - --portal
@@ -34,43 +53,77 @@ spec:
             - /app/etc/relstorage.conf
             env:
             - name: SERVER_NAME
-              value: "{{ .Values.plone.hostname }}"
+              value: {{ .Values.plone.hostname | quote }}
             - name: SENTRY_SITE
-              value: "{{ .Values.plone.hostname }}"
+              value: {{ .Values.plone.hostname | quote }}
             - name: GRAYLOG_FACILITY
-              value: "{{ .Values.plone.hostname }}"
+              value: {{ .Values.plone.hostname | quote }}
             - name: BACKEND_VERSION
-              value: "{{ .Values.image.tag | default .Chart.AppVersion }}"
+              value: {{ .Values.image.tag | default .Chart.AppVersion | quote }}
             - name: SENTRY_RELEASE
-              value: "{{ .Values.image.tag | default .Chart.AppVersion }}"
+              value: {{ .Values.image.tag | default .Chart.AppVersion | quote }}
             - name: TZ
-              value: "{{ .Values.timezone }}"
+              value: {{ .Values.timezone | quote }}
+            - name: HOME
+              value: "/tmp"
+            - name: TMPDIR
+              value: "/tmp"
+            - name: CHAMELEON_CACHE
+              value: "/tmp/chameleon-cache"
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: POSTGRES_PASSWORD
             - name: RELSTORAGE_DSN
-              value: "host='postgres' dbname='{{ .Values.plone.database.POSTGRES_DB }}' user='{{ .Values.plone.database.POSTGRES_USER }}' password='{{ .Values.plone.database.POSTGRES_PASSWORD }}'"
+              value: "host='postgres' dbname='{{ .Values.plone.database.POSTGRES_DB }}' user='{{ .Values.plone.database.POSTGRES_USER }}' password='$(POSTGRES_PASSWORD)'"
+            {{- range $key := $secretKeys }}
+            {{- if or $.Values.existingSecret (index ($.Values.plone.environment | default dict) $key) }}
+            - name: {{ $key }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: {{ $key }}
+                  {{- if $.Values.existingSecret }}
+                  optional: true
+                  {{- end }}
+            {{- end }}
+            {{- end }}
             {{- range $key, $value := .Values.plone.environment }}
-            {{- if ($value) }}
+            {{- if and ($value) (not (has $key $secretKeys)) }}
             - name: {{ $key }}
               value: {{ $value | quote }}
             {{- end }}
             {{- end }}
+            volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+            - name: package-includes
+              mountPath: /app/etc/package-includes
             resources:
               {{- toYaml .Values.entrasync.resources | nindent 14 }}
-
-            securityContext:
-              {{- toYaml .Values.entrasync.securityContext | nindent 16 }}
-            
+          volumes:
+          - name: data
+            emptyDir: {}
+          - name: tmp
+            emptyDir: {}
+          - name: package-includes
+            emptyDir: {}
           {{- with .Values.entrasync.nodeSelector }}
           nodeSelector:
-            {{- toYaml . | nindent 8 }}
+            {{- toYaml . | nindent 12 }}
           {{- end }}
           {{- with .Values.entrasync.affinity }}
           affinity:
-            {{- toYaml . | nindent 8 }}
+            {{- toYaml . | nindent 12 }}
           {{- end }}
           {{- with .Values.entrasync.tolerations }}
           tolerations:
-            {{- toYaml . | nindent 8 }}
+            {{- toYaml . | nindent 12 }}
           {{- end }}
           restartPolicy: Never
-
-{{- end }}            
+{{- end }}

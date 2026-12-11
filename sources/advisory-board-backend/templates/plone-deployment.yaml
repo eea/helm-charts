@@ -1,3 +1,6 @@
+{{- /* POSTGRES_PASSWORD must precede RELSTORAGE_DSN so Kubernetes expands $(POSTGRES_PASSWORD). */ -}}
+{{- $secretName := include "appl.envSecretName" . }}
+{{- $secretKeys := .Values.secretEnvKeys | default list }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -5,16 +8,19 @@ metadata:
   labels:
     {{- include "appl.labels" . | nindent 4 }}
     component: plone
-
 spec:
   replicas: {{ .Values.plone.replicaCount }}
   selector:
     matchLabels:
       {{- include "appl.selectorLabels" . | nindent 6 }}
       component: plone
-
   template:
     metadata:
+      annotations:
+        checksum/env-secret: {{ include (print $.Template.BasePath "/env-secret.yaml") . | sha256sum }}
+        {{- with .Values.plone.annotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: plone
@@ -24,53 +30,96 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.plone.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
       - name: plone
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        {{- with .Values.plone.securityContext }}
+        securityContext:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
         env:
         - name: SERVER_NAME
-          value: "{{ .Values.plone.hostname }}"
+          value: {{ .Values.plone.hostname | quote }}
         - name: SENTRY_SITE
-          value: "{{ .Values.plone.hostname }}"
+          value: {{ .Values.plone.hostname | quote }}
         - name: GRAYLOG_FACILITY
-          value: "{{ .Values.plone.hostname }}"
+          value: {{ .Values.plone.hostname | quote }}
         - name: BACKEND_VERSION
-          value: "{{ .Values.image.tag | default .Chart.AppVersion }}"
+          value: {{ .Values.image.tag | default .Chart.AppVersion | quote }}
         - name: SENTRY_RELEASE
-          value: "{{ .Values.image.tag | default .Chart.AppVersion }}"
+          value: {{ .Values.image.tag | default .Chart.AppVersion | quote }}
         - name: TZ
-          value: "{{ .Values.timezone }}"
+          value: {{ .Values.timezone | quote }}
+        - name: HOME
+          value: "/tmp"
+        - name: TMPDIR
+          value: "/tmp"
+        - name: CHAMELEON_CACHE
+          value: "/tmp/chameleon-cache"
+        - name: PYTHONDONTWRITEBYTECODE
+          value: "1"
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $secretName }}
+              key: POSTGRES_PASSWORD
         - name: RELSTORAGE_DSN
-          value: "host='postgres' dbname='{{ .Values.plone.database.POSTGRES_DB }}' user='{{ .Values.plone.database.POSTGRES_USER }}' password='{{ .Values.plone.database.POSTGRES_PASSWORD }}'"
+          value: "host='postgres' dbname='{{ .Values.plone.database.POSTGRES_DB }}' user='{{ .Values.plone.database.POSTGRES_USER }}' password='$(POSTGRES_PASSWORD)'"
+        {{- range $key := $secretKeys }}
+        {{- if or $.Values.existingSecret (index ($.Values.plone.environment | default dict) $key) }}
+        - name: {{ $key }}
+          valueFrom:
+            secretKeyRef:
+              name: {{ $secretName }}
+              key: {{ $key }}
+              {{- if $.Values.existingSecret }}
+              optional: true
+              {{- end }}
+        {{- end }}
+        {{- end }}
         {{- range $key, $value := .Values.plone.environment }}
-        {{- if ($value) }}
+        {{- if and ($value) (not (has $key $secretKeys)) }}
         - name: {{ $key }}
           value: {{ $value | quote }}
         {{- end }}
         {{- end }}
-
         ports:
         - name: http
           containerPort: 8080
-
-        {{- if (.Values.plone.livenessProbe) }}
+        {{- if .Values.plone.livenessProbe }}
         livenessProbe:
           {{- toYaml .Values.plone.livenessProbe | nindent 10 }}
         {{- end }}
-
-        {{- if (.Values.plone.startupProbe) }}
+        {{- if .Values.plone.startupProbe }}
         startupProbe:
           {{- toYaml .Values.plone.startupProbe | nindent 10 }}
         {{- end }}
-
-        {{- if (.Values.plone.readinessProbe) }}
+        {{- if .Values.plone.readinessProbe }}
         readinessProbe:
           {{- toYaml .Values.plone.readinessProbe | nindent 10 }}
         {{- end }}
-                   
+        volumeMounts:
+        - name: data
+          mountPath: /data
+        - name: tmp
+          mountPath: /tmp
+        - name: package-includes
+          mountPath: /app/etc/package-includes
         resources:
           {{- toYaml .Values.plone.resources | nindent 10 }}
-
+      volumes:
+      - name: data
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}
+      - name: package-includes
+        emptyDir: {}
       {{- with .Values.plone.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -84,4 +133,3 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       restartPolicy: Always
-
