@@ -39,7 +39,7 @@ spec:
         command:
           - sh
           - -c
-          - find /data ! -user {{ .Values.redis.securityContext.runAsUser }} -exec chown {{ .Values.redis.securityContext.runAsUser }}:{{ .Values.redis.securityContext.runAsGroup }} {} + || echo "WARNING: could not chown /data, continuing"
+          - 'find /data ! -user {{ .Values.redis.securityContext.runAsUser }} -exec chown {{ .Values.redis.securityContext.runAsUser }}:{{ .Values.redis.securityContext.runAsGroup }} {} + || echo "WARNING: could not chown /data, continuing"'
         securityContext:
           runAsUser: 0
           runAsNonRoot: false
