@@ -259,10 +259,33 @@ data:
             }
 
             # ===========================================================
-            # API (key-based JSON/XML): 403 on the public host, proxied on
-            # the API host (source IPs already restricted at the ingress)
+            # API (JSON/XML): 403 on the public host, proxied on the API
+            # host (source IPs already restricted at the ingress)
             # ===========================================================
             {{- if .Values.ingress.api.enabled }}
+            # UI features that legitimately call .json from the browser on
+            # the public host are exempt from the guard (first regex match
+            # wins, so these precede the API location).
+            {{- if .Values.ingress.widget.enabled }}
+            # Helpdesk widget (public integration)
+            location ~* ^/helpdesk_widget/.*\.(json|xml)$ {
+                proxy_pass http://redmine;
+                proxy_intercept_errors on;
+                proxy_next_upstream error timeout invalid_header http_502 http_503 http_504;
+                proxy_next_upstream_tries 3;
+                proxy_next_upstream_timeout 10s;
+                proxy_cache off;
+            }
+            {{- end }}
+            # redmine_contacts deals board (drag & drop status updates)
+            location ~* ^/deals(/.*)?\.(json|xml)$ {
+                proxy_pass http://redmine;
+                proxy_intercept_errors on;
+                proxy_next_upstream error timeout invalid_header http_502 http_503 http_504;
+                proxy_next_upstream_tries 3;
+                proxy_next_upstream_timeout 10s;
+                proxy_cache off;
+            }
             location ~* \.(json|xml)$ {
                 if ($api_forbidden = 1) {
                     return 403;

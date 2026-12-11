@@ -88,8 +88,11 @@ The API is the set of `.json`/`.xml` requests (e.g. /issues.json, /journals.json
 typically key-based via `?key=...` in the query string or an
 `Authorization: Token key=...` header. Only the API host serves them; on the public
 UI host **every** `.json`/`.xml` request gets **403**, whether or not it carries a key.
-The web UI (HTML) and the helpdesk widget (`.js`/`.css`, non-`.json` paths) are
-unaffected.
+The web UI (HTML) is unaffected. Exceptions (browser UI features that legitimately
+call `.json` on the public host): the public helpdesk widget's endpoints
+(`/helpdesk_widget/*.json`, e.g. `load_form.json`, while `ingress.widget.enabled` is
+true) and the redmine_contacts deals board (`/deals/*.json`, drag & drop status
+updates).
 
 To whitelist an integration that calls the API (e.g. OTRS), add its exact source IP to
 `ingress.api.whitelistSourceRange` and re-deploy:
