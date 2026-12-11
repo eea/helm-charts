@@ -131,6 +131,15 @@ redmine:
   # Pod-level: group ownership for PVCs and the plugins emptyDir so the
   # redmine user can write without CAP_DAC_OVERRIDE.
   fsGroup: 999
+  # Database column encryption (Redmine 5.1+ ciphering): encrypts
+  # repositories.password, auth_sources.account_password and
+  # users.twofa_totp_key at rest (aes-256-cbc, keyed by SHA256 of this string).
+  # Empty (default) = feature off: no ConfigMap, no mounts, no behavior change.
+  # Generate with: openssl rand -hex 32
+  # Enabling it on a running instance needs a one-time backfill, see README
+  # "Enabling database cipher". Rotating the key: rake db:decrypt, change the
+  # key, helm upgrade, rake db:encrypt.
+  databaseCipherKey: ""
   environment:
       START_SERVER: "1"
       START_CRON: "0"

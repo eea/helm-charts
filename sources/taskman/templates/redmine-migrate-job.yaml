@@ -141,6 +141,13 @@ spec:
           mountPath: /addons
         - name: plugins-workdir
           mountPath: /usr/src/redmine/plugins
+        {{- if .Values.redmine.databaseCipherKey }}
+        # Writable by the uid-999 entrypoint (fsGroup 999 + defaultMode 0664):
+        # /start_redmine.sh rewrites the smtp_settings block in place at boot.
+        - name: redmine-configuration
+          mountPath: /usr/src/redmine/config/configuration.yml
+          subPath: configuration.yml
+        {{- end }}
         resources:
           {{- toYaml ($migrate.resources | default dict) | nindent 10 }}
         securityContext:
@@ -162,6 +169,12 @@ spec:
         emptyDir: {}
       - name: redmine-local
         emptyDir: {}
+      {{- if .Values.redmine.databaseCipherKey }}
+      - name: redmine-configuration
+        configMap:
+          name: {{ .Release.Name }}-redmine-configuration-cm
+          defaultMode: 0664
+      {{- end }}
       - name: tmp
         emptyDir: {}
 {{- end }}

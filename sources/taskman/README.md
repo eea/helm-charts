@@ -529,6 +529,65 @@ npm install
 grunt
 ```
 
+### Enabling database cipher
+
+Redmine can encrypt sensitive database columns at rest (aes-256-cbc):
+`repositories.password` (SCM credentials), `auth_sources.account_password`
+(LDAP/IMAP) and `users.twofa_totp_key` (2FA). This chart exposes the feature
+through `redmine.databaseCipherKey`:
+
+- **empty (default) = no-op**: no ConfigMap is created, no mounts are added,
+  behavior is exactly as before.
+- **set to a key**: a `taskman-redmine-configuration-cm` ConfigMap is created
+  holding the full `config/configuration.yml` (mirrored from the image sample,
+  so the entrypoint's SMTP rewrite at boot keeps working) with
+  `database_cipher_key` set, and it is mounted over
+  `/usr/src/redmine/config/configuration.yml` in the web, jobs and migrate
+  workloads. The mount file is writable (fsGroup 999 + `defaultMode: 0664`)
+  because `/start_redmine.sh` rewrites the SMTP block in place at every boot.
+  A `checksum/cipher` pod annotation rolls the deployments when the key
+  changes.
+
+The effective AES key is `SHA256(your key)` truncated to 32 bytes, so the
+value itself only needs to be long and random.
+
+Enabling it on a running instance (e.g. 02pre):
+
+```
+# 1) generate a key
+openssl rand -hex 32
+
+# 2) put it in your values file
+#    redmine:
+#      databaseCipherKey: "<key>"
+
+# 3) helm upgrade — pods roll, configuration.yml now carries the key
+helm upgrade taskman ./taskman-<version>.tgz -n taskman -f values.yaml
+
+# 4) one-time backfill (encrypt the existing values; idempotent, safe to re-run)
+kubectl exec -n taskman deploy/taskman-redmine-dpl -- sh -lc \
+  'cd /usr/src/redmine && RAILS_ENV=production bundle exec rake db:encrypt'
+
+# 5) verify the values are now prefixed with aes-256-cbc:
+kubectl exec -n taskman taskman-mysql-ss-0 -- \
+  mysql -uroot -p"$MYSQL_ROOT_PASSWORD" redmine -N \
+  -e "SELECT LEFT(password,15) FROM repositories WHERE password<>'' LIMIT 3;
+      SELECT LEFT(account_password,15) FROM auth_sources WHERE account_password<>'' LIMIT 3;
+      SELECT LEFT(twofa_totp_key,15) FROM users WHERE twofa_totp_key<>'' LIMIT 3;"
+```
+
+Notes:
+
+- Until the backfill runs, the app reads the old plaintext values fine (the
+  cipher layer passes values without the `aes-256-cbc:` prefix through), so
+  step 3 is safe to do while users are online; do step 4 soon after.
+- Losing the key makes encrypted values unreadable. Back up the key with your
+  secrets (it lives in the ConfigMap / your values file).
+- To rotate: `rake db:decrypt`, change `databaseCipherKey`, `helm upgrade`,
+  `rake db:encrypt`.
+- `users.password` (bcrypt) is not covered by the cipher — it stays hashed as
+  before.
+
 ### Specific plugins documentation
 
 * [Agile plugin](http://www.redminecrm.com/projects/agile/pages/1).
