@@ -14,7 +14,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: {{ include (print $.Template.BasePath "/varnish-configmap.yaml") . | sha256sum }}
+        checksum/config: {{ include "appl.dataChecksum" (dict "root" $ "file" "/varnish-configmap.yaml") }}
         {{- with .Values.varnish.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}

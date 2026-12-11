@@ -17,7 +17,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/env-secret: {{ include (print $.Template.BasePath "/env-secret.yaml") . | sha256sum }}
+        checksum/env-secret: {{ include "appl.dataChecksum" (dict "root" $ "file" "/env-secret.yaml") }}
         {{- with .Values.plone.annotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}

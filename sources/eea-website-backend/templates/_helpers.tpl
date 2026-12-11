@@ -110,3 +110,13 @@ Renders files/varnish/default.vcl with <VARNISH_*> placeholders substituted from
 {{- end -}}
 {{- $vcl -}}
 {{- end }}
+
+{{/*
+Checksum of only the data of a rendered ConfigMap/Secret template, so that
+chart version bumps (which change labels) do not restart pods.
+Usage: include "appl.dataChecksum" (dict "root" $ "file" "/varnish-configmap.yaml")
+*/}}
+{{- define "appl.dataChecksum" -}}
+{{- $doc := include (print .root.Template.BasePath .file) .root | fromYaml | default dict -}}
+{{- pick $doc "data" "stringData" "binaryData" | toJson | sha256sum -}}
+{{- end }}
