@@ -357,10 +357,30 @@ varnish:
     successThreshold: 1
 
 memcachedflush:
-  # alpine:3.11 is end-of-life. 3.22 is the current stable branch and is already
-  # warm in the EEA registry mirror (verified by running it in the namespace).
-  # It runs here as `nobody` with a read-only root: the job only pipes
+  # Disabled by default from 0.20.2. Two things came out of the 2026-12-11
+  # investigation: (1) this namespace runs TWO crons flushing the same cache -
+  # this one and `database-memcachedflush` from the plone-postgres release; and
+  # (2) nothing in the Plone stack is configured to use memcached at all - the
+  # deployment env carries no memcached setting and the image's /app/etc has no
+  # reference to it, so the nightly flush has no observable effect. The template
+  # stays so it can be turned back on if a cache is ever wired up.
+  #
+  # Disabling it also sidesteps the image tag/digest guard in the template: the
+  # template is not rendered at all, so a stale `image.tag` left in deployed
+  # values can no longer fail the install.
+  enabled: false
+  schedule: "0 3 * * *"
+  keepSuccessfulPods: 3
+  keepFailedPods: 5
+  # alpine:3.11 was end-of-life; 3.22 is the current stable branch and is
+  # already warm in the EEA registry mirror (verified by running it in the
+  # namespace). It runs as `nobody` with a read-only root: the job only pipes
   # flush_all to memcached over nc.
+  image:
+    repository: alpine
+    tag: "3.22"
+    digest: sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+  # Hardened in case it is ever re-enabled.
   podSecurityContext:
     runAsNonRoot: true
     runAsUser: 65534
@@ -373,14 +393,6 @@ memcachedflush:
     capabilities:
       drop:
         - ALL
-  enabled: true
-  schedule: "0 3 * * *"
-  keepSuccessfulPods: 3
-  keepFailedPods: 5
-  image:
-    repository: alpine
-    tag: "3.22"
-    digest: sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
   resources:
     limits:
       memory: 64Mi
@@ -389,7 +401,6 @@ memcachedflush:
   nodeSelector: {}
   tolerations: []
   affinity: {}
-
 # Voluntary-disruption floors (templates/pdb.yaml). `cca` had no
 # PodDisruptionBudgets at all before 2026-12-09.
 # ---------------------------------------------------------------------------
