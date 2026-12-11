@@ -10,6 +10,9 @@ and the broken-links cron job.
 Sensitive values are intentionally left empty in `values.yaml`.
 ## Releases
 
+### Version 0.20.0 - 11 December 2026
+- varnish runs non-root (uid 1000) with a read-only root: the VCL is rendered by the chart into a ConfigMap and mounted read-only, varnishd is started directly instead of the image entrypoint, /var/lib/varnish is a disk-backed emptyDir. Rendered VCL verified byte-identical to what production runs today [Tiberiu Ichim - [`5639ff70b`](https://github.com/eea/helm-charts/commit/5639ff70b5d52b34481481244113d7194ca98122)]
+
 ### Version 0.19.0 - 11 December 2026
 - pod hardening: non-root (plone family uid 500, redis 999, async/converter 1000), read-only root filesystems with emptyDir /data and /tmp, automountServiceAccountToken false everywhere, digest-pinned redis/varnish/alpine, alpine 3.11 -> 3.22, broken-links cron disabled; postfix 3.3.1 [Tiberiu Ichim - [`0f42d08c0`](https://github.com/eea/helm-charts/commit/0f42d08c0c13982dc578788c4db088a3a36ad3ce)]
 
