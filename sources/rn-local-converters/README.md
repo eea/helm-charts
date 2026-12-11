@@ -23,6 +23,9 @@ Default network policy includes:
 
 ## Releases
 
+### Version 0.1.17 - 11 December 2026
+- Docs: read-only root filesystem, tmpSizeLimit, ingress from allowedComponents [Olimpiu Rob - [`d30bd0fb3`](https://github.com/eea/helm-charts/commit/d30bd0fb38bc9a0a637574a03506834231aaed91)]
+
 ### Version 0.1.16 - 10 December 2026
 - Read-only root filesystem with emptyDirs for var, /tmp and home, runAsNonRoot on the pod, ingress only from the allowedComponents set by the parent (none by default), harden the test pod [Olimpiu Rob - [`909d265d1`](https://github.com/eea/helm-charts/commit/909d265d1c193e4b7f44600bc7c390dbf00b996c)]
 
