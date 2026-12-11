@@ -67,14 +67,29 @@ Pass: (dict "root" . "component" "<name>")
 {{- $fsGroup = true }}
 {{- end }}
 {{- end }}
+{{- $uid := "" }}
+{{- $hasUid := false }}
+{{- if $sc.runAsUser }}
+{{- if hasKey $sc.runAsUser .component }}
+{{- $uid = index $sc.runAsUser .component }}
+{{- $hasUid = true }}
+{{- end }}
+{{- end }}
 {{- if or $on $fsGroup }}
 securityContext:
+  {{- if and $on $hasUid }}
+  runAsNonRoot: true
+  runAsUser: {{ $uid }}
+  runAsGroup: {{ $uid }}
+  {{- end }}
   {{- if $on }}
   seccompProfile:
     type: {{ $sc.seccompProfile }}
   {{- end }}
   {{- if $fsGroup }}
   fsGroup: {{ $sc.fsGroup }}
+  {{- else if and $on $hasUid }}
+  fsGroup: {{ $uid }}
   {{- end }}
 {{- end }}
 {{- end }}

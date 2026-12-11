@@ -18,6 +18,7 @@ spec:
         app.kubernetes.io/component: tika
     spec:
       {{- include "nlp-service.podSecurityContext" (dict "root" . "component" "tika") | nindent 6 }}
+      automountServiceAccountToken: false
       containers:
       - name: tika
         image: "{{ .Values.tika.image.repository }}:{{ .Values.tika.image.tag }}"
@@ -30,10 +31,16 @@ spec:
         - name: {{ $key }}
           value: {{ $value | quote }}
         {{- end }}
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
         resources:
           {{- toYaml .Values.tika.resources | nindent 10 }}
         securityContext:
           {{- include "nlp-service.containerSecurityContext" (dict "root" . "component" "tika") | nindent 10 }}
+      volumes:
+      - name: tmp
+        emptyDir: {}
       {{- if .Values.global.nodeSelector.enabled }}
       nodeSelector:
         {{- range $key, $value := .Values.global.nodeSelector }}

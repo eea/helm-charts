@@ -4,9 +4,13 @@
 #
 # Model:
 # - Ingress is allow-listed per workload; anything not listed is denied.
-# - Egress keeps DNS plus the endpoints each workload actually talks to,
-#   plus HTTPS (443) where the app has broad outbound needs (searchlib
-#   model-cache / model downloads).
+# - Egress (strict, 0.2.5): DNS scoped to kube-system plus only the
+#   endpoints each workload actually talks to. No 443/anywhere rules
+#   (the searchlib model cache is baked/pre-populated; cacheSetup is
+#   disabled). The rsync utility pod's egress is restricted to DNS + the
+#   rsync protocol (873/TCP to any destination) - it is an interactive
+#   kubectl-exec tool with an arbitrary destination, so the destination
+#   cannot be pinned, but only rsync traffic may leave (0.2.6).
 # - On 01prod/01dev there is NO in-cluster ingress controller: user traffic
 #   arrives at the MetalLB VIPs (L2 mode), which forward with the original
 #   client source IP preserved. The scrubber therefore allows the RFC1918
@@ -45,8 +49,12 @@ spec:
         matchLabels:
           kubernetes.io/metadata.name: {{ .Release.Namespace }}
   egress:
-  # DNS
-  - ports:
+  # DNS (scoped to kube-system; strict egress)
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
     - port: 53
       protocol: UDP
     - port: 53
@@ -68,10 +76,9 @@ spec:
     ports:
     - port: {{ .Values.tika.service.targetPort }}
       protocol: TCP
-  # HTTPS anywhere: model cache download (init container) and model fetches
-  - ports:
-    - port: 443
-      protocol: TCP
+  # No 443/anywhere: nlpSearchlib.cacheSetup is disabled (the model cache is
+  # baked/pre-populated on the nlpcache PVC), so there is no runtime
+  # download path left that needs broad HTTPS egress.
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -98,8 +105,12 @@ spec:
           {{- include "nlp-service.selectorLabels" . | nindent 10 }}
           app.kubernetes.io/component: nlp-searchlib
   egress:
-  # DNS only
-  - ports:
+  # DNS only (scoped to kube-system; strict egress)
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
     - port: 53
       protocol: UDP
     - port: 53
@@ -116,10 +127,28 @@ spec:
     matchLabels:
       {{- include "nlp-service.selectorLabels" . | nindent 6 }}
       app.kubernetes.io/component: rsync
-  # Deny all ingress; egress stays unrestricted (interactive utility pod,
-  # driven via kubectl exec — see note at the top of this file).
+  # Deny all ingress. Egress (strict, 0.2.6): DNS scoped to kube-system
+  # plus the rsync protocol to any destination — the interactive utility
+  # may only speak rsync (kubectl exec is node-local, unaffected).
   policyTypes:
   - Ingress
+  - Egress
+  egress:
+  # DNS (scoped to kube-system; strict egress)
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - port: 53
+      protocol: UDP
+    - port: 53
+      protocol: TCP
+  # rsync protocol, any destination (the utility's destinations are not
+  # pinned; only the protocol is allowed)
+  - ports:
+    - port: 873
+      protocol: TCP
 {{- if .Values.scrubber.enabled }}
 ---
 apiVersion: networking.k8s.io/v1
@@ -156,8 +185,12 @@ spec:
         cidr: {{ . }}
     {{- end }}
   egress:
-  # DNS
-  - ports:
+  # DNS (scoped to kube-system; strict egress)
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
     - port: 53
       protocol: UDP
     - port: 53

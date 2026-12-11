@@ -18,6 +18,7 @@ spec:
         app.kubernetes.io/component: rsync
     spec:
       {{- include "nlp-service.podSecurityContext" (dict "root" . "component" "rsync") | nindent 6 }}
+      automountServiceAccountToken: false
       containers:
       - name: rsync
         image: "{{ .Values.rsync.image.repository }}:{{ .Values.rsync.image.tag }}"
@@ -29,6 +30,8 @@ spec:
         - name: nlp-service-src
           mountPath: /app
         {{- end }}
+        - name: tmp
+          mountPath: /tmp
         resources:
           {{- toYaml .Values.rsync.resources | nindent 10 }}
         securityContext:
@@ -39,6 +42,8 @@ spec:
         persistentVolumeClaim:
           claimName: {{ include "nlp-service.fullname" . }}-nlp-service-src
       {{- end }}
+      - name: tmp
+        emptyDir: {}
       {{- if .Values.global.nodeSelector.enabled }}
       nodeSelector:
         {{- range $key, $value := .Values.global.nodeSelector }}
