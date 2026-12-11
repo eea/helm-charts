@@ -372,15 +372,17 @@ drawio:
   serviceType: ClusterIP
   hostname: drawio.eea.europa.eu
   # eeacms/redmine-drawio-alpine already runs as tomcat (uid 1001, gid 999);
-  # this pins that in the pod spec and adds the enforcement.
+  # identity is pinned at pod level, enforcement in the container securityContext.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1001
+    runAsGroup: 999
+    fsGroup: 999
   securityContext:
     allowPrivilegeEscalation: false
     capabilities:
       drop:
         - ALL
-    runAsNonRoot: true
-    runAsUser: 1001
-    runAsGroup: 999
     seccompProfile:
       type: RuntimeDefault
   ingress:
@@ -438,7 +440,13 @@ mysql:
     tag: "8.4.13"
   pullPolicy: IfNotPresent
   podAnnotations: {}
-  podSecurityContext: {}
+  # mysql:8.4.13 runs as mysql (uid/gid 999); identity pinned at pod level so
+  # the mysqldata PVC top dir lands group-writable for 999.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 999
+    fsGroup: 999
   securityContext: {}
   environment:
     MYSQL_DATABASE: redmine
@@ -527,17 +535,18 @@ mysql:
 mysqlbackup:
   pullPolicy: IfNotPresent
   podAnnotations: {}
-  podSecurityContext: {}
   # databack/mysql-backup already runs as appuser (uid/gid 1005);
-  # this pins that in the pod spec and adds the enforcement.
+  # identity is pinned at pod level, enforcement in the container securityContext.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1005
+    runAsGroup: 1005
+    fsGroup: 1005
   securityContext:
     allowPrivilegeEscalation: false
     capabilities:
       drop:
         - ALL
-    runAsNonRoot: true
-    runAsUser: 1005
-    runAsGroup: 1005
     seccompProfile:
       type: RuntimeDefault
   environment:
@@ -560,16 +569,18 @@ mysqlbackup:
 memcached:
   enabled: true
   replicas: 1
-  # memcached:1.6.31-alpine already runs as memcache (uid/gid 11211);
-  # this pins that in the pod spec and adds the enforcement.
+  # memcached:1.6.46-alpine already runs as memcache (uid/gid 11211);
+  # identity is pinned at pod level, enforcement in the container securityContext.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 11211
+    runAsGroup: 11211
+    fsGroup: 11211
   securityContext:
     allowPrivilegeEscalation: false
     capabilities:
       drop:
         - ALL
-    runAsNonRoot: true
-    runAsUser: 11211
-    runAsGroup: 11211
     seccompProfile:
       type: RuntimeDefault
     readOnlyRootFilesystem: true
@@ -611,15 +622,15 @@ httpd:
   # eeacms/nginx-unprivileged: nginx:1.31.11-alpine + USER 101 (the nginx user),
   # listens 8080. fsGroup makes the emptyDir mounts (pid, cache, shm) writable by 101.
   podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 101
+    runAsGroup: 101
     fsGroup: 101
   securityContext:
     allowPrivilegeEscalation: false
     capabilities:
       drop:
         - ALL
-    runAsNonRoot: true
-    runAsUser: 101
-    runAsGroup: 101
     seccompProfile:
       type: RuntimeDefault
     readOnlyRootFilesystem: true

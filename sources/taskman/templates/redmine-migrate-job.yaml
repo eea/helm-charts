@@ -30,6 +30,7 @@ spec:
     spec:
       securityContext:
         fsGroup: {{ .Values.redmine.fsGroup }}
+      automountServiceAccountToken: false
       restartPolicy: OnFailure
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:

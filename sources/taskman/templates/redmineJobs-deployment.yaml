@@ -30,6 +30,7 @@ spec:
     spec:
       securityContext:
         fsGroup: {{ .Values.redmine.fsGroup }}
+      automountServiceAccountToken: false
       terminationGracePeriodSeconds: 30
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
