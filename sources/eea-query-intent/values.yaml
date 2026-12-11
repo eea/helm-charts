@@ -11,7 +11,16 @@ networkPolicy:
     - podSelector:
         matchLabels:
           component: volto
-  ingressPeers: []
+  # Who may reach the pod when ingress.enabled=true: the cluster ingress
+  # controller (RKE2 default). On EKS behind an ALB, override with an ipBlock
+  # for the VPC CIDR instead.
+  ingressPeers:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: rke2-ingress-nginx
   additionalEgress: []
 
 ingress:
