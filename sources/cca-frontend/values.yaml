@@ -308,13 +308,44 @@ ragFactsCheck:
 varnish:
   serviceType: ClusterIP
   serviceName: frontend-varnish
-  # Hardening status: NOT hardened, deliberately. varnishd in this image is
-  # started by an entrypoint that needs root, and the cache directory lives in
-  # the image tree. This is the documented exception in
-  # hardening-review-cca.md rather than a silent gap; the hooks are here so it
-  # can be turned on the moment the image supports it.
-  podSecurityContext: {}
-  securityContext: {}
+  # Hardened: uid 1000 (the `varnish` user this image already ships) with a
+  # read-only root. Possible because the VCL is rendered by the chart into a
+  # ConfigMap and mounted read-only, so nothing writes into /etc at start-up -
+  # that start-up `sed -i` over /etc/varnish was the only reason for root.
+  # /var/lib/varnish is a disk-backed emptyDir; it must be exec-capable because
+  # varnishd loads the compiled VCL from there (a tmpfs is noexec and varnishd
+  # refuses to start on one).
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  # Start varnishd directly instead of the image entrypoint. The args are built
+  # by the template and reproduce what the image's entrypoint chain used to exec,
+  # including the PROXY listener and feature=+http2. extraParams are this image's
+  # own CMD defaults - note ban_any_variant, which the 7.7 image does not have.
+  # Empty command to fall back to the image entrypoint (root, env-driven VCL).
+  command:
+    - /usr/sbin/varnishd
+  proxyPort: 8443
+  size: ""
+  extraParams:
+    - ban_any_variant=100
+    - thread_pools=8
+    - thread_pool_timeout=120
+    - thread_pool_add_delay=0.002
+    - ban_lurker_sleep=0.1
+    - send_timeout=3600
+    - connect_timeout=2s
+    - first_byte_timeout=300s
+    - between_bytes_timeout=60s
   image:
     repository: eeacms/plone-varnish
     # Was `latest` with pullPolicy Always, i.e. the image could change under us
