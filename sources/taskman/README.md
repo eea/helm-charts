@@ -538,6 +538,9 @@ grunt
 
 ## Releases
 
+### Version 0.51.10 - 11 December 2026
+- API guard: exempt browser UI .json endpoints from the public-host 403 (helpdesk widget load_form.json; redmine_contacts deals board drag & drop); the API itself remains internal-only [Silviu Panaite - [`d04d42352`](https://github.com/eea/helm-charts/commit/d04d423520073ed23ca8ae94b34fdfce6c495607)]
+
 ### Version 0.51.9 - 11 December 2026
 - API guard hardened: on the public UI host every .json/.xml request now gets 403, with or without an API key; the API (*.json/*.xml) is served only on the dedicated internal API host [Silviu Panaite - [`3fc8f889c`](https://github.com/eea/helm-charts/commit/3fc8f889c3c8479aedd89b80314f7912d9658cdf)]
 
