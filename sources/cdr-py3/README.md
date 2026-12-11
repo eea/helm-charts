@@ -6,31 +6,38 @@ This chart is almost configured for production use.
 
 ## Network Security Policies
 
-This Helm chart deploys Kubernetes Network Policies to enhance the security of the CDR application. If `defaultNetworkPolicyDeny` is enabled, these policies enforce a **whitelist** approach, meaning that network traffic is only allowed if explicitly permitted.
+This Helm chart deploys Kubernetes Network Policies to enhance the security of the CDR application. Every workload has its own policy, on by default, restricting both its ingress and its egress: network traffic is only allowed if explicitly permitted.
 
 **Key Network Policy Configurations:**
 
-*   **Instance Pod Egress (`instance.networkPolicy.egress` in `values.yaml`):**  Configures outbound traffic from the `cdr-instance` pods. You can configure egress rules in two ways:
+*   **Instance Pod Policy (`instance-netsecpol.yaml`, `instance.networkPolicy`):** Applies to the Zope instances and to the cron jobs that run Zope code (pods labelled `app.kubernetes.io/component: zope` or `cron`).
+    *   **Ingress:** only from the Varnish pods of the release (`app.kubernetes.io/component: cache`) on `instance.port`. The Ingress and the HTTPRoute route to Varnish, never to the instance service. More peers can be added with `instance.networkPolicy.ingress.extraFrom`. The `helm test` pods (labelled `app.kubernetes.io/component: test`) are admitted by no policy: to run `helm test`, add `test` to `extraFrom` (as a podSelector) and to the `networkPolicy.allowedComponents` of `zeoserver`, `local-converters`, `clamav` and `varnish`.
+    *   **Egress (built in):** DNS (any pod of `kube-system`, UDP/TCP 53), ZEO (8100), Varnish (PURGE, 8080), local-converters (5000), ClamAV (3310), memcached (11211) and Valkey (6379) when enabled, RabbitMQ (`instance.env.rabbitmqPort`, when `instance.env.rabbitmqEnabled`) to any pod of `instance.networkPolicy.rabbitmq.namespace` (empty = the release namespace), and TCP 80 outside the cluster (`instance.networkPolicy.egress.publicHttp`, for `DATADICTIONARY_SCHEMAS_URL`, which is http and redirects to https).
+    *   **`global.clusterCidrs`** (shared with the subcharts; default `10.42.0.0/16`, `10.43.0.0/16`, `169.254.0.0/16`: pods, services, link-local/metadata) are added to the `except` list of every ipBlock of the chart that contains them: the `ipBlockRules`, the HTTP rule and the webforms proxies' HTTPS rule. In-cluster peers must be allowed with selectors (built-in rules or `rawRules`), not with an ipBlock.
 
-    1. Using `ipBlockRules`: Define IP-based rules with specific ports for each CIDR block:
+    Extra egress rules can be added in two ways:
+
+    1. Using `ipBlockRules`: IP-based rules with specific ports for each CIDR block. The `global.clusterCidrs` inside the block are excepted automatically; a rule may list more in its own `except`:
     ```yaml
     instance:
       networkPolicy:
         egress:
           ipBlockRules:
-            - cidr: 10.50.4.0/24  # Legacy service network
+            - cidr: 0.0.0.0/0     # LDAP and HTTPS (Sentry, ...)
               ports:
                 - protocol: TCP
-                  port: 443     # HTTPS
+                  port: 636
                 - protocol: TCP
-                  port: 80      # HTTP
+                  port: 443
             - cidr: 10.50.5.0/24  # Another network
+              except:
+                - 10.50.5.128/25
               ports:
                 - protocol: TCP
                   port: 5432    # PostgreSQL
     ```
 
-    2. Using `rawRules`: For more complex scenarios, define individual egress rules using the full power of Kubernetes NetworkPolicy `to` specifications:
+    2. Using `rawRules`: For more complex scenarios, define individual egress rules using the full power of Kubernetes NetworkPolicy `to` specifications (rendered as given, no automatic `except`):
     ```yaml
     instance:
       networkPolicy:
@@ -48,22 +55,18 @@ This Helm chart deploys Kubernetes Network Policies to enhance the security of t
                   protocol: TCP
     ```
 
-    You can use `rawRules` to define:
-    *   **IP Block Rules:** Target egress traffic to specific IP address ranges
-    *   **Namespace Selector Rules:** Target pods in other namespaces based on namespace labels and pod labels
-    *   **Pod Selector Rules:** Target pods within the same namespace based on pod labels
-    *   **Service Account Selector Rules (Advanced):** Target pods based on their service accounts
+*   **Zeopack Cron Job Policy (`cron-zeopack-netsecpol.yaml`):** The zeopack cron job (pods labelled `app.kubernetes.io/component: cron-zeopack`) runs no Zope code: no ingress; egress to DNS and to the ZEO pods on 8100 only. Rendered under the same condition as the instance policy, whether or not the cron job is enabled.
 
+*   **Webforms Proxy Policy (`webforms-proxy.yaml`, `webformsNetworkPolicy`):** In on 8080 only from `webformsNetworkPolicy.ingressFrom` (default: the `kube-system` and `traefik-system` namespaces, i.e. RKE2's ingress-nginx and the Traefik gateway); out to DNS and to HTTPS outside the cluster (`global.clusterCidrs` excepted).
 
-*   **Varnish Pod Network Policy (`varnish.networkPolicy` in `values.yaml`):** Defines additional ingress and egress rules for the `cdr-varnish` pods.  You can use `varnish.networkPolicy.additionalIngress` and `varnish.networkPolicy.additionalEgress` in `values.yaml` to add custom rules on top of the base policy defined in the templates.
+*   **memcached and Valkey Policies:** In only from the Zope instances and the cron jobs that run Zope code (plus `memcached.networkPolicy.extraFrom` / `valkey.networkPolicy.extraFrom`); no egress.
 
-*   **Default Deny Policies:** The chart includes deny Network Policies (`netsecpol-ingress-default.yaml` and `netsecpol-egress-default.yaml`) that, when enabled with `defaultNetworkPolicyDeny.enabled: true`, block all ingress and egress traffic unless overridden by more specific policies. This ensures a secure starting point and encourages explicit definition of allowed traffic.
+*   **Subchart Policies (ZEO, Varnish, local-converters, ClamAV):** Each subchart admits the pods of the release whose `app.kubernetes.io/component` is listed in its `networkPolicy.allowedComponents` (ZEO: `zope`, `cron`, `cron-zeopack`; the others: `zope`, `cron`). Varnish also admits `varnish.networkPolicy.ingressFrom` (the `kube-system` and `traefik-system` namespaces) and takes `varnish.networkPolicy.additionalIngress` / `additionalEgress` for custom rules.
 
-    Under default-deny, the chart auto-deploys ingress allows for the in-cluster `valkey` and `memcached` pods (when enabled), permitting traffic from any pod in the same release — no extra rules needed.
 
 **Modifying Network Policies:**
 
-To customize the network policies, you should modify the `instance.networkPolicy.egress` and `varnish.networkPolicy` sections within your `values.yaml` file.  Refer to the Kubernetes Network Policy documentation for details on how to define rules using `ipBlock`, `namespaceSelector`, `podSelector`, ports, and protocols.
+To customize the network policies, modify the `instance.networkPolicy` and `varnish.networkPolicy` sections within your `values.yaml` file.  Refer to the Kubernetes Network Policy documentation for details on how to define rules using `ipBlock`, `namespaceSelector`, `podSelector`, ports, and protocols.
 
 ## Shared Blob Storage
 
@@ -81,11 +84,11 @@ clients read blobs directly off the shared filesystem instead of streaming.
 
 ```yaml
 zeoserver:
-  accessMode: ReadWriteMany              # default ReadWriteOnce; must be RWX
+  accessMode: ReadWriteMany              # rn-zeoserver default: ReadWriteOnce; must be RWX
 
 instance:
   env:
-    zeoSharedBlobDir: "on"               # default "off"
+    zeoSharedBlobDir: "on"               # image default: "off"
     blobStorageCacheVolumeEnabled: false # mutually exclusive with shared mode
 ```
 
@@ -125,6 +128,42 @@ instance:
 ```
 
 When `ldapMemcachedServers` is empty the env var is omitted entirely.
+
+## Values files and secrets
+
+Each environment is deployed with two values files, on top of this chart's
+`values.yaml` (which Helm loads by itself):
+
+- `values-<env>.yaml`: the environment's settings (hostnames, resources,
+  RabbitMQ namespace, ...). No credentials.
+- `values-<env>-secrets.yaml`: the credentials only, kept out of version control
+  and readable only by its owner (`chmod 600`).
+
+Both are required, the secrets file last so that its values win:
+
+```sh
+helm upgrade --install <release> ./cdr-py3 -n <namespace> \
+  -f values-<env>.yaml -f values-<env>-secrets.yaml
+```
+
+The secrets file holds:
+
+```yaml
+instance:
+  env:
+    sessionSecret: "..."   # SESSION_SECRET (long random value, per environment)
+    rabbitmqPass: "..."    # RABBITMQ_PASS
+    sentryDSN: "..."       # SENTRY_DSN (contains the Sentry key)
+```
+
+`instance.env.sessionSecret` is required: without the secrets file, rendering
+fails with "instance.env.sessionSecret is required". `rabbitmqPass` and
+`sentryDSN` are not checked (an empty `sentryDSN` disables Sentry), so they would
+silently be empty if missing from the file. Always pass the secrets file.
+
+Keep only maps in the secrets file. Helm merges maps across values files but
+replaces lists, so a list (with a credential inside or not) cannot be split
+between the two files.
 
 ## Releases
 

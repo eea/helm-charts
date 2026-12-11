@@ -1,4 +1,4 @@
-{{- if and .Values.memcached.enabled (or .Values.memcached.networkPolicy.enabled .Values.defaultNetworkPolicyDeny.enabled) }}
+{{- if and .Values.memcached.enabled .Values.memcached.networkPolicy.enabled }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -14,6 +14,7 @@ spec:
 
   policyTypes:
   - Ingress
+  - Egress
 
   ingress:
     # memcached has no authentication: only the Zope instances and the cron
@@ -34,4 +35,7 @@ spec:
       ports:
         - protocol: TCP
           port: 11211
+
+  # It connects to nothing
+  egress: []
 {{- end }}

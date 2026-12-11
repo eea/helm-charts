@@ -3,10 +3,20 @@ image:
   pullPolicy: IfNotPresent
   tag: ""
 
-timezone: Europe/Copenhagen
+# Values shared with the subcharts (Helm passes "global" to every subchart)
+global:
+  # The cluster's pod and service networks (RKE2 defaults) and link-local
+  # addresses (the cloud metadata endpoint). Excluded ("except") from every
+  # ipBlock egress rule that contains them, in this chart and in the subcharts
+  # that read it (rn-apache), so that a rule for the outside world (0.0.0.0/0)
+  # does not open the cluster's own pods and services. In-cluster peers are
+  # reached through pod/namespace selectors.
+  clusterCidrs:
+    - 10.42.0.0/16    # pods
+    - 10.43.0.0/16    # services
+    - 169.254.0.0/16  # link-local / metadata
 
-defaultNetworkPolicyDeny:
-  enabled: false
+timezone: Europe/Copenhagen
 
 instance:
   replicaCount: 2
@@ -25,18 +35,45 @@ instance:
     periodSeconds: 20
     failureThreshold: 3
     timeoutSeconds: 6
-  readinessProbe:
+  readinessProbe: {}
+
+  # Applies to the Zope instances and to the cron jobs that run Zope code
+  # (component "cron"); the zeopack cron job has its own policy (DNS and ZEO
+  # only), rendered under the same condition.
+  # In: only from the Varnish pods of the release, on instance.port.
+  # Out: DNS, ZEO, Varnish (PURGE), local-converters, ClamAV, memcached,
+  # Valkey, RabbitMQ, plain HTTP outside the cluster, plus the rules below.
   networkPolicy:
-    enabled: false
+    enabled: true
+    ingress:
+      # More NetworkPolicy peers allowed in on instance.port (e.g. a pod
+      # labelled app.kubernetes.io/component: test for "helm test")
+      extraFrom: []
+    rabbitmq:
+      # Namespace of the RabbitMQ broker pods, allowed out on
+      # instance.env.rabbitmqPort when instance.env.rabbitmqEnabled is set.
+      # Empty = the release namespace.
+      namespace: ""
     egress:
+      # TCP 80 to anywhere outside the cluster (global.clusterCidrs excepted):
+      # DATADICTIONARY_SCHEMAS_URL is http and redirects to https
+      publicHttp: true
+      # The global.clusterCidrs inside each cidr are added to its "except" list
+      # automatically; a rule may list more in its own "except".
       ipBlockRules:
         []
+        # - cidr: 0.0.0.0/0     # LDAP and HTTPS (Sentry, ...)
+        #   ports:
+        #     - protocol: TCP
+        #       port: 636
+        #     - protocol: TCP
+        #       port: 443
         # - cidr: 10.50.4.0/24  # Example: Legacy service network
+        #   except:
+        #     - 10.50.4.128/25
         #   ports:
         #     - protocol: TCP
         #       port: 443     # HTTPS
-        #     - protocol: TCP
-        #       port: 80      # HTTP
       rawRules:
         []
         # - to:
@@ -72,8 +109,6 @@ instance:
     # unreachable or failing, file too big): "closed" refuses it, "open"
     # accepts it; it is logged either way
     clamavFailMode: "closed"
-    graylog: ""
-    graylogFacility: ""
     rabbitmqEnabled: true
     rabbitmqHost: ""
     rabbitmqUser: ""
@@ -121,7 +156,7 @@ instance:
 
 cronzeopack:
   enabled: false
-  repository: eeacms/reportek.zeoserver
+  repository: ""  # empty: the zeoserver subchart image
   tag: ""
   schedule: "0 3 * * *"
   resources:
@@ -179,12 +214,37 @@ zeoserver:
   podSecurityContext:
     fsGroup: 1000
     fsGroupChangePolicy: "OnRootMismatch"
+  # ZEO (8100): the Zope instances, the cron jobs that run Zope code, zeopack
+  networkPolicy:
+    allowedComponents:
+      - zope
+      - cron
+      - cron-zeopack
   resources:
     requests:
       memory: 1Gi
 
 varnish:
   enabled: true
+  # The public entry point: the ingress controllers and the Traefik gateway, by
+  # namespace (kube-system: RKE2's ingress-nginx; traefik-system: Gateway API),
+  # and the Zope pods, which PURGE the cache. Out: DNS and the Zope pods
+  # (backendSelectorLabels; an environment adds app.kubernetes.io/instance).
+  networkPolicy:
+    enabled: true
+    backendSelectorLabels:
+      app.kubernetes.io/name: cdr-py3
+      app.kubernetes.io/component: zope
+    ingressFrom:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: kube-system
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: traefik-system
+    allowedComponents:
+      - zope
+      - cron
   varnishHTTPPort: 8080
   varnishSize: 5G
   varnishBackend: cdr-py3-instance
@@ -207,6 +267,11 @@ varnish:
 
 local-converters:
   enabled: true
+  # The converters (5000): the Zope instances and the cron jobs that run Zope code
+  networkPolicy:
+    allowedComponents:
+      - zope
+      - cron
   resources:
     requests:
       memory: 1.5Gi
@@ -221,11 +286,11 @@ local-converters:
 
 clamav:
   enabled: true
+  # clamd (3310): the Zope instances and the cron jobs that run Zope code
   networkPolicy:
-    # Only this namespace may connect: the subchart also lets in this range
-    # (10.0.0.0/8 by default), which covers every pod of the cluster. The
-    # kubelet's TCP probes get through without it, as they do for ZEO.
-    nodeCidr: ""
+    allowedComponents:
+      - zope
+      - cron
   resources:
     requests:
       memory: 3.5Gi
@@ -261,12 +326,17 @@ serviceAccount:
   annotations: {}
   name: ""
 
+# Extra annotations on the Zope instance pods
 podAnnotations: {}
 
 # The Zope instances and the cron jobs (not the subcharts). The images already
-# run as uid 1000; this makes Kubernetes enforce it. The instances' init
-# container (chown of the blob cache) is left as it is.
+# run as uid 1000; this makes Kubernetes enforce it. The root filesystem stays
+# writable for the Zope image: its entrypoint edits /opt/zope/etc and
+# zope.i18n compiles missing .mo files into site-packages (the zeopack cron
+# job's is read-only). No fsGroup: it would make the kubelet chown the tmpdir
+# and zip cache PVCs; the blob cache emptyDir is world-writable already.
 podSecurityContext:
+  runAsNonRoot: true
   seccompProfile:
     type: RuntimeDefault
 
@@ -274,6 +344,7 @@ securityContext:
   runAsNonRoot: true
   runAsUser: 1000
   runAsGroup: 1000
+  privileged: false
   allowPrivilegeEscalation: false
   capabilities:
     drop:
@@ -303,10 +374,21 @@ webforms:
       forwardClientIP: true
       forwardHost: true
 
-# The webforms proxies: in on their port only, out to DNS and HTTPS only.
-# Always on when defaultNetworkPolicyDeny is.
+# The webforms proxies: in on their port only, from the ingress controllers'
+# namespaces (kube-system for RKE2's ingress-nginx, traefik-system for the
+# Traefik gateway); out to DNS and to HTTPS outside the cluster
+# (global.clusterCidrs excepted).
 webformsNetworkPolicy:
   enabled: true
+  # Peers allowed in on the proxy port: namespaces, not label selectors (the
+  # controllers' labels differ between distributions)
+  ingressFrom:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: traefik-system
 
 ingress:
   enabled: false
@@ -375,19 +457,22 @@ memcached:
   enabled: false
   # The image's own user, enforced
   podSecurityContext:
+    runAsNonRoot: true
     seccompProfile:
       type: RuntimeDefault
+  # memcached writes nothing to disk: read-only root filesystem
   securityContext:
     runAsNonRoot: true
     runAsUser: 11211
     runAsGroup: 11211
+    readOnlyRootFilesystem: true
+    privileged: false
     allowPrivilegeEscalation: false
     capabilities:
       drop:
         - ALL
   # memcached has no authentication: only the Zope instances and the
   # cron jobs may connect.
-  # Always on when defaultNetworkPolicyDeny is.
   networkPolicy:
     enabled: true
     # More NetworkPolicy peers allowed to connect
@@ -419,22 +504,26 @@ valkey:
   enabled: true
   # The image's own user, enforced
   podSecurityContext:
+    runAsNonRoot: true
     # the data volume (persistence) is writable by the valkey group
     fsGroup: 1000
     fsGroupChangePolicy: OnRootMismatch
     seccompProfile:
       type: RuntimeDefault
+  # Read-only root filesystem: valkey writes only to /data (the persistence
+  # volume, else an emptyDir)
   securityContext:
     runAsNonRoot: true
     runAsUser: 999
     runAsGroup: 1000
+    readOnlyRootFilesystem: true
+    privileged: false
     allowPrivilegeEscalation: false
     capabilities:
       drop:
         - ALL
   # Valkey has no password and holds the sessions: only the Zope instances
   # and the cron jobs may connect.
-  # Always on when defaultNetworkPolicyDeny is.
   networkPolicy:
     enabled: true
     # More NetworkPolicy peers allowed to connect

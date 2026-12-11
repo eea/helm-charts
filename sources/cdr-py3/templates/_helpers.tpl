@@ -60,3 +60,47 @@ Create the name of the service account to use
 {{- default "default" .Values.serviceAccount.name }}
 {{- end }}
 {{- end }}
+
+{{/*
+An IPv4 address as an integer.
+*/}}
+{{- define "appl.ipv4ToInt" -}}
+{{- $o := splitList "." . -}}
+{{- add (mul (atoi (index $o 0)) 16777216) (mul (atoi (index $o 1)) 65536) (mul (atoi (index $o 2)) 256) (atoi (index $o 3)) -}}
+{{- end }}
+
+{{/*
+The "except" list of an egress ipBlock, as JSON: the rule's own "except" plus
+every range of "clusterCidrs" (the pod, service and link-local ranges) that
+lies strictly inside "cidr" (Kubernetes rejects an except outside it). This
+keeps the broad egress rules (e.g. 0.0.0.0/0) from reaching in-cluster pods,
+services or the metadata endpoint. IPv6 blocks get only their own "except".
+Usage: include "appl.ipBlockExcept" (dict "cidr" "0.0.0.0/0" "except" list "clusterCidrs" list) | fromJsonArray
+*/}}
+{{- define "appl.ipBlockExcept" -}}
+{{- $result := list -}}
+{{- range (.except | default list) -}}
+{{- $result = append $result . -}}
+{{- end -}}
+{{- if not (contains ":" .cidr) -}}
+{{- $outer := splitList "/" .cidr -}}
+{{- $outerPrefix := 32 -}}
+{{- if gt (len $outer) 1 -}}{{- $outerPrefix = atoi (index $outer 1) -}}{{- end -}}
+{{- $pow := 1 -}}
+{{- range until (sub 32 $outerPrefix | int) -}}
+{{- $pow = mul $pow 2 -}}
+{{- end -}}
+{{- $outerNet := div (include "appl.ipv4ToInt" (index $outer 0) | atoi) $pow -}}
+{{- range (.clusterCidrs | default list) -}}
+{{- if not (contains ":" .) -}}
+{{- $inner := splitList "/" . -}}
+{{- $innerPrefix := 32 -}}
+{{- if gt (len $inner) 1 -}}{{- $innerPrefix = atoi (index $inner 1) -}}{{- end -}}
+{{- if and (gt $innerPrefix $outerPrefix) (eq (div (include "appl.ipv4ToInt" (index $inner 0) | atoi) $pow) $outerNet) -}}
+{{- $result = append $result . -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $result | uniq | toJson -}}
+{{- end }}
