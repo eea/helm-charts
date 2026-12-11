@@ -538,6 +538,9 @@ grunt
 
 ## Releases
 
+### Version 0.51.11 - 11 December 2026
+- security posture: bake desired image defaults (redmine 6.1.7-1.2), memcached 1.6.31-alpine -> 1.6.46-alpine (trivy 0C/0H, was 2C/21H), drawio switched to upstream jgraph/drawio:32.8.3 (trivy 0C/0H, was 0C/19H; identical runtime user 1001/999, verified drop-in on 02pre) [Silviu Panaite - [`0be6698c4`](https://github.com/eea/helm-charts/commit/0be6698c4c0cf33bb1c55c7c3e639b669a9282ed)]
+
 ### Version 0.51.10 - 11 December 2026
 - API guard: exempt browser UI .json endpoints from the public-host 403 (helpdesk widget load_form.json; redmine_contacts deals board drag & drop); the API itself remains internal-only [Silviu Panaite - [`d04d42352`](https://github.com/eea/helm-charts/commit/d04d423520073ed23ca8ae94b34fdfce6c495607)]
 
