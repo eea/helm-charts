@@ -53,8 +53,19 @@ spec:
   {{- range $from := ($comp.from | default list) }}
   {{- $froms = append $froms $from }}
   {{- end }}
+  {{- /*
+  `allow` is the release-safe shorthand: it names sibling components in this same
+  release and expands to this release's selector labels plus the component.
+  Writing the podSelector out by hand instead hardcodes
+  app.kubernetes.io/instance, which stops matching the moment the release is
+  renamed - and a silently non-matching allow-list denies the caller.
+  */}}
+  {{- range $c := ($comp.allow | default list) }}
+  {{- $labels := merge (dict "component" $c) (include "appl.selectorLabels" $ | fromYaml) }}
+  {{- $froms = append $froms (dict "podSelector" (dict "matchLabels" $labels)) }}
+  {{- end }}
   {{- if not $froms }}
-  {{- fail (printf "networkPolicy.ingress.%s is enabled but lists neither denyAll nor any source" $name) }}
+  {{- fail (printf "networkPolicy.ingress.%s is enabled but lists neither denyAll, allow, nor any from source" $name) }}
   {{- end }}
   {{- if not $comp.ports }}
   {{- fail (printf "networkPolicy.ingress.%s must name its ports; an empty list would allow every port" $name) }}

@@ -470,6 +470,22 @@ networkPolicy:
       # `kubectl port-forward`, which arrives from the node's own network
       # namespace. That is the right trust level for an unauthenticated UI.
       note: "unauthenticated Bull Board dashboard; no in-cluster callers"
+    converter:
+      enabled: true
+      ports:
+        - protocol: TCP
+          port: 8000
+      # Only the two workloads that run the add-on may convert content. Both
+      # resolve it through CONVERTER_URL, which is unset in production and so
+      # falls back to the code default http://converter:8000
+      # (eea/climateadapt/translation/core.py). plone-translate runs the same
+      # image as plone, which is why it needs the same permission.
+      # Nothing else has a legitimate call path: there is no ingress rule for
+      # converter, and the async worker does not use it.
+      allow:
+        - plone
+        - plone-translate
+      note: "block/HTML conversion used by the add-on; plone and plone-translate only"
 
 egress:
   enabled: false
