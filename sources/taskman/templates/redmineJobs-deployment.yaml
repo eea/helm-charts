@@ -76,6 +76,25 @@ spec:
           mountPath: /addons
         - name: plugins-workdir
           mountPath: /work/plugins
+      {{- if .Values.redmine.databaseCipherKey }}
+      - name: {{ .Release.Name }}-configuration-seed
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: ["/bin/sh", "-c"]
+        args:
+        - |
+          set -eu
+          # ConfigMap volumes are mounted read-only; seed a writable copy
+          # so /start_redmine.sh can rewrite the smtp_settings block at boot.
+          cp /etc/redmine-configuration/configuration.yml /usr/src/redmine/config/configuration.yml
+        volumeMounts:
+        - name: redmine-configuration
+          mountPath: /etc/redmine-configuration
+          readOnly: true
+        - name: redmine-configuration-rw
+          mountPath: /usr/src/redmine/config/configuration.yml
+          subPath: configuration.yml
+      {{- end }}
       containers:
       - name: {{ .Release.Name }}-redmine-jobs
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
@@ -159,9 +178,11 @@ spec:
           subPath: recurring.yml
           readOnly: true
         {{- if .Values.redmine.databaseCipherKey }}
-        # Writable by the uid-999 entrypoint (fsGroup 999 + defaultMode 0664):
-        # /start_redmine.sh rewrites the smtp_settings block in place at boot.
-        - name: redmine-configuration
+        # Writable copy (emptyDir) of the ConfigMap configuration.yml, seeded
+        # by the configuration-seed init container; /start_redmine.sh rewrites
+        # the smtp_settings block in place at boot. The subPath replaces the
+        # image symlink.
+        - name: redmine-configuration-rw
           mountPath: /usr/src/redmine/config/configuration.yml
           subPath: configuration.yml
         {{- end }}
@@ -188,7 +209,9 @@ spec:
       - name: redmine-configuration
         configMap:
           name: {{ .Release.Name }}-redmine-configuration-cm
-          defaultMode: 0664
+          defaultMode: 0644
+      - name: redmine-configuration-rw
+        emptyDir: {}
       {{- end }}
       - name: tmp
         emptyDir: {}

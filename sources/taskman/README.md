@@ -539,17 +539,17 @@ through `redmine.databaseCipherKey`:
 - **empty (default) = no-op**: no ConfigMap is created, no mounts are added,
   behavior is exactly as before.
 - **set to a key**: a `taskman-redmine-configuration-cm` ConfigMap is created
-  holding the full `config/configuration.yml` (mirrored from the image sample,
-  so the entrypoint's SMTP rewrite at boot keeps working) with
-  `database_cipher_key` set, and it is mounted over
-  `/usr/src/redmine/config/configuration.yml` in the web and jobs workloads
-  (the migrate job is a pre-upgrade hook that runs before the ConfigMap
-  exists, and `db:migrate`/assets precompile do not touch the encrypted
-  columns, so it does not get the mount). The mount file is writable
-  (fsGroup 999 + `defaultMode: 0664`)
-  because `/start_redmine.sh` rewrites the SMTP block in place at every boot.
-  A `checksum/cipher` pod annotation rolls the deployments when the key
-  changes.
+  holding the full `config/configuration.yml` (mirrored from the image
+  sample) with `database_cipher_key` set. ConfigMap volumes are read-only,
+  and `/start_redmine.sh` rewrites the SMTP block of `configuration.yml` in
+  place at every boot, so a `configuration-seed` init container copies the
+  ConfigMap file into an emptyDir, and the emptyDir file is what is mounted
+  at `/usr/src/redmine/config/configuration.yml` (replacing the image
+  symlink) in the web and jobs workloads. The migrate job is a pre-upgrade
+  hook that runs before the ConfigMap exists, and `db:migrate`/assets
+  precompile do not touch the encrypted columns, so it does not get the
+  mount. A `checksum/cipher` pod annotation rolls the deployments when the
+  key changes.
 
 The effective AES key is `SHA256(your key)` truncated to 32 bytes, so the
 value itself only needs to be long and random.
