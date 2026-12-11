@@ -601,6 +601,9 @@ Notes:
 
 ## Releases
 
+### Version 0.51.18 - 11 December 2026
+- pod security hardening: automountServiceAccountToken=false on all workloads; pod-level securityContext (runAs identity + fsGroup) for nginx/drawio/memcached/mysqlbackup/mysql; the pod SC was rendered under the invalid field name podSecurityContext and silently dropped by the API server, now securityContext [Silviu Panaite - [`14a8a8a93`](https://github.com/eea/helm-charts/commit/14a8a8a93e084e8e53130a89d2a24c2c354533dd)]
+
 ### Version 0.51.17 - 11 December 2026
 - fix: subPath file mounts fail over the image's configuration.yml symlink (runc: not a directory) - the configuration-seed init container now copies the ConfigMap file to /var/local/redmine/configuration.yml (the existing redmine-local emptyDir the symlink points to); no file mounts in the main containers [Silviu Panaite - [`bc74ba5cd`](https://github.com/eea/helm-charts/commit/bc74ba5cd7537551cc0d0f57d720f71317f8ce05)]
 
