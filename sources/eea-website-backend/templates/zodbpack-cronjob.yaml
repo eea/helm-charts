@@ -59,6 +59,14 @@ spec:
               value: {{ .Values.image.tag | default .Chart.AppVersion | quote }}
             - name: TZ
               value: {{ .Values.timezone | quote }}
+            - name: HOME
+              value: "/tmp"
+            - name: TMPDIR
+              value: "/tmp"
+            - name: CHAMELEON_CACHE
+              value: "/tmp/chameleon-cache"
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -85,11 +93,15 @@ spec:
               mountPath: /data
             - name: tmp
               mountPath: /tmp
+            - name: package-includes
+              mountPath: /app/etc/package-includes
             resources:
               {{- toYaml .Values.cronjobs.zodbpack.resources | nindent 14 }}
           volumes:
           - name: data
             emptyDir: {}
           - name: tmp
+            emptyDir: {}
+          - name: package-includes
             emptyDir: {}
 {{- end }}
