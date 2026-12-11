@@ -437,6 +437,40 @@ podDisruptionBudgets:
 # The numbers below were measured from a scratch pod in this namespace on
 # 2026-12-09, not read off a diagram. Re-run scripts/egress-measure.sh to
 # refresh them - the EEA addresses are stable, the cloud ones are not.
+# ---------------------------------------------------------------------------
+# Incoming-access allow-list. The counterpart of `egress` below, and the half
+# that was missing until 2026-12-11: measured from a scratch pod in this
+# namespace, backend-plone:8080, backend-varnish:8080, converter:8000,
+# plone-translate:8080 and async:3000 were all open to any pod in the cluster.
+# ---------------------------------------------------------------------------
+networkPolicy:
+  enabled: true
+  ingress:
+    async:
+      enabled: true
+      denyAll: true
+      # Safe to close completely, and it should be. Verified in production on
+      # 2026-12-11:
+      #   * nothing in the cluster calls async's HTTP port. Plone enqueues jobs
+      #     straight into Redis with bullmq (Queue(...) in translation/core.py)
+      #     and the worker pulls from Redis; neither side opens a connection to
+      #     async:3000. There is no ingress rule pointing at it either.
+      #   * the listener exists only to serve the Bull Board dashboard at /ui,
+      #     which has no authentication of any kind - GET /ui and
+      #     /ui/api/queues both answer 200 with no credential.
+      #   * that dashboard is not read-only: it can pause and resume queues,
+      #     retry jobs, clean and delete jobs, and promote delayed ones. Any
+      #     foothold anywhere in the cluster could therefore disrupt or destroy
+      #     queued translation work.
+      # Egress is deliberately left alone - the worker still needs Redis and the
+      # portal callback. kubelet probes come from the node, not from a pod, so
+      # they keep succeeding against a closed port.
+      #
+      # Operators who need the dashboard can still reach it with
+      # `kubectl port-forward`, which arrives from the node's own network
+      # namespace. That is the right trust level for an unauthenticated UI.
+      note: "unauthenticated Bull Board dashboard; no in-cluster callers"
+
 egress:
   enabled: false
 

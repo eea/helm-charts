@@ -1,0 +1,70 @@
+{{- /*
+Incoming-access allow-list, per workload - the counterpart of the egress
+allow-list, and the half that was missing until 2026-12-11.
+
+Measured in production on 2026-12-11 from a scratch pod in this namespace:
+backend-plone:8080, backend-varnish:8080, converter:8000, plone-translate:8080
+and async:3000 were all OPEN to any pod in the cluster, because no policy
+selected them and Kubernetes is default-allow until one does. redis, postgres
+and memcached were the only ones already covered.
+
+Two modes, per component:
+
+  denyAll: true   -> policyTypes: [Ingress] with an empty ingress list, i.e.
+                     nothing may connect. Egress is untouched, so the pod keeps
+                     calling Redis, Postgres and the portal.
+  from: [...]     -> an allow-list, same shape as cca-frontend's policies.
+
+kubelet health probes are not affected by NetworkPolicy - they originate from
+the node's own network namespace, not from a pod - so a denyAll policy cannot
+make a pod fail its liveness check. Verified with async, whose probes are
+tcpSocket on its HTTP port: the port stays closed to other pods and the probes
+keep succeeding.
+*/}}
+{{- $np := (.Values.networkPolicy | default dict) -}}
+{{- if $np.enabled }}
+{{- range $name, $comp := ($np.ingress | default dict) }}
+{{- if $comp.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "appl.fullname" $ }}-ingress-{{ $name }}
+  labels:
+    {{- include "appl.labels" $ | nindent 4 }}
+    component: {{ $name }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "appl.selectorLabels" $ | nindent 6 }}
+      {{- if $comp.podLabels }}
+      {{- toYaml $comp.podLabels | nindent 6 }}
+      {{- else }}
+      component: {{ $name }}
+      {{- end }}
+  policyTypes:
+    - Ingress
+  {{- if $comp.denyAll }}
+  # No inbound connections at all. See the note in values.yaml for why this is
+  # safe for this component.
+  ingress: []
+  {{- else }}
+  {{- $froms := list }}
+  {{- range $from := ($comp.from | default list) }}
+  {{- $froms = append $froms $from }}
+  {{- end }}
+  {{- if not $froms }}
+  {{- fail (printf "networkPolicy.ingress.%s is enabled but lists neither denyAll nor any source" $name) }}
+  {{- end }}
+  {{- if not $comp.ports }}
+  {{- fail (printf "networkPolicy.ingress.%s must name its ports; an empty list would allow every port" $name) }}
+  {{- end }}
+  ingress:
+    - from:
+        {{- toYaml $froms | nindent 8 }}
+      ports:
+        {{- toYaml $comp.ports | nindent 8 }}
+  {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
