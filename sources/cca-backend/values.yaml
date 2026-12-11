@@ -89,13 +89,12 @@ persistence:
     accessMode: ReadWriteMany
     size: 20Gi
     mountPath: /data
-  import:
-    enabled: false
-    existingClaim: ""
-    storageClassName: ""
-    accessMode: ReadWriteMany
-    size: 5Gi
-    mountPath: /app/import
+  # `import` and `sources` were removed in 0.20.6. Each one created a PVC that no
+  # volume or volumeMount ever referenced, so enabling them produced a volume
+  # attached to nothing: cca-backend-import sat empty in production for years and
+  # was recreated by every upgrade because the deployed values still enabled it.
+  # Upgrading past 0.20.6 lets Helm delete the orphaned claim - it carries no
+  # helm.sh/resource-policy keep annotation and nothing mounted it.
   legacyImport:
     enabled: false
     existingClaim: ""
@@ -103,13 +102,6 @@ persistence:
     accessMode: ReadWriteMany
     size: 5Gi
     mountPath: /cca-import
-  sources:
-    enabled: false
-    existingClaim: ""
-    storageClassName: ""
-    accessMode: ReadWriteMany
-    size: 5Gi
-    mountPath: /app/sources
 
 plone:
   # Pod hardening. uid 500 is the `plone` user the base image already ships,
