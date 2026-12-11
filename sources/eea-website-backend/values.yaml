@@ -207,6 +207,12 @@ debug:
   serviceName: backend-debug
   port: 8080
   enabled: false
+  # Defaults to the application image. Set e.g. repository:
+  # eeacms/eea-website-backend-devel (with a pinned tag) for a dev toolbox.
+  image:
+    repository: ""
+    tag: ""
+    pullPolicy: ""
   resources:
     limits:
       memory: 4Gi
@@ -229,7 +235,8 @@ debug:
     runAsUser: 500
     runAsGroup: 500
     allowPrivilegeEscalation: false
-    readOnlyRootFilesystem: true
+    # Writable so the debug pod can install packages and edit code.
+    readOnlyRootFilesystem: false
     capabilities:
       drop:
         - ALL
@@ -304,6 +311,9 @@ redis:
     repository: redis
     tag: "7.4.7-alpine"
     pullPolicy: IfNotPresent
+  # Chown existing /data files (written by the old root Redis) to the non-root
+  # user before start. Safe to turn off once all environments have migrated.
+  fixDataOwnership: true
   podSecurityContext:
     runAsNonRoot: true
     runAsUser: 999

@@ -14,8 +14,8 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: {{ include (print $.Template.BasePath "/nginx-configmap.yaml") . | sha256sum }}
-        checksum/basic-auth: {{ include (print $.Template.BasePath "/nginx-basic-auth-secret.yaml") . | sha256sum }}
+        checksum/config: {{ include "appl.dataChecksum" (dict "root" $ "file" "/nginx-configmap.yaml") }}
+        checksum/basic-auth: {{ .Values.nginx.basicAuth | toJson | sha256sum }}
         {{- with .Values.nginx.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
