@@ -7,15 +7,17 @@ The Reportek local converters is an addon Product for local conversions scripts.
 ## Configuration
 
 - `timezone` - Time zone.
-- `podSecurityContext` / `securityContext` - Default: RuntimeDefault seccomp; non-root 1000:1000 (the image user `zope-www`), no privilege escalation, all capabilities dropped.
+- `podSecurityContext` / `securityContext` - Default: RuntimeDefault seccomp; non-root 1000:1000 (the image user `zope-www`), no privilege escalation, all capabilities dropped, read-only root filesystem (`/opt/local_converters/var`, `/tmp` and the home directory are emptyDirs).
+- `tmpSizeLimit` - Size limit of the `/tmp` emptyDir, where the converters unpack and convert the uploaded files. Defaults to "" (no limit).
 - `networkPolicy.enabled` - Enable network policy. Defaults to true.
+- `networkPolicy.allowedComponents` - Components (`app.kubernetes.io/component`) of the pods of the same release allowed in on 5000. Defaults to [] (no one): the parent chart sets it.
 - `networkPolicy.additionalIngress` - Additional ingress rules to be added to the default ones. Defaults to [].
 - `networkPolicy.additionalEgress` - Egress rules. Defaults to [] (deny all).
 - `networkPolicy.spec` - Other NetworkPolicy spec keys; `podSelector`, `policyTypes`, `ingress` and `egress` are rejected (use the `additional*` lists). Defaults to {}.
 
 Default network policy includes:
 - Ingress:
-  - Allow access from the same namespace on 5000.
+  - Allow access on 5000 only from the `networkPolicy.allowedComponents` pods of the release.
 - Egress:
   - Default deny.
 
