@@ -36,6 +36,9 @@ ask for the password again for these paths.
 
 ## Releases
 
+### Version 3.45.5 - 11 December 2026
+- Automated release of [eeacms/eea-website-frontend:7.6.2-beta.9](https://github.com/eea/eea-website-frontend/releases) [EEA Jenkins - [`8bc5359bb`](https://github.com/eea/helm-charts/commit/8bc5359bbfaf46c633c617fdaf39c1db99cc19fa)]
+
 ### Version 3.45.4 - 11 December 2026
 - Automated release of [eeacms/eea-website-frontend:7.6.2-beta.8](https://github.com/eea/eea-website-frontend/releases) [EEA Jenkins - [`ea8c4dd6a`](https://github.com/eea/helm-charts/commit/ea8c4dd6aa04ec62c9c5f27e5c7f859f4821a787)]
 
