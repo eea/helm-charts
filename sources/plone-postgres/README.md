@@ -44,6 +44,9 @@ Each entry under `backupCronJobs.jobs` creates a separate `batch/v1` `CronJob` t
 
 ## Releases
 
+### Version 1.3.0 - 11 December 2026
+- Add non-root backup CronJobs, Secrets, and security hardening [Alin Voinea - [`bcff8694a`](https://github.com/eea/helm-charts/commit/bcff8694aa42c45d9348ecbce3a1b9728edde47b)]
+
 ### Version 1.2.3 - 11 December 2026
 - add postgres.command and postgres.args, and document why the default startup budget is not enough. the image entrypoint runs as root and chowns the whole PGDATA before starting; measured on a 185 GB NFS-backed data directory that scan takes about three minutes, while the chart's startupProbe budget is 85 seconds. in production the scan child was killed with signal 9 well before either limit and the container exited 137 in a crash loop, on both 17.5-1 and 17.12-1. running the upstream entrypoint as the postgres user skips that pass and postgres starts in about a second. defaults leave command empty, so nothing changes for existing deployments [Tiberiu Ichim - [`d7b905a19`](https://github.com/eea/helm-charts/commit/d7b905a19ae5bdacc4698782911c75100638c3d7)]
 
