@@ -534,6 +534,9 @@ grunt
 
 ## Releases
 
+### Version 0.51.8 - 11 December 2026
+- Key-based API moves to a dedicated internal-only entry point (ingress.api: own host + whitelist-source-range; nginx returns 403 for key-based API on the public host; public web UI reachable from the internet); netpol fix: redmine pods regain egress to same-namespace and DNS (0.51.7 regression broke redmine->mysql/DNS) [Silviu Panaite - [`c2854fb24`](https://github.com/eea/helm-charts/commit/c2854fb24212e9856f3feceb970c4862a704081f)]
+
 ### Version 0.51.7 - 11 December 2026
 - netpol: redmine web pods only accept ingress from nginx pods (was any same-namespace pod); direct pod-to-redmine:3000 now blocked in taskman: 0.51.7 [Silviu Panaite - [`6809f15d2`](https://github.com/eea/helm-charts/commit/6809f15d29316c5e7064668ced3e6a2b54d952ec)]
 
