@@ -1,0 +1,169 @@
+{{- if .Values.backupCronJobs.enabled }}
+{{- $root := . }}
+{{- $enabledCount := 0 }}
+{{- range $name, $job := .Values.backupCronJobs.jobs }}
+{{- if ne $job.enabled false }}
+{{- $enabledCount = add1 $enabledCount }}
+{{- end }}
+{{- end }}
+{{- if eq $enabledCount 0 }}
+{{- fail "backupCronJobs.enabled=true requires at least one enabled entry in backupCronJobs.jobs" }}
+{{- end }}
+{{- $extHost := "" }}
+{{- if .Values.postgresExternalService.enabled }}
+{{- $extHost = .Values.postgresExternalService.serviceName }}
+{{- end }}
+{{- $pgHost := $extHost | default .Values.backupCronJobs.serviceName | default .Values.admin.serviceName | default .Values.postgres.serviceName | default "postgres" }}
+{{- $pgPort := .Values.backupCronJobs.port | default 5432 }}
+{{- $imageTag := .Values.backupCronJobs.tag | default .Values.admin.tag | default .Chart.AppVersion }}
+{{- $secretName := include "appl.backupSecretName" . }}
+{{- range $name, $job := .Values.backupCronJobs.jobs }}
+{{- if ne $job.enabled false }}
+{{- if not $job.schedule }}
+{{- fail (printf "backupCronJobs.jobs.%s requires a non-empty schedule" $name) }}
+{{- end }}
+{{- $db := $job.database | default $name }}
+{{- $out := $job.outputFile | default (printf "/backup/%s.gz" $db) }}
+{{- $rotate := true }}
+{{- if hasKey $job "rotate" }}
+{{- $rotate = $job.rotate }}
+{{- end }}
+{{- $successfulLimit := 1 }}
+{{- if hasKey $job "successfulJobsHistoryLimit" }}
+{{- $successfulLimit = $job.successfulJobsHistoryLimit }}
+{{- end }}
+{{- $failedLimit := 1 }}
+{{- if hasKey $job "failedJobsHistoryLimit" }}
+{{- $failedLimit = $job.failedJobsHistoryLimit }}
+{{- end }}
+{{- $backoffLimit := 1 }}
+{{- if hasKey $job "backoffLimit" }}
+{{- $backoffLimit = $job.backoffLimit }}
+{{- end }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ printf "%s-backup-%s" $root.Release.Name $name | trunc 52 | trimSuffix "-" }}
+  labels:
+    {{- include "appl.labels" $root | nindent 4 }}
+    component: backup
+    backup-job: {{ $name | quote }}
+spec:
+  schedule: {{ $job.schedule | quote }}
+  concurrencyPolicy: {{ $job.concurrencyPolicy | default "Forbid" }}
+  successfulJobsHistoryLimit: {{ $successfulLimit }}
+  failedJobsHistoryLimit: {{ $failedLimit }}
+  jobTemplate:
+    spec:
+      {{- if $job.activeDeadlineSeconds }}
+      activeDeadlineSeconds: {{ $job.activeDeadlineSeconds }}
+      {{- end }}
+      backoffLimit: {{ $backoffLimit }}
+      template:
+        metadata:
+          {{- with $root.Values.backupCronJobs.podAnnotations }}
+          annotations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          labels:
+            {{- include "appl.selectorLabels" $root | nindent 12 }}
+            component: backup
+            backup-job: {{ $name | quote }}
+        spec:
+          {{- with $root.Values.imagePullSecrets }}
+          imagePullSecrets:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          serviceAccountName: {{ include "appl.serviceAccountName" $root }}
+          automountServiceAccountToken: false
+          {{- with $root.Values.backupCronJobs.podSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          restartPolicy: Never
+          containers:
+          - name: pg-backup
+            image: "{{ $root.Values.image.repository }}:{{ $imageTag }}"
+            imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+            {{- with $root.Values.backupCronJobs.securityContext }}
+            securityContext:
+              {{- toYaml . | nindent 14 }}
+            {{- end }}
+            {{- if $job.command }}
+            command:
+              {{- toYaml $job.command | nindent 14 }}
+            {{- else }}
+            command:
+              - /bin/bash
+              - -ceu
+              - |
+                set -o pipefail
+                OUT={{ $out | quote }}
+                TMP="${OUT}.tmp.$$"
+                trap 'rm -f "$TMP"' EXIT
+                pg_dump {{ $db | quote }} | gzip > "$TMP"
+                {{- if $rotate }}
+                DOW="$(date +%u)"
+                if [ "$DOW" -le 5 ]; then
+                  [ -f "${OUT}.3" ] && mv "${OUT}.3" "${OUT}.4"
+                  [ -f "${OUT}.2" ] && mv "${OUT}.2" "${OUT}.3"
+                  [ -f "${OUT}.1" ] && mv "${OUT}.1" "${OUT}.2"
+                  [ -f "$OUT" ] && mv "$OUT" "${OUT}.1"
+                elif [ "$DOW" -eq 6 ]; then
+                  [ -f "${OUT}.week.2" ] && mv "${OUT}.week.2" "${OUT}.month"
+                  [ -f "${OUT}.week" ] && mv "${OUT}.week" "${OUT}.week.2"
+                  [ -f "$OUT" ] && mv "$OUT" "${OUT}.week"
+                fi
+                {{- end }}
+                mv "$TMP" "$OUT"
+            {{- end }}
+            env:
+            - name: TZ
+              value: {{ $root.Values.timezone | quote }}
+            - name: HOME
+              value: "/tmp"
+            - name: TMPDIR
+              value: "/tmp"
+            - name: PGHOST
+              value: {{ $pgHost | quote }}
+            - name: PGPORT
+              value: {{ $pgPort | quote }}
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: PGUSER
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: PGPASSWORD
+            volumeMounts:
+            - name: postgresql-backup
+              mountPath: /backup
+            - name: tmp
+              mountPath: /tmp
+            resources:
+              {{- toYaml ($job.resources | default $root.Values.backupCronJobs.resources) | nindent 14 }}
+          volumes:
+          - name: postgresql-backup
+            persistentVolumeClaim:
+              claimName: postgresql-backup
+          - name: tmp
+            emptyDir: {}
+          {{- with $root.Values.backupCronJobs.nodeSelector }}
+          nodeSelector:
+            {{- toYaml . | nindent 10 }}
+          {{- end }}
+          {{- with $root.Values.backupCronJobs.affinity }}
+          affinity:
+            {{- toYaml . | nindent 10 }}
+          {{- end }}
+          {{- with $root.Values.backupCronJobs.tolerations }}
+          tolerations:
+            {{- toYaml . | nindent 10 }}
+          {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

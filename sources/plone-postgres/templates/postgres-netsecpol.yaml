@@ -1,4 +1,4 @@
-{{- if .Values.securityEnabled -}}
+{{- if and .Values.securityEnabled .Values.postgres.enabled -}}
 
 {{/*
   By default, allow only access from pods in the same namespace to port 5432

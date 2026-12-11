@@ -1,17 +1,19 @@
-{{- if .Values.admin.enabled -}}
+{{- if or .Values.admin.enabled .Values.backupCronJobs.enabled -}}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: postgresql-backup
+  annotations:
+    helm.sh/resource-policy: keep
   labels:
     {{- include "appl.labels" . | nindent 4 }}
     component: admin
 spec:
   volumeMode: Filesystem
   accessModes:
-  - {{ .Values.admin.storage.accessMode | default "ReadWriteMany" }}
+  - {{ .Values.backupCronJobs.storage.accessMode | default .Values.admin.storage.accessMode | default "ReadWriteMany" }}
   resources:
     requests:
-      storage: {{ .Values.admin.storage.size | default "10Gi" }}
-  storageClassName: {{ .Values.admin.storage.storageClassName | quote }}
+      storage: {{ .Values.backupCronJobs.storage.size | default .Values.admin.storage.size | default "10Gi" }}
+  storageClassName: {{ .Values.backupCronJobs.storage.storageClassName | default .Values.admin.storage.storageClassName | quote }}
 {{- end }}

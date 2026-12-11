@@ -6,7 +6,6 @@ metadata:
   labels:
     {{- include "appl.labels" . | nindent 4 }}
     component: memcached
-
 spec:
   replicas: 1
   selector:
@@ -15,6 +14,10 @@ spec:
       component: memcached
   template:
     metadata:
+      {{- with .Values.memcached.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: memcached
@@ -24,36 +27,41 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
-
+      automountServiceAccountToken: false
+      {{- with .Values.memcached.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
       - name: memcached
         image: memcached:1.6.31-alpine
+        imagePullPolicy: {{ .Values.memcached.pullPolicy | default .Values.image.pullPolicy | default "IfNotPresent" }}
+        {{- with .Values.memcached.securityContext }}
+        securityContext:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
         args:
         - -m
         - "{{ .Values.memcached.cache_size_m }}"
-        {{- if (.Values.memcached.slab_page_size) }}
+        {{- if .Values.memcached.slab_page_size }}
         - -I
         - "{{ .Values.memcached.slab_page_size }}"
         {{- end }}
         env:
         - name: TZ
-          value: "{{ .Values.timezone }}"
-
+          value: {{ .Values.timezone | quote }}
         ports:
         - containerPort: 11211
-
-        {{- if (.Values.memcached.livenessProbe) }}
+        {{- if .Values.memcached.livenessProbe }}
         livenessProbe:
           {{- toYaml .Values.memcached.livenessProbe | nindent 10 }}
         {{- end }}
-        {{- if (.Values.memcached.startupProbe) }}
+        {{- if .Values.memcached.startupProbe }}
         startupProbe:
           {{- toYaml .Values.memcached.startupProbe | nindent 10 }}
         {{- end }}
-
         resources:
           {{- toYaml .Values.memcached.resources | nindent 10 }}
-
       {{- with .Values.memcached.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -66,6 +74,5 @@ spec:
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-
       restartPolicy: Always
 {{- end }}

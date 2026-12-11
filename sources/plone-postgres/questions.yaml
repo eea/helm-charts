@@ -1,4 +1,4 @@
-  questions:
+questions:
   - variable: "image.tag"
     label: "eeacms/postgres image version"
     type: enum
@@ -30,6 +30,12 @@
     type: "string"
     group: "General"
     required: true
+  - variable: "postgres.existingSecret"
+    label: "Existing Secret for PostgreSQL passwords"
+    description: "Optional Secret holding POSTGRES_PASSWORD and POSTGRES_DBPASS"
+    default: ""
+    type: "string"
+    group: "Database configuration"
   - variable: "postgres.env.SuperUser.Name"
     label: "Super User name"
     default: "postgres"
@@ -39,8 +45,8 @@
   - variable: "postgres.env.SuperUser.Password"
     label: "Super User password"
     default: "postgres"
-    type: "string"
-    required: true
+    type: "password"
+    required: false
     group: "Database configuration"
   - variable: "postgres.env.Database.Name"
     label: "DB names"
@@ -58,11 +64,9 @@
   - variable: "postgres.env.Database.Password"
     label: "PostgreSQL databases owner password"
     default: "zope"
-    type: "string"
-    required: true
+    type: "password"
+    required: false
     group: "Database configuration"
-
-
   - variable: "datastorage.size"
     label: "Data volume size"
     description: "Volume size for PostgreSQL data"
@@ -83,7 +87,6 @@
     required: true
     group: "Storage"
     show_if: "backupstorage.enabled=true"
-      
   - variable: "archivestorage.enabled"
     label: "PostgreSQL WAL archive volume enabled"
     type: "boolean"
@@ -96,7 +99,6 @@
     required: true
     group: "Storage"
     show_if: "archivestorage.enabled=true"
-
   - variable: "postgres.env.ReplicationNetwork"
     label: "Replication network"
     description: "Restrict replication only on this network (e.g.: 172.168.0.0/16)"
@@ -118,14 +120,25 @@
       # Backup datafs DB daily at midnight. Un-comment the following lines to apply.
       # @daily postgres /postgresql.restore/database-backup.sh datafs
     group: "Database configuration"
-
+  - variable: "backupCronJobs.enabled"
+    label: "Enable non-root backup CronJobs"
+    description: "Run scheduled non-root pg_dump CronJobs on the /backup PVC instead of the legacy admin pod"
+    type: "boolean"
+    default: false
+    group: "Backups"
+  - variable: "backupCronJobs.existingSecret"
+    label: "Existing Secret for backup credentials"
+    description: "Optional Secret holding PGUSER and PGPASSWORD"
+    default: ""
+    type: "string"
+    group: "Backups"
+    show_if: "backupCronJobs.enabled=true"
   - variable: "postgres.exposeService.enabled"
     label: "Expose server externally"
     type: "boolean"
     required: true
     default: false
     group: "General"
-
   - variable: "postgres.exposeService.type"
     label: "Expose server, service type"
     type: "enum"
@@ -136,21 +149,25 @@
     required: true
     group: "General"
     show_if: "postgres.exposeService.enabled=true"
-
   - variable: "postgres.exposeService.nodePort"
     label: "Expose postgres server on Node Port:"
     type: string
     default: 32321
     group: "General"
     show_if: "postgres.exposeService.enabled=true && postgres.exposeService.type=NodePort"
-
   - variable: "postgres.exposeService.IP"
     label: "Expose postgres server on LB IP:"
     description: "For this to work, you need to ask the SysAdmins for an IP"
     type: string
     group: "General"
     show_if: "postgres.exposeService.enabled=true && postgres.exposeService.type=LoadBalancer"
-
+  - variable: "networkPolicy.enabled"
+    label: "Enable backup/admin and memcachedflush NetworkPolicies"
+    description: "Deny ingress and restrict egress for backup/admin (DNS and PostgreSQL) and memcachedflush (DNS and Memcached)"
+    type: "boolean"
+    required: true
+    default: false
+    group: "General"
   - variable: "securityEnabled"
     label: "Enable security - add network security policy"
     type: "boolean"
@@ -171,7 +188,6 @@
     default: false
     group: "General"
     show_if: "securityEnabled=true"
-
   - variable: "memcached.enabled"
     label: "Create memcached"
     type: "boolean"
@@ -194,7 +210,6 @@
       description: "Can be empty, otherwise use format - https://www.freeformatter.com/cron-expression-generator-quartz.html"
       default: "0 0 3 * *"
       type: "string"
-
   - variable: "timezone"
     label: "Time zone"
     default: "Europe/Copenhagen"

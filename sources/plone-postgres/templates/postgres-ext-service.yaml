@@ -1,9 +1,26 @@
-{{- if .Values.admin.enabled }}
+{{- if .Values.postgresExternalService.enabled }}
+{{- $serviceName := .Values.postgresExternalService.serviceName }}
+{{- $link := .Values.postgresExternalService.link }}
+{{- if or (not $serviceName) (not $link) }}
+{{- fail "postgresExternalService.enabled=true requires non-empty postgresExternalService.serviceName and postgresExternalService.link" }}
+{{- end }}
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ .Values.admin.serviceName }}
+  name: {{ $serviceName }}
 spec:
   type: ExternalName
-  externalName: "{{ .Values.admin.link }}"
+  externalName: {{ $link | quote }}
+{{- else if or .Values.admin.enabled .Values.backupCronJobs.enabled }}
+{{- $serviceName := .Values.backupCronJobs.serviceName | default .Values.admin.serviceName }}
+{{- $link := .Values.backupCronJobs.link | default .Values.admin.link }}
+{{- if and $serviceName $link }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $serviceName }}
+spec:
+  type: ExternalName
+  externalName: {{ $link | quote }}
+{{- end }}
 {{- end }}
