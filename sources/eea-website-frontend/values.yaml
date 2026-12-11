@@ -272,7 +272,7 @@ debug:
     runAsUser: 1000
     runAsGroup: 1000
     allowPrivilegeEscalation: false
-    readOnlyRootFilesystem: false
+    readOnlyRootFilesystem: true
     capabilities:
       drop:
         - ALL
@@ -454,6 +454,10 @@ nginx:
       }
       location = /en/azure_login {
         return 301 https://$host/en/login;
+      }
+
+      location ~* \.map$ {
+        return 404;
       }
 
       location / {

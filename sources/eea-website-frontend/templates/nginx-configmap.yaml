@@ -26,6 +26,19 @@ data:
       default_type application/octet-stream;
       server_tokens off;
 
+      proxy_hide_header X-Powered-By;
+      proxy_hide_header X-Backend-Name;
+      proxy_hide_header X-Backend;
+      proxy_hide_header Via;
+      proxy_hide_header X-Varnish;
+      proxy_hide_header X-Varnish-Caching-Rule-Id;
+      proxy_hide_header X-Varnish-Header-Set-Id;
+      proxy_hide_header X-Cacheable;
+      proxy_hide_header X-Cache-Stream;
+      proxy_hide_header x-url;
+      proxy_hide_header grace;
+      proxy_hide_header Server;
+
       client_body_temp_path /var/cache/nginx/client_temp;
       proxy_temp_path /var/cache/nginx/proxy_temp;
       fastcgi_temp_path /var/cache/nginx/fastcgi_temp;
