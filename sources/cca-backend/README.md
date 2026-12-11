@@ -10,6 +10,9 @@ and the broken-links cron job.
 Sensitive values are intentionally left empty in `values.yaml`.
 ## Releases
 
+### Version 0.20.4 - 11 December 2026
+- questions.yaml: expose postfix.enabled (the 3.3.2 gate) and the mtpPassExistingSecret/mtpPassSecretKey path; hide memcachedflush tag and memory fields unless the job is on; add the async/converter/ploneTranslate/redis enable toggles that show_if already depended on; fix show_if conditions written without =true; drop a duplicated description key; align question defaults with values.yaml. release.py gains --allow-secret so key names that look like credentials no longer need the whole guard skipped [Tiberiu Ichim - [`3963d4a6b`](https://github.com/eea/helm-charts/commit/3963d4a6b790366ead753634d413399fd447a637)]
+
 ### Version 0.20.3 - 11 December 2026
 - postfix subchart 3.3.2 (adds an enabled gate). postfix hardened as far as it can go while staying root: drop ALL plus the seven capabilities postfix needs, allowPrivilegeEscalation false, RuntimeDefault seccomp - verified end-to-end (message goes pickup -> queue -> qmgr -> smtp). Retire the mail path with postfix.enabled=false [Tiberiu Ichim - [`be5326816`](https://github.com/eea/helm-charts/commit/be532681646db42141907062c3338dea7a3146b9)]
 
