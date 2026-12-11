@@ -37,7 +37,21 @@ ingress:
   restrictedRoutes:
     enabled: true
     whitelistSourceRange: "192.168.60.0/22,192.168.64.0/21,10.92.24.0/21,10.50.0.0/16,87.54.7.0/24,10.20.30.0/24,10.0.9.0/24,10.42.0.0/16"
-  defaultWhitelistSourceRange: "192.168.60.0/22,192.168.64.0/21,10.92.24.0/21,10.50.0.0/16,10.20.30.0/24,10.0.9.0/24,10.50.7.57,10.51.6.0/24"
+  # Optional source restriction for the public UI host. Empty = publicly
+  # available (the API entry point below is the internal-only surface).
+  defaultWhitelistSourceRange: ""
+  # Dedicated API entry point: key-based API (*.json/*.xml) is served only on
+  # this host, restricted to the whitelisted internal sources (integrations
+  # such as OTRS request their exact IP be added here).
+  api:
+    enabled: false
+    host: ""
+    certificate: ""
+    # TLS for the API host; set false only when no cert can be issued for the
+    # API host yet (ingress-nginx rejects a secret without the API host SAN
+    # and keeps re-syncing). certificate falls back to ingress.certificate.
+    tls: true
+    whitelistSourceRange: ""
   widget:
     enabled: false
     # Helpdesk widget URLs left open to everyone (no whitelist), exact match.
