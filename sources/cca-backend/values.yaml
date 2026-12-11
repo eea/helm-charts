@@ -112,6 +112,25 @@ persistence:
     mountPath: /app/sources
 
 plone:
+  # Pod hardening. uid 500 is the `plone` user the base image already ships,
+  # and it already owns /data and /app - so this needs no image change, which
+  # was verified by starting the production image with --user 500 --read-only.
+  # The only writable paths left are /data and /tmp, both emptyDir (see
+  # cca-backend.sharedVolumes).
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   serviceType: ClusterIP
   hostname: climate-adapt.eea.europa.eu
   site: cca
@@ -189,6 +208,21 @@ plone:
   affinity: {}
 
 ploneTranslate:
+  # Same image as plone, same hardening - see plone above.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   enabled: true
   serviceName: plone-translate
   serviceType: ClusterIP
@@ -236,12 +270,21 @@ ploneTranslate:
   affinity: {}
 
 varnish:
+  # Hardening status: NOT hardened, deliberately. varnishd in this image is
+  # started by an entrypoint that needs root, and its cache directory lives in
+  # the image tree. Documented exception (hardening-review-cca.md) rather than a
+  # silent gap; the hooks stay here for when the image supports it.
+  # The digest pins the image production already runs, so this is a no-op that
+  # only stops `latest`-style drift; pullPolicy Always with a digest is pointless.
+  podSecurityContext: {}
+  securityContext: {}
   serviceType: ClusterIP
   serviceName: backend-varnish
   image:
     repository: eeacms/plone-varnish
     tag: "7.7-1.2"
-    pullPolicy: Always
+    digest: sha256:34d743f66d55d47b6c86ff29222723f0e2d3a55a29e20338adc3c93ae85361ce
+    pullPolicy: IfNotPresent
   backend: backend-plone
   port: 8080
   resources:
@@ -282,13 +325,30 @@ varnish:
     successThreshold: 1
 
 memcachedflush:
+  # alpine:3.11 is end-of-life. 3.22 is the current stable branch and is already
+  # warm in the EEA registry mirror (verified by running it in the namespace).
+  # It runs here as `nobody` with a read-only root: the job only pipes
+  # flush_all to memcached over nc.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   enabled: true
   schedule: "0 3 * * *"
   keepSuccessfulPods: 3
   keepFailedPods: 5
   image:
     repository: alpine
-    tag: "3.11"
+    tag: "3.22"
+    digest: sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
   resources:
     limits:
       memory: 64Mi
@@ -531,11 +591,32 @@ egress:
       note: DNS only; it has no outbound dependencies and already has an ingress policy
 
 redis:
+  # uid 999 is the `redis` user of the official image; verified running with
+  # --user 999 --read-only. /data is a PVC that was created while redis ran as
+  # root, so fsGroup plus OnRootMismatch chowns it once on first mount.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 999
+    fsGroup: 999
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   enabled: true
   serviceType: ClusterIP
   image:
     repository: redis
     tag: "7-alpine"
+    # Frozen to the digest production was already running. `7-alpine` is a
+    # moving tag; without this the stack under redis shifts whenever the
+    # upstream image is rebuilt.
+    digest: sha256:7b1753b4c5ad8458906c272a8132b8c15f5557b000379eb115fb239706a384b7
     pullPolicy: IfNotPresent
   # Least-privilege access to redis:6379 - only plone, plone-translate and
   # async may connect. See templates/redis-networkpolicy.yaml for the measured
@@ -602,6 +683,20 @@ redis:
   affinity: {}
 
 async:
+  # uid 1000 with a read-only root was verified against the v1.4.0 image; the
+  # service listens on 3000 and writes nothing outside /tmp.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   enabled: true
   serviceName: async
   serviceType: ClusterIP
@@ -732,6 +827,19 @@ async:
   affinity: {}
 
 converter:
+  # uid 1000 with a read-only root was verified against the v1.0.8 image.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   enabled: true
   serviceName: converter
   serviceType: ClusterIP
@@ -755,6 +863,15 @@ converter:
   affinity: {}
 
 zodbpack:
+  # Same image as plone, same hardening - see plone above.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
   enabled: true
   schedule: "0 1 * * *"
   keepSuccessfulPods: 3
@@ -775,11 +892,36 @@ zodbpack:
   nodeSelector: {}
   tolerations: []
   affinity: {}
-  podSecurityContext: {}
-  securityContext: {}
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
 
 detectBrokenLinks:
-  enabled: true
+  # Disabled 2026-12-11: the job has been failing (it could not resolve
+  # backend-plone during the cluster networking incident, and its last
+  # successful run was 19 days ago), and the whole broken-links feature is being
+  # reimplemented. The template and the hardening below stay so the replacement
+  # can reuse the schedule, the token mount and the
+  # `component: detect-broken-links` label that the egress policy needs.
+  # Re-enable with `detectBrokenLinks.enabled=true`.
+  # curlimages/curl already runs as curl_user (uid 100); verified with
+  # --user 100 --read-only. The job is a single curl, it writes nothing.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 100
+    runAsGroup: 100
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  enabled: false
   schedule: "0 3 * * *"
   keepSuccessfulPods: 3
   keepFailedPods: 5
@@ -803,6 +945,21 @@ detectBrokenLinks:
   affinity: {}
 
 entrasync:
+  # Same image as plone, same hardening - see plone above.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   enabled: false
   schedule: "0 0 3 * *"
   keepSuccessfulPods: 3
@@ -823,8 +980,6 @@ entrasync:
   tolerations: []
   affinity: {}
   podAnnotations: {}
-  podSecurityContext: {}
-  securityContext: {}
   environment: {}
 
 postfix:

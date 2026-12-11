@@ -24,9 +24,18 @@ spec:
             {{- toYaml . | nindent 12 }}
           {{- end }}
           serviceAccountName: {{ include "appl.serviceAccountName" . }}
+          automountServiceAccountToken: false
+          {{- with .Values.memcachedflush.podSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           containers:
             - name: memcachedflush
-              image: "{{ .Values.memcachedflush.image.repository }}:{{ .Values.memcachedflush.image.tag }}"
+              image: {{ include "appl.imageRef" .Values.memcachedflush.image | quote }}
+              {{- with .Values.memcachedflush.securityContext }}
+              securityContext:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
               command:
                 - /bin/sh
                 - -c

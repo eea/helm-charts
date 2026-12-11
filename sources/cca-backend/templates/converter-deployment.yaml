@@ -23,15 +23,30 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.converter.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: converter
           image: "{{ .Values.converter.image.repository }}:{{ .Values.converter.image.tag }}"
           imagePullPolicy: {{ .Values.converter.image.pullPolicy }}
+          {{- with .Values.converter.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           env:
             - name: TZ
               value: "{{ .Values.timezone }}"
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           resources:
             {{- toYaml .Values.converter.resources | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
       {{- with .Values.converter.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

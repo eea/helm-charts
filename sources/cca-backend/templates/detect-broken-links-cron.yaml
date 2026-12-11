@@ -34,9 +34,18 @@ spec:
             {{- toYaml . | nindent 12 }}
           {{- end }}
           serviceAccountName: {{ include "appl.serviceAccountName" . }}
+          automountServiceAccountToken: false
+          {{- with .Values.detectBrokenLinks.podSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           containers:
             - name: detect-broken-links
               image: "{{ .Values.detectBrokenLinks.image.repository }}:{{ .Values.detectBrokenLinks.image.tag }}"
+              {{- with .Values.detectBrokenLinks.securityContext }}
+              securityContext:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
               command:
                 - /bin/sh
                 - -c

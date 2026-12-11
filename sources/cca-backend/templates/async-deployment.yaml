@@ -23,10 +23,19 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.async.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: async
           image: "{{ .Values.async.image.repository }}:{{ .Values.async.image.tag }}"
           imagePullPolicy: {{ .Values.async.image.pullPolicy }}
+          {{- with .Values.async.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           {{- if .Values.secrets.existingSecret }}
           envFrom:
             - secretRef:
@@ -75,8 +84,14 @@ spec:
           startupProbe:
             {{- toYaml .Values.async.startupProbe | nindent 12 }}
           {{- end }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           resources:
             {{- toYaml .Values.async.resources | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
       {{- with .Values.async.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

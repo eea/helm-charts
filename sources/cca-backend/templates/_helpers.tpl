@@ -148,9 +148,32 @@ values.yaml for which clients still need patching.
 {{- end }}
 
 {{/*
-Shared PVC-backed mounts used by the Plone family of workloads.
+Render an image reference from an image values block, honouring an optional
+`digest`. A digest is what makes a tag mean anything: `redis:7-alpine` is a
+moving target, `redis:7-alpine@sha256:7b17...` is a frozen one.
+*/}}
+{{- define "appl.imageRef" -}}
+{{- $i := . -}}
+{{ printf "%s:%s" $i.repository $i.tag }}{{- with $i.digest }}@{{ . }}{{- end -}}
+{{- end -}}
+
+{{/*
+Shared mounts used by the Plone family of workloads (plone, plone-translate,
+entrasync, zodbpack - all the same image).
+
+The two emptyDirs are not optional extras: they are what makes
+readOnlyRootFilesystem possible. In the image, /data holds only four empty
+directories (blobstorage, cache, filestorage, logs) which the entrypoint
+recreates anyway, and today they are written into the container's writable
+layer, i.e. they are already thrown away on every pod restart. An emptyDir has
+exactly the same lifetime, is disk-backed (not tmpfs, so it costs no node RAM),
+and it is the only thing left writable once the root filesystem is read-only.
 */}}
 {{- define "cca-backend.sharedVolumeMounts" -}}
+- name: plone-data
+  mountPath: /data
+- name: plone-tmp
+  mountPath: /tmp
 {{- if .Values.persistence.data.enabled }}
 - name: shared-data
   mountPath: {{ .Values.persistence.data.mountPath }}
@@ -162,9 +185,13 @@ Shared PVC-backed mounts used by the Plone family of workloads.
 {{- end }}
 
 {{/*
-Shared PVC-backed volumes used by the Plone family of workloads.
+Shared volumes used by the Plone family of workloads.
 */}}
 {{- define "cca-backend.sharedVolumes" -}}
+- name: plone-data
+  emptyDir: {}
+- name: plone-tmp
+  emptyDir: {}
 {{- if .Values.persistence.data.enabled }}
 - name: shared-data
   persistentVolumeClaim:
