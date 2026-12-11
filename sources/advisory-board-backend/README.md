@@ -11,6 +11,9 @@ This chart deployes the Climate Advisory Board backend app
 
 ## Releases
 
+### Version 1.69.0 - 11 December 2026
+- chore(advisory-board-backend): harden pods, readOnlyRootFilesystem, Secrets, Ingress headers, and NetworkPolicies [Teodor Voicu - [`4a0be2bfc`](https://github.com/eea/helm-charts/commit/4a0be2bfca171bdd443dfa252b1d1bd309ff2332)]
+
 ### Version 1.68.1 - 12 November 2026
 - Automated release of [eeacms/plone-varnish:9.1-1.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`2172e27c0`](https://github.com/eea/helm-charts/commit/2172e27c073fba05dc2293c73a08622cc6dd5470)]
 
