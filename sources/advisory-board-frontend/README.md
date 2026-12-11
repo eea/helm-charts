@@ -11,6 +11,9 @@ This chart deployes the Climate Advisory Board frontend app
 
 ## Releases
 
+### Version 1.23.0 - 11 December 2026
+- chore(advisory-board-frontend): harden pods, readOnlyRootFilesystem, Secrets, Ingress headers, and NetworkPolicies [Teodor Voicu - [`51a9d079a`](https://github.com/eea/helm-charts/commit/51a9d079a6dc5150ca69610a318074339ee95260)]
+
 ### Version 1.22.0 - 11 December 2026
 - Automated release of [eeacms/advisory-board-frontend:1.34.0](https://github.com/eea/advisory-board-frontend/releases) [EEA Jenkins - [`994d855d5`](https://github.com/eea/helm-charts/commit/994d855d5e61c60fc443eebb2186fb8c7ae64dde)]
 
