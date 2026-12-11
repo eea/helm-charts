@@ -67,6 +67,9 @@ rn-varnish: # Assuming you named your rn-varnish subchart "rn-varnish"
 
 ## Releases
 
+### Version 0.10.3 - 11 December 2026
+- Comments: varnishCFGContent works as non-root, the backend port in the policy must equal the container port [Olimpiu Rob - [`b57592fb6`](https://github.com/eea/helm-charts/commit/b57592fb6d63af8a02d8c25ae3114f7f23051840)]
+
 ### Version 0.10.2 - 10 December 2026
 - Read-only root filesystem (VCL copied to an emptyDir by an init container), runAsNonRoot on the pod, ingress only from the ingressFrom peers and allowedComponents set by the parent (none by default), DNS to any kube-system pod, harden the test pod [Olimpiu Rob - [`ba801ba44`](https://github.com/eea/helm-charts/commit/ba801ba445f8fb3b3392866cbac7623f31f8510d)]
 
