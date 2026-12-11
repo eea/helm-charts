@@ -122,8 +122,8 @@ questions:
 
   # Security
   - variable: volumePermissions.enabled
-    default: true
-    description: "Before Jenkins starts, give root-owned files in JENKINS_HOME to the jenkins user and make them readable/writable by it (runs as root with CHOWN, DAC_OVERRIDE and FOWNER only). Needed once after the switch to non-root; disable after the first successful start."
+    default: false
+    description: "Before Jenkins starts, give root-owned files in JENKINS_HOME to the jenkins user and make them readable/writable by it (runs as root with CHOWN, DAC_OVERRIDE and FOWNER only). Needed once, for a home with root-owned files; slow on NFS (reads the whole volume), leave off otherwise."
     type: boolean
     label: Fix JENKINS_HOME ownership on start
     group: "Security"

@@ -76,10 +76,12 @@ tmpSizeLimit: 5Gi
 # every entry not owned by runAsUser to runAsUser:runAsGroup and makes sure the owner
 # can read/write files and enter directories, then fails the pod if anything is left.
 # The first run on the NFS volume takes minutes; later runs only scan.
-# Set to false after the first successful start, so that no container of the pod
-# runs as root (and the scan does not slow down every start).
+# Off by default: the 02dev JENKINS_HOME was migrated on 2026-12-11 (chart 0.45.0), and
+# even with nothing to change the scan reads the whole NFS volume three times
+# (tens of minutes on 02dev). Enable it once only, for a home that still has
+# root-owned files (e.g. restored from a backup made by the old root image).
 volumePermissions:
-  enabled: true
+  enabled: false
 
 # Egress NetworkPolicy for the jenkins-master and postfix pods. Allowed: DNS, the
 # internal networks below (all ports) and SSH to GitHub; all other egress is dropped.
