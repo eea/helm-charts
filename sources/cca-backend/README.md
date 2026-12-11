@@ -10,6 +10,9 @@ and the broken-links cron job.
 Sensitive values are intentionally left empty in `values.yaml`.
 ## Releases
 
+### Version 0.20.2 - 11 December 2026
+- memcachedflush cron disabled by default: this namespace runs two crons flushing the same cache (ours and database-memcachedflush from the plone-postgres release) and nothing in the Plone stack is configured to use memcached. questions.yaml: the duplicate broken-links question is gone, its default is now false, and an Upgrade / hardening group covers the three keys that need a decision on upgrade [Tiberiu Ichim - [`f1480b892`](https://github.com/eea/helm-charts/commit/f1480b892e4f591c6c070ea54199e66f384dc8e5)]
+
 ### Version 0.20.1 - 11 December 2026
 - 0.20.1: refuse to render when memcachedflush.image.tag disagrees with the pinned digest (a digest beats a tag, so the old 3.11 in deployed values would silently run 3.22); questions.yaml gains an Upgrade / hardening group for the three keys that need a decision on upgrade [Tiberiu Ichim - [`e2264b896`](https://github.com/eea/helm-charts/commit/e2264b896855f983cb179219b539406dee8170f7)]
 
