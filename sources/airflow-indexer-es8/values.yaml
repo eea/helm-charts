@@ -11,7 +11,7 @@ airflowInit:
   image:
     repository: eeacms/airflow
     pullPolicy: IfNotPresent
-    tag: 0.1.4
+    tag: 3.4.0
   env:
     AIRFLOW__CELERY__BROKER_URL: redis://:@redis:6379/0
     AIRFLOW__CELERY__RESULT_BACKEND: db+postgresql://airflow:airflow@postgres/airflow
@@ -43,7 +43,7 @@ airflowWorker:
   image:
     repository: eeacms/airflow
     pullPolicy: IfNotPresent
-    tag: 0.1.4
+    tag: 3.4.0
   env:
     AIRFLOW__CELERY__BROKER_URL: redis://:@redis:6379/0
     AIRFLOW__CELERY__RESULT_BACKEND: db+postgresql://airflow:airflow@postgres/airflow
@@ -181,7 +181,7 @@ flower:
   image:
     repository: eeacms/airflow
     pullPolicy: IfNotPresent
-    tag: 0.1.4
+    tag: 3.4.0
   env:
     AIRFLOW__CELERY__BROKER_URL: redis://:@redis:6379/0
     AIRFLOW__CELERY__RESULT_BACKEND: db+postgresql://airflow:airflow@postgres/airflow
@@ -234,7 +234,7 @@ airflowScheduler:
   image:
     repository: eeacms/airflow
     pullPolicy: IfNotPresent
-    tag: 0.1.4
+    tag: 3.4.0
   env:
     AIRFLOW__CELERY__BROKER_URL: redis://:@redis:6379/0
     AIRFLOW__CELERY__RESULT_BACKEND: db+postgresql://airflow:airflow@postgres/airflow
@@ -263,7 +263,7 @@ airflowWebserver:
   image:
     repository: eeacms/airflow
     pullPolicy: IfNotPresent
-    tag: 0.1.4
+    tag: 3.4.0
   env:
     AIRFLOW__CELERY__BROKER_URL: redis://:@redis:6379/0
     AIRFLOW__CELERY__RESULT_BACKEND: db+postgresql://airflow:airflow@postgres/airflow
