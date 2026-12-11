@@ -10,6 +10,9 @@ and the broken-links cron job.
 Sensitive values are intentionally left empty in `values.yaml`.
 ## Releases
 
+### Version 0.19.0 - 11 December 2026
+- pod hardening: non-root (plone family uid 500, redis 999, async/converter 1000), read-only root filesystems with emptyDir /data and /tmp, automountServiceAccountToken false everywhere, digest-pinned redis/varnish/alpine, alpine 3.11 -> 3.22, broken-links cron disabled; postfix 3.3.1 [Tiberiu Ichim - [`0f42d08c0`](https://github.com/eea/helm-charts/commit/0f42d08c0c13982dc578788c4db088a3a36ad3ce)]
+
 ### Version 0.18.1 - 10 December 2026
 - cca-backend 0.18.1: mark the ingress-LB ipBlock as ineffective (egress is evaluated post-DNAT, measured in production) and block async/plone-translate on it; memcachedflush cron pods get component labels [Tiberiu Ichim - [`5338efd00`](https://github.com/eea/helm-charts/commit/5338efd00b8206b3e24a6e2c1d8fba53b09bb943)]
 
