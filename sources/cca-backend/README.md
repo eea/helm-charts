@@ -10,6 +10,9 @@ and the broken-links cron job.
 Sensitive values are intentionally left empty in `values.yaml`.
 ## Releases
 
+### Version 0.20.5 - 11 December 2026
+- questions.yaml: label every plaintext credential field with where the value really comes from and what happens if you type one. commonEnv.MARINE_PASS / TRANSLATION_AUTH_TOKEN / SENTRY_DSN / PLONE_REGISTRY_YAML_CONTENT are supplied by cca-backend-secrets via envFrom, and a value typed here emits a plain env var that beats envFrom in Kubernetes - silently overriding the Secret. POSTGRES_PASSWORD and detectBrokenLinks.authToken are ignored outright while their existingSecret is set. No chart behaviour changed [Tiberiu Ichim - [`01d384c88`](https://github.com/eea/helm-charts/commit/01d384c88e8bc35f13bd9718c61c11fc69f4d60b)]
+
 ### Version 0.20.4 - 11 December 2026
 - questions.yaml: expose postfix.enabled (the 3.3.2 gate) and the mtpPassExistingSecret/mtpPassSecretKey path; hide memcachedflush tag and memory fields unless the job is on; add the async/converter/ploneTranslate/redis enable toggles that show_if already depended on; fix show_if conditions written without =true; drop a duplicated description key; align question defaults with values.yaml. release.py gains --allow-secret so key names that look like credentials no longer need the whole guard skipped [Tiberiu Ichim - [`3963d4a6b`](https://github.com/eea/helm-charts/commit/3963d4a6b790366ead753634d413399fd447a637)]
 
