@@ -21,6 +21,9 @@ Clamav scanner for Reportek.
 
 ## Releases
 
+### Version 1.0.3 - 11 December 2026
+- Docs: runs as clamav (100:101) without the image's /init, read-only root filesystem, tmpSizeLimit, ingress from allowedComponents [Olimpiu Rob - [`7ab738199`](https://github.com/eea/helm-charts/commit/7ab738199b1139356e0981c8f202f763a74ebe17)]
+
 ### Version 1.0.2 - 10 December 2026
 - Run as the clamav user (100:101) without the image's root /init, read-only root filesystem, no added capabilities, ingress only from the allowedComponents set by the parent (none by default), harden the test pod [Olimpiu Rob - [`9ee00a89c`](https://github.com/eea/helm-charts/commit/9ee00a89cfd4258eca7413b51b71d072d427d0d1)]
 
