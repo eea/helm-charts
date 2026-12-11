@@ -26,10 +26,27 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.volto.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: volto
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- with .Values.volto.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.volto.command }}
+          command:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.volto.args }}
+          args:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           {{- $sec := default .Values.secrets.existingSecret .Values.volto.existingSecret }}
           {{- if $sec }}
           envFrom:
@@ -51,6 +68,13 @@ spec:
               value: "{{ include "cca-frontend.releaseVersion" . }}"
             - name: TZ
               value: "{{ .Values.timezone }}"
+            # With a read-only root filesystem the process still needs somewhere
+            # to write; the image's defaults point inside the (now immutable)
+            # image tree.
+            - name: HOME
+              value: "/tmp"
+            - name: TMPDIR
+              value: "/tmp"
             {{- if .Values.ragFactsCheck.enabled }}
             - name: RAG_FACT_CHECKER_URL
               value: "http://rag-facts-check:8000"
@@ -79,8 +103,14 @@ spec:
           readinessProbe:
             {{- toYaml .Values.volto.readinessProbe | nindent 12 }}
           {{- end }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           resources:
             {{- toYaml .Values.volto.resources | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
       {{- with .Values.volto.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

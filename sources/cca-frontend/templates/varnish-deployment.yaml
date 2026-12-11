@@ -22,10 +22,19 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.varnish.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: varnish
-          image: "{{ .Values.varnish.image.repository }}:{{ .Values.varnish.image.tag }}"
+          image: {{ include "appl.imageRef" .Values.varnish.image | quote }}
           imagePullPolicy: {{ .Values.varnish.image.pullPolicy }}
+          {{- with .Values.varnish.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           env:
             - name: TZ
               value: "{{ .Values.timezone }}"

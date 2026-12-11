@@ -122,3 +122,14 @@ Disallow: /*/observatory/metadata/
 Disallow: /*/sandbox
 {{- end -}}
 {{- end }}
+
+{{/*
+Render an image reference from an image values block, honouring an optional
+`digest`. A digest is what makes a tag meaningful: `latest` plus a digest is a
+frozen image, `latest` alone is whatever the registry happens to serve on the
+day a node pulls.
+*/}}
+{{- define "appl.imageRef" -}}
+{{- $i := . -}}
+{{ printf "%s:%s" $i.repository $i.tag }}{{- with $i.digest }}@{{ . }}{{- end -}}
+{{- end -}}

@@ -9,8 +9,11 @@ spec:
   type: {{ .Values.nginx.serviceType }}
   ports:
     - name: http
+      # The service port stays 80 so the ingress and anything else addressing
+      # frontend-nginx:80 is unaffected; only the container side moves to an
+      # unprivileged port, which is what lets nginx run as a non-root uid.
       port: 80
-      targetPort: 80
+      targetPort: {{ int (default 8080 .Values.nginx.port) }}
   selector:
     {{- include "appl.selectorLabels" . | nindent 4 }}
     component: nginx

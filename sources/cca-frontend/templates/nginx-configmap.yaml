@@ -1,3 +1,15 @@
+{{- /*
+nginx runs as an unprivileged user (see nginx.securityContext), so it cannot
+bind a privileged port and must not write to its own root filesystem. The port
+is therefore a value, and the main nginx.conf is owned by the chart rather than
+inherited from the image - it moves the pid file and every temp path onto paths
+that are either a port >1024 or a mounted emptyDir.
+*/}}
+{{- $port := int (default 8080 .Values.nginx.port) -}}
+{{- $sc := (.Values.nginx.securityContext | default dict) -}}
+{{- if and (eq (default false $sc.runAsNonRoot) true) (lt $port 1024) }}
+{{- fail "nginx.port must be >= 1024 while nginx.securityContext.runAsNonRoot is true - an unprivileged process cannot bind a privileged port" }}
+{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -6,6 +18,27 @@ metadata:
     {{- include "appl.labels" . | nindent 4 }}
     component: nginx
 data:
+  nginx.conf: |
+    worker_processes auto;
+    error_log /dev/stderr notice;
+    pid /tmp/nginx.pid;
+    events {
+      worker_connections 1024;
+    }
+    http {
+      include /etc/nginx/mime.types;
+      default_type application/octet-stream;
+      server_tokens off;
+      client_body_temp_path /var/cache/nginx/client_temp;
+      proxy_temp_path /var/cache/nginx/proxy_temp;
+      fastcgi_temp_path /var/cache/nginx/fastcgi_temp;
+      uwsgi_temp_path /var/cache/nginx/uwsgi_temp;
+      scgi_temp_path /var/cache/nginx/scgi_temp;
+      sendfile on;
+      keepalive_timeout 65;
+      include /etc/nginx/conf.d/*.conf;
+    }
+
   upstream.conf: |
     upstream varnish_frontend {
       server {{ .Values.varnish.serviceName }}:{{ .Values.varnish.port }};
@@ -26,7 +59,7 @@ data:
     }
 
     server {
-      listen 80;
+      listen {{ $port }};
       server_name _;
 
       access_log /dev/stdout;

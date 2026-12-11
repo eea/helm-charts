@@ -24,22 +24,65 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.nginx.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: nginx
           image: "{{ .Values.nginx.image.repository }}:{{ .Values.nginx.image.tag }}"
           imagePullPolicy: {{ .Values.nginx.image.pullPolicy }}
+          {{- with .Values.nginx.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           ports:
             - name: http
-              containerPort: 80
+              containerPort: {{ int (default 8080 .Values.nginx.port) }}
+          {{- with .Values.nginx.livenessProbe }}
+          livenessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.nginx.readinessProbe }}
+          readinessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           volumeMounts:
+            - name: nginx-main-config
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+              readOnly: true
             - name: nginx-config
               mountPath: /etc/nginx/conf.d
+              readOnly: true
+            # nginx writes its temp files and pid here; with a read-only root
+            # these two mounts are what make it start at all.
+            - name: nginx-cache
+              mountPath: /var/cache/nginx
+            - name: tmp
+              mountPath: /tmp
           resources:
             {{- toYaml .Values.nginx.resources | nindent 12 }}
       volumes:
+        - name: nginx-main-config
+          configMap:
+            name: {{ include "cca-frontend.componentName" (dict "root" . "component" "nginx-config") }}
+            items:
+              - key: nginx.conf
+                path: nginx.conf
         - name: nginx-config
           configMap:
             name: {{ include "cca-frontend.componentName" (dict "root" . "component" "nginx-config") }}
+            items:
+              - key: upstream.conf
+                path: upstream.conf
+              - key: default.conf
+                path: default.conf
+        - name: nginx-cache
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
       {{- with .Values.nginx.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

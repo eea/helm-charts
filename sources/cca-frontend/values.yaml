@@ -72,6 +72,33 @@ secrets:
   existingSecret: ""
 
 volto:
+  # Hardened: uid 1000 with a read-only root filesystem. Verified against
+  # eeacms/cca-frontend:4.55.0 - it serves 302 on :3000 with only /tmp writable.
+  #
+  # The entrypoint bypass below is what makes it possible, not decoration: the
+  # image's /app/entrypoint.sh ends in `exec gosu node "$@"`, and gosu can only
+  # switch users from uid 0. Starting the container as uid 1000 - the same `node`
+  # uid the entrypoint was going to drop to - makes gosu fail with
+  # "failed switching to node: operation not permitted". command/args are
+  # exactly what the entrypoint would have exec'd, minus gosu. The REBUILD
+  # branch of that script is not used here (the debug workload was removed in
+  # 0.96.0), so nothing else is lost.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  command:
+    - yarn
+  args:
+    - start:prod
   # Secret (created out-of-band) whose keys are env var names for this
   # workload - LLM_API_KEY, ONYX_API_KEY in production. Falls back to
   # secrets.existingSecret when unset.
@@ -184,6 +211,22 @@ volto:
   affinity: {}
 
 ragFactsCheck:
+  # Hardened: uid 1000 with a read-only root, verified against
+  # eeacms/rag-facts-check:v1.2 (listens on :8000, writes nothing outside /tmp).
+  # Unlike Volto this image's entrypoint does not use gosu, so no command
+  # override is needed.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   # Claim verification for the chatbot. The Volto add-on (volto-eea-chatbot) posts
   # /_ha/generate to the Volto SSR proxy, which forwards it here. One instance per
   # release; the service is cluster-internal and has no auth.
@@ -265,10 +308,25 @@ ragFactsCheck:
 varnish:
   serviceType: ClusterIP
   serviceName: frontend-varnish
+  # Hardening status: NOT hardened, deliberately. varnishd in this image is
+  # started by an entrypoint that needs root, and the cache directory lives in
+  # the image tree. This is the documented exception in
+  # hardening-review-cca.md rather than a silent gap; the hooks are here so it
+  # can be turned on the moment the image supports it.
+  podSecurityContext: {}
+  securityContext: {}
   image:
     repository: eeacms/plone-varnish
+    # Was `latest` with pullPolicy Always, i.e. the image could change under us
+    # on any restart and the cluster would silently pick up a different Varnish.
+    # The digest below is the image production was actually running when this was
+    # pinned, so this is a no-op change of behaviour - it only freezes it.
+    # That build is varnishd 9.1.0. The numbered tag `9.1-1.0` is a *different
+    # build* of the same version, so moving to it is a change to test separately
+    # rather than part of pinning.
     tag: latest
-    pullPolicy: Always
+    digest: sha256:24bea4f563eb3a785565cc1693ad7ac20500867e199c43e500b913da10ea4693
+    pullPolicy: IfNotPresent
   port: 3000
   backend: frontend-volto
   resources:
@@ -311,6 +369,11 @@ varnish:
 nginx:
   serviceType: ClusterIP
   serviceName: frontend-nginx
+  # The container listens here. A non-root nginx cannot bind a privileged port,
+  # so this must stay >= 1024 while nginx.securityContext.runAsNonRoot is set.
+  # The Service keeps serving on port 80 and only its targetPort moves, so the
+  # ingress and every other consumer of frontend-nginx:80 are unaffected.
+  port: 8080
   image:
     pullPolicy: IfNotPresent
     # Pinned in values, not in the template, so the tag can be held back without
@@ -325,6 +388,38 @@ nginx:
       memory: 1Gi
     requests:
       memory: 512Mi
+  # nginx runs as the unprivileged `nginx` uid the official image already ships
+  # (101). That is only possible because the container listens on 8080 - see
+  # nginx.port. The emptyDir mounts in the template (/var/cache/nginx, /tmp) are
+  # what a read-only root leaves writable.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 101
+    runAsGroup: 101
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  # Probes were absent. They use the named port so they keep working if
+  # nginx.port changes.
+  livenessProbe:
+    tcpSocket:
+      port: http
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    timeoutSeconds: 3
+    failureThreshold: 5
+  readinessProbe:
+    tcpSocket:
+      port: http
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
   nodeSelector: {}
   tolerations: []
   affinity: {}
