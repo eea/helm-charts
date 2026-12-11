@@ -80,20 +80,24 @@ spec:
       - name: {{ .Release.Name }}-configuration-seed
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
         imagePullPolicy: {{ .Values.image.pullPolicy }}
+        securityContext:
+          {{- toYaml .Values.redmine.securityContext | nindent 10 }}
         command: ["/bin/sh", "-c"]
         args:
         - |
           set -eu
-          # ConfigMap volumes are mounted read-only; seed a writable copy
-          # so /start_redmine.sh can rewrite the smtp_settings block at boot.
-          cp /etc/redmine-configuration/configuration.yml /usr/src/redmine/config/configuration.yml
+          # The image ships /usr/src/redmine/config/configuration.yml as a
+          # symlink to /var/local/redmine/configuration.yml (emptyDir); seed
+          # the file from the ConfigMap so /start_redmine.sh sees it and can
+          # rewrite the smtp_settings block in place at boot.
+          cp /etc/redmine-configuration/configuration.yml /var/local/redmine/configuration.yml
+          chmod 600 /var/local/redmine/configuration.yml
         volumeMounts:
         - name: redmine-configuration
           mountPath: /etc/redmine-configuration
           readOnly: true
-        - name: redmine-configuration-rw
-          mountPath: /usr/src/redmine/config/configuration.yml
-          subPath: configuration.yml
+        - name: redmine-local
+          mountPath: /var/local/redmine
       {{- end }}
       containers:
       - name: {{ .Release.Name }}-redmine-jobs
@@ -177,15 +181,6 @@ spec:
           mountPath: /opt/recurring/recurring.yml
           subPath: recurring.yml
           readOnly: true
-        {{- if .Values.redmine.databaseCipherKey }}
-        # Writable copy (emptyDir) of the ConfigMap configuration.yml, seeded
-        # by the configuration-seed init container; /start_redmine.sh rewrites
-        # the smtp_settings block in place at boot. The subPath replaces the
-        # image symlink.
-        - name: redmine-configuration-rw
-          mountPath: /usr/src/redmine/config/configuration.yml
-          subPath: configuration.yml
-        {{- end }}
         resources:
           {{- toYaml .Values.redmineJobs.resources | nindent 10 }}
       volumes:
@@ -210,8 +205,6 @@ spec:
         configMap:
           name: {{ .Release.Name }}-redmine-configuration-cm
           defaultMode: 0644
-      - name: redmine-configuration-rw
-        emptyDir: {}
       {{- end }}
       - name: tmp
         emptyDir: {}
