@@ -10,6 +10,9 @@ and the broken-links cron job.
 Sensitive values are intentionally left empty in `values.yaml`.
 ## Releases
 
+### Version 0.20.1 - 11 December 2026
+- 0.20.1: refuse to render when memcachedflush.image.tag disagrees with the pinned digest (a digest beats a tag, so the old 3.11 in deployed values would silently run 3.22); questions.yaml gains an Upgrade / hardening group for the three keys that need a decision on upgrade [Tiberiu Ichim - [`e2264b896`](https://github.com/eea/helm-charts/commit/e2264b896855f983cb179219b539406dee8170f7)]
+
 ### Version 0.20.0 - 11 December 2026
 - varnish runs non-root (uid 1000) with a read-only root: the VCL is rendered by the chart into a ConfigMap and mounted read-only, varnishd is started directly instead of the image entrypoint, /var/lib/varnish is a disk-backed emptyDir. Rendered VCL verified byte-identical to what production runs today [Tiberiu Ichim - [`5639ff70b`](https://github.com/eea/helm-charts/commit/5639ff70b5d52b34481481244113d7194ca98122)]
 
