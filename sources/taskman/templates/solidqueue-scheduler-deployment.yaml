@@ -56,7 +56,14 @@ spec:
         - |
           set -euo pipefail
           mkdir -p /work/plugins
-          cp -a /usr/src/redmine/plugins/. /work/plugins/
+          # Copy the plugin children, never the directory itself: the
+          # emptyDir top dir is root-owned (fsGroup chown) and uid 999
+          # cannot set its timestamps/mode (cp -a would fail).
+          shopt -s dotglob nullglob
+          plugin_entries=(/usr/src/redmine/plugins/*)
+          if [ "${#plugin_entries[@]}" -gt 0 ]; then
+            cp -a "${plugin_entries[@]}" /work/plugins/
+          fi
           # Only apply PVC overlay if the PVC was updated since image load
           image_load_time=$(stat -c '%Y' /work/plugins 2>/dev/null || echo 0)
           overlay_ok=1
