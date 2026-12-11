@@ -88,6 +88,7 @@ questions:
 
   - variable: "plone.database.POSTGRES_PASSWORD"
     label: "PostgreSQL password"
+    description: "Only used when plone.database.existingSecret is empty - the chart then assembles RELSTORAGE_DSN from the database, user and password here. Production names cca-backend-secrets, whose RELSTORAGE_DSN key holds the complete DSN, so this field is ignored there. Anything typed here is stored in plaintext in the release values, readable by anyone with secret read access to the namespace, and copied into every past revision of those values."
     type: "password"
     default: ""
     required: false
@@ -134,6 +135,7 @@ questions:
 
   - variable: "commonEnv.MARINE_PASS"
     label: "Marine password"
+    description: "In production this is supplied by the Secret named by secrets.existingSecret (cca-backend-secrets, key MARINE_PASS) through envFrom. Typing a value here emits a plain env var of the same name, and Kubernetes lets env beat envFrom - so this silently wins over the Secret. It is also stored in plaintext in every Helm revision. Update the Secret instead."
     type: "password"
     default: ""
     required: false
@@ -170,7 +172,7 @@ questions:
 
   - variable: "commonEnv.TRANSLATION_AUTH_TOKEN"
     label: "Translation auth token"
-    description: "Used by translation-related services and jobs"
+    description: "Used by translation-related services and jobs. In production plone, plone-translate and async all receive it from the Secret named by secrets.existingSecret (cca-backend-secrets) via envFrom. Typing a value here emits a plain env var of the same name, which beats envFrom in Kubernetes and therefore silently overrides the Secret; it is also stored in plaintext in every Helm revision. Update the Secret instead."
     type: "password"
     default: ""
     required: false
@@ -224,6 +226,7 @@ questions:
 
   - variable: "detectBrokenLinks.authToken"
     label: "Broken links auth token"
+    description: "Ignored while detectBrokenLinks.authTokenExistingSecret is set, which production does (cca-backend-secrets, mounted read-only and read with cat at run time). If you do type here, the token is interpolated into the cron's shell command - readable by anyone who can read the CronJob - and stored in plaintext in every Helm revision."
     type: "password"
     default: ""
     required: false
@@ -480,7 +483,7 @@ questions:
 
   - variable: "redis.auth.password"
     label: "Redis password (only if no existing Secret)"
-    description: "Avoid - it travels through the catalog form. Use redis.auth.existingSecret instead."
+    description: "Only used to create the Secret when redis.auth.existingSecret is empty. Production names cca-backend-redis-auth, so this field is ignored there. Anything typed here travels through the catalog form into the release values, and every past revision keeps a copy - prefer the Secret."
     type: "password"
     required: false
     group: "Redis"
