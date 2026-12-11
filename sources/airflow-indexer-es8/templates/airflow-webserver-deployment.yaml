@@ -46,6 +46,8 @@ spec:
           value: "{{ .Values.airflowWebserver.env.AIRFLOW__CELERY__BROKER_URL }}"
         - name: AIRFLOW__CELERY__RESULT_BACKEND
           value: "{{ .Values.airflowWebserver.env.AIRFLOW__CELERY__RESULT_BACKEND }}"
+        - name: AIRFLOW__CORE__AUTH_MANAGER
+          value: "{{ .Values.airflowWebserver.env.AIRFLOW__CORE__AUTH_MANAGER }}"
         - name: AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION
           value: "{{ .Values.airflowWebserver.env.AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION }}"
         - name: AIRFLOW__CORE__DAG_CONCURRENCY
@@ -60,8 +62,10 @@ spec:
           value: "{{ .Values.airflowWebserver.env.AIRFLOW__CORE__LOAD_EXAMPLES }}"
         - name: AIRFLOW__CORE__PARALLELISM
           value: "{{ .Values.airflowWebserver.env.AIRFLOW__CORE__PARALLELISM }}"
-        - name: AIRFLOW__CORE__SQL_ALCHEMY_CONN
-          value: "{{ .Values.airflowWebserver.env.AIRFLOW__CORE__SQL_ALCHEMY_CONN }}"
+        - name: AIRFLOW__DATABASE__SQL_ALCHEMY_CONN
+          value: "{{ .Values.airflowWebserver.env.AIRFLOW__DATABASE__SQL_ALCHEMY_CONN }}"
+        - name: PYTHONPATH
+          value: "{{ .Values.airflowWebserver.env.PYTHONPATH }}"
         - name: TZ
           value: "{{ .Values.airflowWebserver.env.TZ }}"
         volumeMounts:
