@@ -1,10 +1,7 @@
-{{- if .Values.enabled }}
 {{/*
-  Only allow postfix to be used from same namespace.
-  Only allow outgoing to defined mtpPort and DNS resolution.
-  If mtpPort is not defined, then don't restrict outgoing.
+Allow same-namespace SMTP ingress and restrict egress to cluster DNS plus the configured relay port.
 */}}
-{{- if not (.Values.dryrun)  }}
+{{- if and .Values.enabled (not .Values.dryrun) .Values.networkPolicy.enabled }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -19,26 +16,43 @@ spec:
 
   policyTypes:
   - Ingress
-{{- if .Values.mtpPort }}
   - Egress
 
   egress:
-  - ports:
-    - port: {{ .Values.mtpPort }}
-      protocol: TCP
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchExpressions:
+        - key: k8s-app
+          operator: In
+          values:
+          - kube-dns
+          - coredns
+    ports:
     - port: 53
       protocol: UDP
     - port: 53
       protocol: TCP
-{{- end }}
+  {{- if .Values.mtpPort }}
+  - to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except:
+        - 169.254.169.254/32
+    ports:
+    - port: {{ .Values.mtpPort | int }}
+      protocol: TCP
+  {{- end }}
+  {{- with .Values.networkPolicy.additionalEgress }}
+  {{- toYaml . | nindent 2 }}
+  {{- end }}
 
-{{/* Allow all pods in the namespace to connect */}}
   ingress:
   - from:
     - podSelector: {}
-
     ports:
     - protocol: TCP
       port: 25
-{{- end }}
 {{- end }}

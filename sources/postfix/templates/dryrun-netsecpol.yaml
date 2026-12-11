@@ -1,14 +1,7 @@
-{{- if .Values.enabled }}
-# Allow NGINX to contact the mailtrap service.
-#
-
 {{/*
-  Allow postfix:25 to be used from same namespace.
-  If http is enabled, allow access to the port from any IP
+Allow same-namespace SMTP ingress (and optional HTTP UI ingress when enabled) with all egress denied.
 */}}
-
-
-{{- if .Values.dryrun }}
+{{- if and .Values.enabled .Values.dryrun .Values.networkPolicy.enabled }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -22,22 +15,19 @@ spec:
       {{- include "postfix.selectorLabels" . | nindent 6 }}
   policyTypes:
   - Ingress
+  - Egress
+
+  egress: []
 
   ingress:
-
-  {{- if ( .Values.mailtrap.httpenabled) }}    
+  {{- if .Values.mailtrap.httpenabled }}
   - ports:
     - port: 80
       protocol: TCP
   {{- end }}
-
   - from:
     - podSelector: {}
-
     ports:
     - protocol: TCP
       port: 25
-
-
-{{- end }}
 {{- end }}
