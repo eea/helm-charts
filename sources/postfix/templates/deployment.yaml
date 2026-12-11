@@ -114,7 +114,11 @@ spec:
         resources:
           {{- toYaml .Values.resources | nindent 10 }}
         securityContext:
+          {{- if .Values.dryrun }}
+          {{- toYaml .Values.mailtrap.securityContext | nindent 10 }}
+          {{- else }}
           {{- toYaml .Values.securityContext | nindent 10 }}
+          {{- end }}
 
         {{- if (.Values.livenessProbe) }}
         livenessProbe:

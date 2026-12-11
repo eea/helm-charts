@@ -12,6 +12,8 @@ mailtrap:
   existingSecretKey: MT_PASSWD
   mtMailboxLimit: '51200000'
   mtMessageLimit: '10240000'
+  securityContext:
+    allowPrivilegeEscalation: false
   ingress:
     enabled: false
     hostname: mailtrap.01dev.eea.europa.eu
@@ -54,7 +56,19 @@ podSecurityContext:
   seccompProfile:
     type: RuntimeDefault
 
-securityContext: {}
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+    add:
+      - NET_BIND_SERVICE
+      - SETUID
+      - SETGID
+      - SYS_CHROOT
+      - CHOWN
+      - FOWNER
+      - DAC_OVERRIDE
 
 service:
   type: ClusterIP
