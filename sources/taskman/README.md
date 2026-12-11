@@ -600,6 +600,9 @@ Notes:
 
 ## Releases
 
+### Version 0.51.15 - 11 December 2026
+- fix: drop the cipher ConfigMap mount from the pre-upgrade migrate job (helm hooks run before the main manifest creates the ConfigMap, so the hook pod could never mount it; db:migrate/assets precompile do not touch the encrypted columns) - web and jobs workloads keep the mount [Silviu Panaite - [`7bc97f144`](https://github.com/eea/helm-charts/commit/7bc97f144ada3df7c9c01ed99082b8b063b338f7)]
+
 ### Version 0.51.14 - 11 December 2026
 - feat: optional database cipher key (redmine.databaseCipherKey) - configuration.yml ConfigMap with database_cipher_key, subPath-mounted over the image symlink in web/jobs/migrate workloads; empty = no-op [Silviu Panaite - [`ecd404f9b`](https://github.com/eea/helm-charts/commit/ecd404f9b205858fc7db712b5ea42163b52db967)]
 
