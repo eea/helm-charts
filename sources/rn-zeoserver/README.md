@@ -11,12 +11,13 @@ Zeoserver is the Zope server for Reportek
 - `timezone` - Time zone.
 - `storage` - Size of the persistent volume claim.
 - `storageName` - Name of the persistent volume claim.
-- `podSecurityContext` - Pod security context. Defaults to fsGroup 1000 (OnRootMismatch) and the RuntimeDefault seccomp profile.
-- `securityContext` - Container security context. Defaults to non-root 1000:1000, no privilege escalation, all capabilities dropped. The image's entrypoint creates `/data/filestorage` and `/data/blobstorage` itself.
+- `podSecurityContext` - Pod security context. Defaults to runAsNonRoot, fsGroup 1000 (OnRootMismatch) and the RuntimeDefault seccomp profile.
+- `securityContext` - Container security context. Defaults to non-root 1000:1000, no privilege escalation, all capabilities dropped, read-only root filesystem (`/opt/zeo/etc`, `/opt/zeo/var` and `/tmp` are emptyDirs). The image's entrypoint creates `/data/filestorage` and `/data/blobstorage` itself.
 - `zeoUid` / `zeoGid` - UID/GID the entrypoint remaps the zeo user to; only used if the container starts as root. Default 1000, matching the image and `securityContext`.
 - `zeoPackKeepOld` - Keep old pack files. Defaults to true.
 - `terminationGracePeriodSeconds` - Time ZEO gets to close the storage and write `Data.fs.index` on shutdown. Defaults to 120; if ZEO is killed first, the next start rebuilds the index from `Data.fs`.
-- `networkPolicy.enabled` - Enable network policy. Defaults to true: ingress on 8100 from the release namespace, no egress.
+- `networkPolicy.enabled` - Enable network policy. Defaults to true: ingress on 8100 only from `networkPolicy.allowedComponents`, no egress.
+- `networkPolicy.allowedComponents` - Components (`app.kubernetes.io/component`) of the pods of the same release allowed in on 8100. Defaults to [] (no one): the parent chart sets it.
 - `networkPolicy.additionalIngress` - Extra ingress rules. Defaults to [].
 - `networkPolicy.additionalEgress` - Egress rules. Defaults to [] (deny all).
 - `networkPolicy.spec` - Other NetworkPolicy spec keys; `podSelector`, `policyTypes`, `ingress` and `egress` are rejected. Defaults to {}.
