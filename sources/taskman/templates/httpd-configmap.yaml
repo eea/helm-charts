@@ -117,33 +117,20 @@ data:
 
         # ================================================================
         # API ENTRY-POINT GUARD
-        # Key-based API calls (*.json/*.xml with an API key in the query
-        # string or a "Token key=" Authorization header) are served only on
-        # the dedicated internal API host; on the public UI host they get
-        # 403. Session-based UI requests (no key) are unaffected.
+        # The API (*.json/*.xml) is served only on the dedicated internal
+        # API host (source IPs restricted at its ingress). On the public UI
+        # host EVERY *.json/*.xml request gets 403, whether or not it
+        # carries an API key. Session-based UI requests and the helpdesk
+        # widget (non-*.json paths) are unaffected.
         # ================================================================
         {{- if .Values.ingress.api.enabled }}
         map $host $is_api_host {
             default 0;
             {{ .Values.ingress.api.host }} 1;
         }
-        map $args $has_api_key {
+        map $is_api_host $api_forbidden {
             default 0;
-            ~(^|&)key= 1;
-        }
-        map $http_authorization $has_auth_api_key {
-            default 0;
-            ~*^Token[[:space:]]key= 1;
-        }
-        map "$has_api_key:$has_auth_api_key" $api_key_present {
-            default 0;
-            "1:0" 1;
-            "0:1" 1;
-            "1:1" 1;
-        }
-        map "$is_api_host:$api_key_present" $api_forbidden {
-            default 0;
-            "0:1" 1;
+            "0" 1;
         }
         {{- end }}
 

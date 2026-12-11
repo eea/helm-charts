@@ -84,11 +84,12 @@ Since 0.51.8 Taskman has two entry points:
    (`whitelist-source-range`) to `ingress.api.whitelistSourceRange`
    (comma-separated CIDRs/hosts). Only this host serves the key-based API.
 
-Key-based API means requests on `.json`/`.xml` paths that carry an API key either as
-`?key=...` in the query string or as an `Authorization: Token key=...` header
-(e.g. /issues.json, /journals.json). The nginx config detects both markers and returns
-**403** for such requests on any host other than the API host; the web UI and keyless
-requests are unaffected.
+The API is the set of `.json`/`.xml` requests (e.g. /issues.json, /journals.json),
+typically key-based via `?key=...` in the query string or an
+`Authorization: Token key=...` header. Only the API host serves them; on the public
+UI host **every** `.json`/`.xml` request gets **403**, whether or not it carries a key.
+The web UI (HTML) and the helpdesk widget (`.js`/`.css`, non-`.json` paths) are
+unaffected.
 
 To whitelist an integration that calls the API (e.g. OTRS), add its exact source IP to
 `ingress.api.whitelistSourceRange` and re-deploy:
