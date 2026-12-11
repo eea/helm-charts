@@ -50,6 +50,21 @@ questions:
     required: true
     group: "General"
 
+  - variable: "networkPolicy.enabled"
+    label: "Enable NetworkPolicy"
+    description: "Apply strict ingress and egress NetworkPolicies (requires networkPolicy.ingressPeers)"
+    type: "boolean"
+    default: false
+    required: true
+    group: "General"
+
+  - variable: "existingSecret"
+    label: "Existing Secret for frontend credentials"
+    description: "Optional Secret holding SENTRY_AUTH_TOKEN and RAZZLE_SENTRY_DSN"
+    type: "string"
+    default: ""
+    group: "General"
+
   - variable: "debug.enabled"
     label: "Debug"
     description: "Add frontend debugging"

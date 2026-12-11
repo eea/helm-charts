@@ -6,16 +6,13 @@ metadata:
   labels:
     {{- include "appl.labels" . | nindent 4 }}
     component: volto
-
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
-    name: volto
-
+    name: frontend-dpl-volto
   minReplicas: {{ .Values.volto.autoscaling.minReplicas }}
   maxReplicas: {{ .Values.volto.autoscaling.maxReplicas }}
-
   metrics:
     {{- if .Values.volto.autoscaling.targetCPUUtilizationPercentage }}
     - type: Resource

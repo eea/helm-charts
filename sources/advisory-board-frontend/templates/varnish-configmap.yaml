@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-varnish-config
+  labels:
+    {{- include "appl.labels" . | nindent 4 }}
+    component: varnish
+data:
+  default.vcl: |
+{{ include "appl.varnishVcl" . | indent 4 }}
