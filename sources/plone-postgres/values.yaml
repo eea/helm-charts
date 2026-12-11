@@ -47,6 +47,19 @@ admin:
 
 postgres:
   enabled: true
+  # Leave empty unless you know why you are setting it. The image's own entrypoint
+  # starts as root and, before starting postgres, runs
+  #   find "$PGDATA" ! -user postgres -exec chown postgres '{}' +
+  # On a small volume that is invisible. Measured on a 185 GB NFS-backed PGDATA it
+  # takes about three minutes, and in that cluster the child process is killed
+  # (signal 9) long before it finishes - the entrypoint runs under set -e, so the
+  # container exits 137 and crash-loops. The default startupProbe budget is 85s,
+  # so even a healthy scan cannot complete. Setting command to run the upstream
+  # entrypoint as the postgres user makes it skip that pass entirely; postgres then
+  # starts in about a second. It does bypass the image wrapper's crond/archive
+  # setup, so only do this where POSTGRES_CRONS and replication are unused.
+  command: []
+  args: []
   podAnnotations: {}
   podSecurityContext: {}
   securityContext: {}
@@ -89,6 +102,10 @@ postgres:
   startupProbe:
     tcpSocket:
       port: 5432
+    # 15 x 5s = 85s. That is enough for a normal start, but not for the image's
+    # chown pass over a large PGDATA (measured ~3 minutes on 185 GB on NFS). Raise
+    # this together with leaving `command` empty, or the pod restarts before the
+    # scan can finish.
     failureThreshold: 15
     periodSeconds: 5
     initialDelaySeconds: 10
