@@ -995,18 +995,6 @@ questions:
     default: "production"
     group: "Advanced Settings"
 
-  - variable: instance.env.graylog
-    label: "Graylog"
-    type: string
-    default: ""
-    group: "Advanced Settings"
-
-  - variable: instance.env.graylogFacility
-    label: "Graylog Facility"
-    type: string
-    default: ""
-    group: "Advanced Settings"
-
   - variable: instance.env.rabbitmqEnabled
     label: "Enable RabbitMQ"
     type: boolean
@@ -1038,6 +1026,14 @@ questions:
     label: "RabbitMQ Port"
     type: int
     default: 5672
+    show_if: "instance.env.rabbitmqEnabled"
+    group: "Advanced Settings"
+
+  - variable: instance.networkPolicy.rabbitmq.namespace
+    label: "RabbitMQ Namespace (network policy)"
+    description: "Namespace of the RabbitMQ broker pods (where rabbitmqHost's service points). The Zope pods may reach any pod of it on the RabbitMQ port. Empty: the release namespace."
+    type: string
+    default: ""
     show_if: "instance.env.rabbitmqEnabled"
     group: "Advanced Settings"
 

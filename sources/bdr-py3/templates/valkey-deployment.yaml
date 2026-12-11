@@ -58,15 +58,18 @@ spec:
             {{- toYaml .Values.valkey.readinessProbe | nindent 12 }}
           resources:
             {{- toYaml .Values.valkey.resources | nindent 12 }}
-          {{- if .Values.valkey.persistence.enabled }}
+          # /data: the persistence volume, else an emptyDir (the root
+          # filesystem is read-only)
           volumeMounts:
             - name: valkey-data
               mountPath: /data
-          {{- end }}
-      {{- if .Values.valkey.persistence.enabled }}
       volumes:
         - name: valkey-data
+          {{- if .Values.valkey.persistence.enabled }}
           persistentVolumeClaim:
             claimName: {{ include "appl.fullname" . }}-valkey-data
-      {{- end }}
+          {{- else }}
+          emptyDir:
+            sizeLimit: {{ .Values.valkey.persistence.size | default "1Gi" }}
+          {{- end }}
 {{- end }}

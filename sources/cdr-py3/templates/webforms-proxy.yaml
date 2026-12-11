@@ -77,7 +77,13 @@ spec:
     spec:
       # nginx needs nothing from the Kubernetes API
       automountServiceAccountToken: false
+      # The image's nginx user. Listening on 8080 needs no privilege; the
+      # "user" directive of nginx.conf only logs a warning when not root.
       securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
         seccompProfile:
           type: RuntimeDefault
       {{- with .affinity }}
@@ -90,23 +96,28 @@ spec:
       {{- end }}
       containers:
         - name: nginx
-          image: nginx:1.31.10-alpine
-          # the master runs as root: it only needs to chown its cache
-          # directories and to switch the workers to the nginx user
+          image: nginx:1.31.11-alpine
           securityContext:
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            privileged: false
             allowPrivilegeEscalation: false
             capabilities:
               drop:
                 - ALL
-              add:
-                - CHOWN
-                - SETUID
-                - SETGID
           ports:
             - containerPort: 8080
           volumeMounts:
             - name: config
               mountPath: /etc/nginx/conf.d
+            # the *_temp directories nginx creates at start
+            - name: cache
+              mountPath: /var/cache/nginx
+            # nginx.conf's "pid /run/nginx.pid" (/var/run links to /run)
+            - name: run
+              mountPath: /run
+            - name: tmp
+              mountPath: /tmp
           resources:
             requests:
               memory: 32Mi
@@ -127,6 +138,16 @@ spec:
         - name: config
           configMap:
             name: {{ $proxyName }}-config
+        - name: cache
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: run
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
 ---
 apiVersion: v1
 kind: Service
@@ -145,7 +166,7 @@ spec:
     app.kubernetes.io/instance: {{ $.Release.Name }}
     app.kubernetes.io/component: {{ $wfName }}-proxy
 ---
-{{- if or $.Values.webformsNetworkPolicy.enabled $.Values.defaultNetworkPolicyDeny.enabled }}
+{{- if $.Values.webformsNetworkPolicy.enabled }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -163,34 +184,41 @@ spec:
   - Ingress
   - Egress
 
+  {{- with $.Values.webformsNetworkPolicy.ingressFrom }}
   ingress:
-    # From any source, on its port only: the ingress controllers and gateways
-    # may run in other namespaces, with other labels, or on the host network.
-    - ports:
+    # The ingress controllers and the Gateway API implementation
+    # (webformsNetworkPolicy.ingressFrom), on its port only
+    - from:
+        {{- toYaml . | nindent 8 }}
+      ports:
         - protocol: TCP
           port: 8080
+  {{- else }}
+  ingress: []
+  {{- end }}
 
   egress:
+    # Cluster DNS: any pod of kube-system, the labels of the DNS pods differ
+    # between distributions
     - to:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: kube-system
-          podSelector:
-            matchExpressions:
-              - key: k8s-app
-                operator: In
-                values:
-                  - kube-dns
-                  - coredns
       ports:
         - protocol: UDP
           port: 53
         - protocol: TCP
           port: 53
-    # The upstream host, over HTTPS
+    # The upstream host, over HTTPS. A NetworkPolicy cannot name a host, so
+    # anywhere outside the cluster (global.clusterCidrs
+    # excepted)
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
+            {{- with (include "appl.ipBlockExcept" (dict "cidr" "0.0.0.0/0" "clusterCidrs" (($.Values.global).clusterCidrs | default list)) | fromJsonArray) }}
+            except:
+              {{- toYaml . | nindent 14 }}
+            {{- end }}
       ports:
         - protocol: TCP
           port: 443

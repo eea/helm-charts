@@ -77,7 +77,11 @@ spec:
     spec:
       # nginx needs nothing from the Kubernetes API
       automountServiceAccountToken: false
+      # The image's nginx user (101:101): no root master, so no capabilities
       securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
         seccompProfile:
           type: RuntimeDefault
       {{- with .affinity }}
@@ -90,23 +94,31 @@ spec:
       {{- end }}
       containers:
         - name: nginx
-          image: nginx:1.31.10-alpine
-          # the master runs as root: it only needs to chown its cache
-          # directories and to switch the workers to the nginx user
+          image: nginx:1.31.11-alpine
+          # Listens on 8080 (no privileged port). nginx writes only its
+          # pid file (/var/run), its temp files (/var/cache/nginx) and /tmp,
+          # all emptyDirs; its "user" directive is ignored when not root.
           securityContext:
+            runAsNonRoot: true
+            runAsUser: 101
+            runAsGroup: 101
+            readOnlyRootFilesystem: true
+            privileged: false
             allowPrivilegeEscalation: false
             capabilities:
               drop:
                 - ALL
-              add:
-                - CHOWN
-                - SETUID
-                - SETGID
           ports:
             - containerPort: 8080
           volumeMounts:
             - name: config
               mountPath: /etc/nginx/conf.d
+            - name: cache
+              mountPath: /var/cache/nginx
+            - name: run
+              mountPath: /var/run
+            - name: tmp
+              mountPath: /tmp
           resources:
             requests:
               memory: 32Mi
@@ -127,6 +139,16 @@ spec:
         - name: config
           configMap:
             name: {{ $proxyName }}-config
+        - name: cache
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: run
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
 ---
 apiVersion: v1
 kind: Service
@@ -145,7 +167,7 @@ spec:
     app.kubernetes.io/instance: {{ $.Release.Name }}
     app.kubernetes.io/component: {{ $wfName }}-proxy
 ---
-{{- if or $.Values.webformsNetworkPolicy.enabled $.Values.defaultNetworkPolicyDeny.enabled }}
+{{- if $.Values.webformsNetworkPolicy.enabled }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -164,33 +186,22 @@ spec:
   - Egress
 
   ingress:
-    # From any source, on its port only: the ingress controllers and gateways
-    # may run in other namespaces, with other labels, or on the host network.
-    - ports:
+    {{- with $.Values.webformsNetworkPolicy.ingressFrom }}
+    # On its port, from the ingress controllers and gateways only
+    # (webformsNetworkPolicy.ingressFrom)
+    - from:
+        {{- toYaml . | nindent 8 }}
+      ports:
         - protocol: TCP
           port: 8080
+    {{- end }}
 
   egress:
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: kube-system
-          podSelector:
-            matchExpressions:
-              - key: k8s-app
-                operator: In
-                values:
-                  - kube-dns
-                  - coredns
-      ports:
-        - protocol: UDP
-          port: 53
-        - protocol: TCP
-          port: 53
-    # The upstream host, over HTTPS
+    {{- include "appl.dnsEgressRule" $ | nindent 4 }}
+    # The upstream host, over HTTPS, outside the cluster
     - to:
         - ipBlock:
-            cidr: 0.0.0.0/0
+            {{- include "appl.ipBlock" (dict "cidr" "0.0.0.0/0" "clusterCidrs" (($.Values.global).clusterCidrs | default list)) | nindent 12 }}
       ports:
         - protocol: TCP
           port: 443

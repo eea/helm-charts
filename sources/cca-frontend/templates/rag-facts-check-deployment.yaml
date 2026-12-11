@@ -25,10 +25,19 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.ragFactsCheck.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
       - name: rag-facts-check
         image: "{{ .Values.ragFactsCheck.image.repository }}:{{ .Values.ragFactsCheck.image.tag }}"
         imagePullPolicy: {{ .Values.ragFactsCheck.image.pullPolicy }}
+        {{- with .Values.ragFactsCheck.securityContext }}
+        securityContext:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
         {{- $sec := default .Values.secrets.existingSecret .Values.ragFactsCheck.existingSecret }}
         {{- if $sec }}
         envFrom:
@@ -38,6 +47,10 @@ spec:
         env:
         - name: TZ
           value: "{{ .Values.timezone }}"
+        - name: HOME
+          value: "/tmp"
+        - name: TMPDIR
+          value: "/tmp"
         {{- range $key, $value := .Values.ragFactsCheck.environment }}
         {{- if $value }}
         - name: {{ $key }}
@@ -64,8 +77,14 @@ spec:
           {{- toYaml .Values.ragFactsCheck.readinessProbe | nindent 10 }}
         {{- end }}
 
+        volumeMounts:
+          - name: tmp
+            mountPath: /tmp
         resources:
           {{- toYaml .Values.ragFactsCheck.resources | nindent 10 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
 
       {{- with .Values.ragFactsCheck.nodeSelector }}
       nodeSelector:

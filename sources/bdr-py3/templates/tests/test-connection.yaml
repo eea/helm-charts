@@ -4,12 +4,30 @@ metadata:
   name: "{{ include "appl.fullname" . }}-test-connection"
   labels:
     {{- include "appl.labels" . | nindent 4 }}
+    # Not admitted by the instance NetworkPolicy unless "test" is added to
+    # instance.networkPolicy.allowedComponents
+    app.kubernetes.io/component: test
   annotations:
     "helm.sh/hook": test
 spec:
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    seccompProfile:
+      type: RuntimeDefault
   containers:
     - name: wget
       image: busybox:1.38.0
       command: ['wget']
-      args: ['{{ include "appl.fullname" . }}-instance:{{ .Values.instance.port }}']
+      # -O-: the page goes to stdout, nothing is written to the read-only filesystem
+      args: ['-O-', '-q', '{{ include "appl.fullname" . }}-instance:{{ .Values.instance.port }}']
+      securityContext:
+        readOnlyRootFilesystem: true
+        privileged: false
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
   restartPolicy: Never

@@ -24,15 +24,28 @@ spec:
   jobTemplate:
     spec:
       template:
+        metadata:
+          labels:
+            {{- include "appl.selectorLabels" . | nindent 12 }}
+            component: detect-broken-links
         spec:
           {{- with .Values.imagePullSecrets }}
           imagePullSecrets:
             {{- toYaml . | nindent 12 }}
           {{- end }}
           serviceAccountName: {{ include "appl.serviceAccountName" . }}
+          automountServiceAccountToken: false
+          {{- with .Values.detectBrokenLinks.podSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           containers:
             - name: detect-broken-links
               image: "{{ .Values.detectBrokenLinks.image.repository }}:{{ .Values.detectBrokenLinks.image.tag }}"
+              {{- with .Values.detectBrokenLinks.securityContext }}
+              securityContext:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
               command:
                 - /bin/sh
                 - -c

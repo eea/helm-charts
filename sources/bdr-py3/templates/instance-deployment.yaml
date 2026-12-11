@@ -37,6 +37,9 @@ spec:
         {{- else }}
         checksum/instance-env-secret: {{ include (print $.Template.BasePath "/instance-env-secret.yaml") . | sha256sum }}
         {{- end }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: zope
@@ -51,21 +54,8 @@ spec:
       securityContext:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- if and .Values.instance.env.blobStorageCacheVolumeEnabled (not $sharedBlobs) }}
-      initContainers:
-      - name: init-blobstorage
-        image: busybox:1.38.0
-        command:
-          [
-            "sh",
-            "-c",
-            "mkdir -p /blobstorage && chown -R 1000:1000 /blobstorage",
-          ]
-        volumeMounts:
-        - name: blobstorage
-          mountPath: /blobstorage
-          subPath: blobstorage
-      {{- end }}
+      {{- /* No root init container: the blob cache emptyDir is mounted as is,
+      and an emptyDir is writable by every user */}}
       containers:
       - name: {{ include "appl.fullname" . }}
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
@@ -96,9 +86,10 @@ spec:
             name: zeo-storage
             subPath: blobstorage
         {{- else if .Values.instance.env.blobStorageCacheVolumeEnabled }}
+          # the emptyDir itself (writable by every user), not a subPath that
+          # the kubelet would create owned by root
           - mountPath: /opt/zope/var/blobstorage
             name: blobstorage
-            subPath: blobstorage
         {{- end }}
           - mountPath: /sessions
             name: {{ include "appl.fullname" . }}-sessions-storage

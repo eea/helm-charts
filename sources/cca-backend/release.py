@@ -123,13 +123,21 @@ def outside_changes() -> list[str]:
     return out
 
 
-def check_for_secrets() -> list[str]:
+def check_for_secrets(allow: list[str]) -> list[str]:
     diff = git("diff", "--", str(REL_CHART))
     hits = []
+    exempt = []
     for line in diff.splitlines():
         for pattern, label in SECRET_PATTERNS:
             if re.search(pattern, line):
+                if any(a in line for a in allow):
+                    exempt.append(line.strip()[:120])
+                    continue
                 hits.append(f"{label}: {line.strip()[:120]}")
+    if exempt:
+        print("  secret guard: %d line(s) exempted by --allow-secret:" % len(exempt))
+        for e in exempt:
+            print(f"    ~ {e}")
     return hits
 
 
@@ -220,6 +228,10 @@ def main() -> int:
     p.add_argument("--no-pull", action="store_true", help="skip git pull --ff-only")
     p.add_argument("--skip-deps", action="store_true", help="skip helm dependency update")
     p.add_argument("--skip-secret-check", action="store_true")
+    p.add_argument("--allow-secret", action="append", default=[], metavar="SUBSTRING",
+                   help="exempt diff lines containing SUBSTRING from the secret guard "
+                        "(for key names that look like credentials, e.g. mtpPassSecretKey); "
+                        "repeatable, and every exemption is echoed")
     p.add_argument("--allow-untouched", action="store_true",
                    help="proceed even if the chart has no changes (re-release)")
     args = p.parse_args()
@@ -269,7 +281,7 @@ def main() -> int:
         raise ReleaseError(f"invalid version {new_version!r}")
 
     if not args.skip_secret_check:
-        hits = check_for_secrets()
+        hits = check_for_secrets(args.allow_secret)
         if hits:
             print("\n  possible secrets in the staged diff:")
             for h in hits:

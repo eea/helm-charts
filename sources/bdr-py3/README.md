@@ -6,11 +6,16 @@ The chart runs the `eeacms/reportek-bdr` image (Zope 6 on Python 3), with a ZEO 
 
 ## Network Security Policies
 
-This Helm chart deploys Kubernetes Network Policies to enhance the security of the BDR application. Several are on by default (see below); with `defaultNetworkPolicyDeny.enabled: true` every pod is denied by default and these policies enforce a **whitelist** approach, meaning that network traffic is only allowed if explicitly permitted. Policies cannot use hostnames: outside services are allowed by IP range (`ipBlock`) and port.
+This Helm chart deploys Kubernetes Network Policies to enhance the security of the BDR application. Every workload has its own policy, on by default (see below), restricting both its ingress and its egress: network traffic is only allowed if explicitly permitted. Policies cannot use hostnames: outside services are allowed by IP range (`ipBlock`) and port.
 
 **Key Network Policy Configurations:**
 
-*   **Instance Pod Egress (`instance.networkPolicy` in `values.yaml`):** on by default. Applies to the Zope instance and cron pods. Built-in rules cover DNS, ZEO, the local converters, ClamAV, Valkey, memcached, the in-release LDAP and the registries; `instance.networkPolicy.egress` adds the rest (RabbitMQ, Sentry, Graylog, ...). A list set in an environment's values replaces the chart's default list instead of adding to it, so repeat any default rule you still need. You can configure egress rules in two ways:
+*   **Instance Pods (`instance.networkPolicy` in `values.yaml`):** on by default. Applies to the Zope instances only (the cron jobs have their own policies, below).
+    *   Ingress: only on the Zope port, from the pods of the release whose `app.kubernetes.io/component` is listed in `instance.networkPolicy.allowedComponents` (default: `apache`, `bdr-registry`, `bdr-registry-notifications`, `european-cache-registry`); more rules in `instance.networkPolicy.additionalIngress`. The `helm test` pods (labelled `app.kubernetes.io/component: test`) are admitted by no policy: to run `helm test`, add `test` to `instance.networkPolicy.allowedComponents` and to the `networkPolicy.allowedComponents` of `zeoserver`, `local-converters`, `clamav` and `ldap` (and `apache.networkPolicy.ingressFrom`, as a podSelector).
+    *   Egress: built-in rules cover DNS (any pod of `kube-system`, by namespace only), ZEO, the local converters, ClamAV, Valkey, memcached, the in-release LDAP, the registries and Postfix (25), plus RabbitMQ: any pod of the namespace `instance.networkPolicy.rabbitmq.namespace` (empty: the release namespace) on `instance.env.rabbitmqPort`, when `instance.env.rabbitmqEnabled`. `instance.networkPolicy.egress` adds the rest (default: 443 and 80 outside the cluster, for XMLCONV, UNS, ROD, DD, Sentry, ...).
+    *   `global.clusterCidrs` (shared with the subcharts, rn-apache included; default `10.42.0.0/16`, `10.43.0.0/16`, `169.254.0.0/16`: RKE2's pod and service networks and link-local addresses) is added to the `except` list of every `ipBlock` in `ipBlockRules` and `rawRules` whose range contains it, so `0.0.0.0/0` means "outside the cluster". The webforms proxies and the sync jobs' extra egress use it too.
+
+    A list set in an environment's values replaces the chart's default list instead of adding to it, so repeat any default rule you still need. You can configure egress rules in two ways:
 
     1. Using `ipBlockRules`: Define IP-based rules with specific ports for each CIDR block:
     ```yaml
@@ -56,15 +61,20 @@ This Helm chart deploys Kubernetes Network Policies to enhance the security of t
 
 
 
-*   **Default Deny Policies:** The chart includes deny Network Policies (`netsecpol-ingress-default.yaml` and `netsecpol-egress-default.yaml`) that, when enabled with `defaultNetworkPolicyDeny.enabled: true`, block all ingress and egress traffic unless overridden by more specific policies. This ensures a secure starting point and encourages explicit definition of allowed traffic.
+*   **Cron jobs (`cron.networkPolicy`):** on by default; one policy per kind of job, rendered with the jobs, none accepting connections. zeopack (component `cron-zeopack`): out to DNS and ZEO only. Sessions cleanup (`cron-sessions-cleanup`): no traffic at all (it only deletes files on the sessions volume). Sync jobs (`cron-sync`): out to DNS and `cron.networkPolicy.syncTargets` (default: `european-cache-registry` on 5000, `bdr-registry-notifications` on 12301, the services their `syncURL`s point at), plus `cron.networkPolicy.syncAdditionalEgress`. No cron job runs Zope code, so `cron` is not among the components this chart admits to ZEO, the converters and ClamAV.
 
-*   **Valkey and memcached (`valkey.networkPolicy`, `memcached.networkPolicy`):** on by default, and always on under default-deny. Neither has authentication, so only the Zope instance and cron pods of the release may connect (plus the registry notifications for Valkey). Add other sources with `extraFrom` (a list of NetworkPolicy peers).
 
-*   **Webforms proxy (`webformsNetworkPolicy.enabled`):** on by default, and always on under default-deny. Ingress from any source on the proxy port (ingress controllers and gateways may live in other namespaces or on the host network); egress only to DNS and HTTPS. With `upstream.sslVerify: true` nginx verifies the upstream certificate against the public CA bundle.
+*   **Valkey and memcached (`valkey.networkPolicy`, `memcached.networkPolicy`):** on by default. Neither has authentication, so only the Zope instances of the release may connect (plus the registry notifications for Valkey); no egress. Add other sources with `extraFrom` (a list of NetworkPolicy peers).
 
-*   **ClamAV (`clamav.networkPolicy.nodeCidr: ""`):** the subchart's policy admits only this namespace; the subchart default would also admit 10.0.0.0/8, i.e. every pod in the cluster.
+*   **Webforms proxy (`webformsNetworkPolicy`):** on by default. Ingress on the proxy port from `webformsNetworkPolicy.ingressFrom` only (default: the `kube-system` namespace, RKE2's ingress-nginx, and `traefik-system`, the Traefik gateway); egress only to DNS and HTTPS outside the cluster (`global.clusterCidrs` excepted). With `upstream.sslVerify: true` nginx verifies the upstream certificate against the public CA bundle.
 
-*   **LDAP and PostgreSQL:** the `ldap` subchart's policy is on (`ldap.networkPolicy.enabled`) and admits this namespace on 389/636. PostgreSQL admits only the registry pods on 5432 (`postgresql.primary.networkPolicy`).
+*   **Apache (`apache.networkPolicy`):** on by default. Port 80 is admitted from `apache.networkPolicy.ingressFrom`, set here to the `kube-system` and `traefik-system` namespaces (the subchart's default admits no one), and lets Apache out to DNS, Zope, the registries and HTTPS outside the cluster; `additionalEgress` adds HTTP outside the cluster for the webforms upstreams. A proxied mailtrap (`apache.mailtrap`, `service: <release>-postfix-mailtrap`) needs a rule to the Postfix pods on 80.
+
+*   **ZEO, local converters, ClamAV:** the subcharts' policies admit the `networkPolicy.allowedComponents` this chart sets for them (ZEO: `zope`, `cron-zeopack`; the local converters and ClamAV: `zope`). The subcharts' own default admits no one. `clamav.networkPolicy.nodeCidr` stays empty: 10.0.0.0/8 would admit every pod in the cluster.
+
+*   **LDAP and PostgreSQL:** the `ldap` subchart's policy is on (`ldap.networkPolicy.enabled`) and admits its `networkPolicy.allowedComponents` (`zope`, `bdr-registry`, `bdr-registry-notifications`) on 389/636; out: DNS and 636 (the sync). PostgreSQL admits only the registry pods on 5432 (`postgresql.primary.networkPolicy`), and its egress is limited to DNS (`allowExternalEgress: false`).
+
+*   **Postfix:** the bundled chart's policy admits every pod of the namespace on 25 (in `dryrun` with `mailtrap.httpenabled`, also port 80 from any source); the chart has no setting to narrow it. Outside `dryrun` it restricts egress to the relay port and DNS when `mtpPort` is set; in `dryrun`, `templates/postfix-netsecpol.yaml` restricts egress to DNS. The mailtrap UI is the `<fullname>-mailtrap` service (port 80).
 
 **Modifying Network Policies:**
 
@@ -86,11 +96,11 @@ clients read blobs directly off the shared filesystem instead of streaming.
 
 ```yaml
 zeoserver:
-  accessMode: ReadWriteMany              # default ReadWriteOnce; must be RWX
+  accessMode: ReadWriteMany              # rn-zeoserver default: ReadWriteOnce; must be RWX
 
 instance:
   env:
-    zeoSharedBlobDir: "on"               # default "off"
+    zeoSharedBlobDir: "on"               # image default: "off"
     blobStorageCacheVolumeEnabled: false # mutually exclusive with shared mode
 ```
 
@@ -120,17 +130,29 @@ If you're deploying for the first time:
 
 - `podSecurityContext` / `securityContext` apply to the Zope instances and the
   cron jobs: RuntimeDefault seccomp, non-root 1000:1000 (the image user
-  `zope-www`), no privilege escalation, all capabilities dropped. The
-  instances' init container, which chowns the blob cache, still runs as root.
+  `zope-www`), no privilege escalation, all capabilities dropped. No fsGroup
+  (the kubelet would change the group of every file on the volumes): the blob
+  cache emptyDir is mounted as is, writable by every user, so there is no root
+  init container. The cron containers also have
+  a read-only root filesystem (a `/tmp` emptyDir); the Zope container does not
+  (its entrypoint edits `/opt/zope/etc` and Zope compiles translations into the
+  image).
 - Valkey runs as 999:1000 and memcached as 11211, with the same restrictions
   (`valkey.securityContext`, `memcached.securityContext`). With
   `valkey.persistence.enabled` the Valkey Deployment uses the `Recreate`
   strategy, so the old pod releases its ReadWriteOnce volume before the new
   one starts; sessions are kept, but Valkey is unreachable while it restarts.
   Without persistence a restart drops all sessions (users log in again).
-- The webforms proxy's nginx master runs as root with only CHOWN, SETUID and
-  SETGID; its workers run as `nginx`.
-- None of these pods mount a service account token.
+- The webforms proxy's nginx runs as the image's `nginx` user (101:101) with
+  no capabilities and a read-only root filesystem (emptyDirs on
+  `/var/cache/nginx`, `/var/run` and `/tmp`).
+- Postfix (bundled chart) starts as root: it gets RuntimeDefault seccomp and
+  no privilege escalation (`postfix.podSecurityContext` /
+  `postfix.securityContext`), and keeps its capabilities. Its chart (3.3.1+)
+  mounts no service account token.
+- None of the other in-scope pods mount a service account token. The registry
+  charts (out of scope) still do: the notifications Deployments through their
+  own ServiceAccounts, the European registry through `default`.
 
 ## LDAP cache (memcached)
 
@@ -148,6 +170,68 @@ instance:
 ```
 
 When `ldapMemcachedServers` is empty the env var is omitted entirely.
+
+## Values files and secrets
+
+Each environment is deployed with two values files, on top of this chart's
+`values.yaml` (which Helm loads by itself):
+
+- `values-<env>.yaml`: the environment's settings (hostnames, resources,
+  RabbitMQ namespace, the `synccronjobs` list, ...). No credentials.
+- `values-<env>-secrets.yaml`: the credentials only, kept out of version control
+  and readable only by its owner (`chmod 600`).
+
+Both are required, the secrets file last so that its values win:
+
+```sh
+helm upgrade --install <release> ./bdr-py3 -n <namespace> \
+  -f values-<env>.yaml -f values-<env>-secrets.yaml
+```
+
+The secrets file holds the values below (each can instead come from an existing
+Secret, see "Secret handling"):
+
+```yaml
+instance:
+  env:
+    sessionSecret: "..."        # required unless instance.existingSecret
+    rabbitmqPass: "..."
+    sentryDSN: "..."
+postgresql:
+  auth:
+    postgresPassword: "..."     # or postgresql.auth.existingSecret
+    password: "..."
+postfix:
+  mtpPass: "..."                # relay password (not in dryrun); or postfix.mtpPassExistingSecret
+  mailtrap:
+    mtPasswd: "..."             # mailtrap UI password (dryrun environments)
+ldap:
+  rootPW: "..."
+  bdrrootPW: "..."
+  syncPW: "..."
+apache:
+  adminAuth:
+    htpasswd: "..."             # or apache.adminAuth.existingSecret
+registries:                     # with createSecret: true (the default)
+  bdrRegistry:
+    secrets: {secretKey: "...", authLdapBindPassword: "...", bdrApiAuthPassword: "...", databasesPassword: "...", ldapEditPassword: "...", sentryDsn: "..."}
+  notifications:
+    secrets: {secretKey: "...", bdrApiPassword: "...", bdrRegistryToken: "...", databasesPassword: "...", ecrRegistryToken: "...", notificationsToken: "...", sentryDsn: "..."}
+  europeanRegistry:
+    secrets: {apiPassword: "...", apiToken: "...", bdrApiKey: "...", bdrEndpointPassword: "...", dbPass: "...", sentryDsn: "...", stocksApiToken: "..."}
+cron:
+  syncTokens:                   # by tokenSecretKey, or cron.tokenSecretName
+    sync-fgases: "..."
+```
+
+Deployed without the secrets file, rendering fails on the required values
+(`instance.env.sessionSecret`, the registries' `secretKey`, and `htpasswd` or a
+token when admin paths or sync jobs are enabled); the other credentials would
+silently be empty. Always pass the secrets file.
+
+Keep only maps in the secrets file. Helm merges maps across values files but
+replaces lists: that is why the sync jobs' tokens go in the `cron.syncTokens`
+map, while the `synccronjobs` list stays in `values-<env>.yaml` without tokens.
 
 ## Secret handling
 
@@ -181,7 +265,10 @@ and `users` (Traefik) keys, or a deploy-time `htpasswd` value.
 When `cron.tokenSecretName` is empty, the chart renders
 `templates/cron-sync-secret.yaml` as the `bdr-py3-sync-tokens` Secret in the
 release namespace. Each enabled job contributes its `token` under the key set
-by `tokenSecretKey`:
+by `tokenSecretKey`. The token can also be given in `cron.syncTokens`, keyed by
+`tokenSecretKey`: a map, so the tokens can be kept in a separate secrets values
+file while the `synccronjobs` list (which Helm does not merge across files)
+stays in the environment's values file:
 
 ```yaml
 cron:
@@ -192,7 +279,7 @@ synccronjobs:
     enabled: true
     schedule: "2-59/5 * * * *"
     tokenSecretKey: sync-fgases
-    token: "" # inject at deployment time; never commit a production token
+    token: "" # or cron.syncTokens.sync-fgases; never commit a production token
     syncURL: https://example.invalid/sync
     backoffLimit: 1
     resources:
@@ -212,6 +299,9 @@ schedule deadlines prevent a hung job from blocking future executions under
 `concurrencyPolicy: Forbid`.
 
 ## Releases
+
+### Version 1.1.0 - 11 December 2026
+- Hardening: ingress only from the pods that need it (subcharts get allowedComponents/ingressFrom), egress limited with global.clusterCidrs excluded, DNS to any kube-system pod, RabbitMQ by namespace (instance.networkPolicy.rabbitmq.namespace), Zope to postfix :25, per-cron policies and read-only roots (zeopack, sessions-cleanup, sync), sync job tokens can come from cron.syncTokens, runAsNonRoot and read-only root for memcached/valkey/webforms (nginx 1.31.11, uid 101), no root init container, postfix 3.3.2 (no token, dryrun egress DNS only), Graylog, mailTrap and defaultNetworkPolicyDeny removed, subcharts rn-zeoserver 0.3.3, rn-local-converters 0.1.17, rn-clamav 1.0.3, rn-bdr-ldap 0.1.6, rn-apache 0.3.4 [Olimpiu Rob - [`f0b452560`](https://github.com/eea/helm-charts/commit/f0b452560b746a0edd27268016dc66063ca75336)]
 
 ### Version 1.0.0 - 10 December 2026
 - Security hardening: CSP added not set, REPORTEK_SITE_URL, clamavFailMode closed, required registry SECRET_KEYs, non-root pods without SA tokens, instance egress and tighter network policies, webforms TLS verify; bumped rn-zeoserver 0.3.1, rn-clamav 1.0.1, rn-local-converters 0.1.15, rn-bdr-ldap 0.1.4, rn-bdr-registry 0.2.2, rn-bdr-registry-notifications 0.2.3, rn-apache 0.3.2 [Olimpiu Rob - [`629cc4047`](https://github.com/eea/helm-charts/commit/629cc4047da6af6eda1f55adeee2574174e6ff09)]

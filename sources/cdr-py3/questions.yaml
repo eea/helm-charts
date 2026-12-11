@@ -112,7 +112,7 @@ questions:
   - variable: local-converters.autoscaling.enabled
     label: "Enable Autoscaling for Local Converters"
     type: boolean
-    default: true
+    default: false
     group: "Core components"
     show_subquestion_if: true
     subquestions:
@@ -154,7 +154,7 @@ questions:
   - variable: clamav.resources.limits.cpu
     label: "ClamAV CPU Limit"
     type: string
-    default: "300m"
+    default: "1"
     group: "Core components"
 
   - variable: clamav.autoscaling.enabled
@@ -281,7 +281,7 @@ questions:
   - variable: cronautocleanup.schedule
     label: "Cron auto cleanup Schedule"
     type: string
-    default: "45 3 * * *"
+    default: "0 0 1 */3 *"
     show_if: "cronautocleanup.enabled"
     group: "Cron jobs"
 
@@ -301,14 +301,14 @@ questions:
   - variable: cronautofallin.env.scheduleStart
     label: "Cron auto fallin Schedule Start"
     type: string
-    default: "2019-11-04"
+    default: ""
     show_if: "cronautofallin.enabled"
     group: "Cron jobs"
 
   - variable: cronautofallin.env.schedulePeriod
     label: "Cron auto fallin Schedule Period"
     type: string
-    default: "yearly"
+    default: ""
     show_if: "cronautofallin.enabled"
     group: "Cron jobs"
 
@@ -546,18 +546,6 @@ questions:
     default: "production"
     group: "Advanced Settings"
 
-  - variable: instance.env.graylog
-    label: "Graylog"
-    type: string
-    default: ""
-    group: "Advanced Settings"
-
-  - variable: instance.env.graylogFacility
-    label: "Graylog Facility"
-    type: string
-    default: ""
-    group: "Advanced Settings"
-
   - variable: instance.env.rabbitmqEnabled
     label: "Enable RabbitMQ"
     type: boolean
@@ -567,14 +555,14 @@ questions:
   - variable: instance.env.rabbitmqHost
     label: "RabbitMQ Host"
     type: string
-    default: "rabbitmq"
+    default: ""
     show_if: "instance.env.rabbitmqEnabled"
     group: "Advanced Settings"
 
   - variable: instance.env.rabbitmqUser
     label: "RabbitMQ User"
     type: string
-    default: "guest"
+    default: ""
     show_if: "instance.env.rabbitmqEnabled"
     group: "Advanced Settings"
 
@@ -589,6 +577,14 @@ questions:
     label: "RabbitMQ Port"
     type: string
     default: "5672"
+    show_if: "instance.env.rabbitmqEnabled"
+    group: "Advanced Settings"
+
+  - variable: instance.networkPolicy.rabbitmq.namespace
+    label: "RabbitMQ Namespace (network policy)"
+    description: "Namespace of the RabbitMQ broker pods (where rabbitmqHost's service points). The Zope pods may reach any pod of it on the RabbitMQ port. Empty: the release namespace."
+    type: string
+    default: ""
     show_if: "instance.env.rabbitmqEnabled"
     group: "Advanced Settings"
 

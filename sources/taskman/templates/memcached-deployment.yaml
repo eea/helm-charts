@@ -27,7 +27,7 @@ spec:
 
       containers:
       - name: memcached
-        image: memcached:1.6.31-alpine
+        image: memcached:1.6.46-alpine
         args:
         - -m
         - "{{ .Values.memcached.cache_size_m }}"
@@ -63,6 +63,8 @@ spec:
 
         resources:
           {{- toYaml .Values.memcached.resources | nindent 10 }}
+        securityContext:
+          {{- toYaml .Values.memcached.securityContext | nindent 10 }}
 
       {{- with .Values.memcached.nodeSelector }}
       nodeSelector:

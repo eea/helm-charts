@@ -16,7 +16,9 @@ spec:
         metadata:
           labels:
             {{- include "appl.selectorLabels" . | nindent 12 }}
-            app.kubernetes.io/component: cron
+            # not "cron": it runs no Zope code and only talks to ZEO, see
+            # cron-zeopack-netsecpol.yaml
+            app.kubernetes.io/component: cron-zeopack
         spec:
           {{- with .Values.imagePullSecrets }}
           imagePullSecrets:
@@ -35,24 +37,26 @@ spec:
             {{- $repository := .Values.cronzeopack.repository | default .Values.zeoserver.image.repository }}
             {{- $tag := .Values.cronzeopack.tag | default .Values.zeoserver.image.tag | default .Subcharts.zeoserver.Chart.AppVersion }}
             image: "{{ $repository }}:{{ $tag }}"
-            {{- with .Values.securityContext }}
+            # zeopack only opens a client connection to ZEO: nothing to write
+            # but temporary files
             securityContext:
-              {{- toYaml . | nindent 14 }}
-            {{- end }}
+              {{- toYaml (merge (dict "readOnlyRootFilesystem" true) (.Values.securityContext | default dict)) | nindent 14 }}
             imagePullPolicy: {{ .Values.image.pullPolicy }}
             resources:
               {{- toYaml .Values.cronzeopack.resources | nindent 14 }}
             command:
             - '/bin/sh'
             args: ["-c", "$(PACK_REQUEST)"]
-            envFrom:
-            - configMapRef:
-                name: {{ include "appl.fullname" . }}-instance-env
-            - secretRef:
-                name: {{ include "appl.fullname" . }}-instance-env
             env:
             - name: PACK_REQUEST
               value: 'zeopack -h {{ include "appl.fullname" . }}-zeoserver -p {{ .Values.zeoserver.port | default 8100 }} -d 7 && echo "Successfully called pack"'
+            volumeMounts:
+              - mountPath: /tmp
+                name: tmp
           restartPolicy: Never
+          volumes:
+            - name: tmp
+              emptyDir:
+                sizeLimit: 64Mi
 
 {{- end }}

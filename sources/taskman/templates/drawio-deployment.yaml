@@ -27,7 +27,7 @@ spec:
 
       containers:
       - name: drawio
-        image: eeacms/redmine-drawio-alpine:26.2.8
+        image: jgraph/drawio:32.8.3
         env:
         - name: TZ
           value: "{{ .Values.timezone }}"
@@ -46,6 +46,8 @@ spec:
 
         resources:
           {{- toYaml .Values.drawio.resources | nindent 10 }}
+        securityContext:
+          {{- toYaml .Values.drawio.securityContext | nindent 10 }}
 
       {{- with .Values.drawio.nodeSelector }}
       nodeSelector:

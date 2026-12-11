@@ -24,6 +24,7 @@ serviceAccount:
 podAnnotations: {}
 
 podSecurityContext:
+  runAsNonRoot: true
   fsGroup: 1000
   fsGroupChangePolicy: "OnRootMismatch"
   seccompProfile:
@@ -32,10 +33,14 @@ podSecurityContext:
 # The image runs as the zeo user (1000:1000) and its entrypoint creates
 # /data/filestorage and /data/blobstorage itself. Numeric IDs are needed for
 # runAsNonRoot to be checked against the image's named user.
+# The root filesystem is read-only: the entrypoint writes zeo.conf to
+# /opt/zeo/etc and runzeo its socket to /opt/zeo/var, both emptyDirs
 securityContext:
   runAsNonRoot: true
   runAsUser: 1000
   runAsGroup: 1000
+  readOnlyRootFilesystem: true
+  privileged: false
   allowPrivilegeEscalation: false
   capabilities:
     drop:
@@ -65,7 +70,10 @@ zeoPackKeepOld: true
 networkPolicy:
   # -- Enable network policy
   enabled: true
-  # -- Extra ingress rules, appended to the same-namespace rule on 8100
+  # -- Components (app.kubernetes.io/component) of the pods of the same release
+  # allowed in on 8100 (ex: [zope]). Empty: no one; the parent chart sets it.
+  allowedComponents: []
+  # -- Extra ingress rules
   additionalIngress: []
   # -- Egress rules; ZEO needs none, so egress is denied by default
   additionalEgress: []

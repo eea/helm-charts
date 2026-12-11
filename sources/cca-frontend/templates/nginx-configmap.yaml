@@ -1,3 +1,15 @@
+{{- /*
+nginx runs as an unprivileged user (see nginx.securityContext), so it cannot
+bind a privileged port and must not write to its own root filesystem. The port
+is therefore a value, and the main nginx.conf is owned by the chart rather than
+inherited from the image - it moves the pid file and every temp path onto paths
+that are either a port >1024 or a mounted emptyDir.
+*/}}
+{{- $port := int (default 8080 .Values.nginx.port) -}}
+{{- $sc := (.Values.nginx.securityContext | default dict) -}}
+{{- if and (eq (default false $sc.runAsNonRoot) true) (lt $port 1024) }}
+{{- fail "nginx.port must be >= 1024 while nginx.securityContext.runAsNonRoot is true - an unprivileged process cannot bind a privileged port" }}
+{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -6,6 +18,27 @@ metadata:
     {{- include "appl.labels" . | nindent 4 }}
     component: nginx
 data:
+  nginx.conf: |
+    worker_processes auto;
+    error_log /dev/stderr notice;
+    pid /tmp/nginx.pid;
+    events {
+      worker_connections 1024;
+    }
+    http {
+      include /etc/nginx/mime.types;
+      default_type application/octet-stream;
+      server_tokens off;
+      client_body_temp_path /var/cache/nginx/client_temp;
+      proxy_temp_path /var/cache/nginx/proxy_temp;
+      fastcgi_temp_path /var/cache/nginx/fastcgi_temp;
+      uwsgi_temp_path /var/cache/nginx/uwsgi_temp;
+      scgi_temp_path /var/cache/nginx/scgi_temp;
+      sendfile on;
+      keepalive_timeout 65;
+      include /etc/nginx/conf.d/*.conf;
+    }
+
   upstream.conf: |
     upstream varnish_frontend {
       server {{ .Values.varnish.serviceName }}:{{ .Values.varnish.port }};
@@ -26,7 +59,7 @@ data:
     }
 
     server {
-      listen 80;
+      listen {{ $port }};
       server_name _;
 
       access_log /dev/stdout;
@@ -46,9 +79,20 @@ data:
       add_header Strict-Transport-Security "max-age=15768000;" always;
       add_header X-Content-Type-Options "nosniff" always;
       add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-      add_header Expect-CT "max-age=604800, report-uri=\"https://sentry.eea.europa.eu/api/25/security/?sentry_key=36e966c526304fb38680f19ac1927bb5\"" always;
+      # Expect-CT was dropped here on 2026-12-11. Chrome removed support for the
+      # header in 94 (October 2021) and certificate-transparency enforcement moved
+      # into the network layer; Firefox and Safari never implemented it. It cannot
+      # report anything any more - its only remaining effect was to publish an
+      # internal Sentry endpoint and its key on every response. The CSP
+      # report-uri in values.yaml is the reporting path that still works, and it
+      # is kept.
       add_header Server "HTTPS" always;
-      add_header X-Xss-Protection "1" always;
+      # 0, not 1. The reflective XSS auditor was removed from Chrome, Edge and
+      # Safari; in the legacy browsers that still have it, "1" without
+      # mode=block was itself an attack surface. Omitting the header leaves the
+      # auditor enabled in those browsers, so disabling it explicitly is the
+      # safer of the two. The CSP above is the real control.
+      add_header X-Xss-Protection "0" always;
       add_header X-Frame-Options $frame_options always;
 
       location = /decodeFolderFilter {

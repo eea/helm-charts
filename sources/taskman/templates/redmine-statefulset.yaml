@@ -31,6 +31,8 @@ spec:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: redmine
     spec:
+      securityContext:
+        fsGroup: {{ .Values.redmine.fsGroup }}
       terminationGracePeriodSeconds: 30
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -115,8 +117,6 @@ spec:
           value: {{ $value | quote }}
         {{- end }}
         {{- end }}
-        securityContext:
-          {{- toYaml .Values.securityContext | nindent 10 }}
         volumeMounts:
         - name: redmine-files
           mountPath: /usr/src/redmine/files
@@ -125,6 +125,10 @@ spec:
         - name: redmine-tmp
           mountPath: /usr/src/redmine/public/assets
           subPath: assets
+        - name: redmine-local
+          mountPath: /var/local/redmine
+        - name: tmp
+          mountPath: /tmp
         - name: github
           mountPath: /var/local/redmine/github/
         - name: plugins
@@ -135,7 +139,7 @@ spec:
         resources:
           {{- toYaml .Values.redmine.resources | nindent 10 }}
         securityContext:
-          {{- toYaml .Values.redmine.securityContext | nindent 12 }}
+          {{- toYaml .Values.redmine.securityContext | nindent 10 }}
 
         {{- if (.Values.redmine.livenessProbe) }}
         livenessProbe:
@@ -189,5 +193,9 @@ spec:
         persistentVolumeClaim:
           claimName: {{ $pluginsClaim }}
       - name: plugins-workdir
+        emptyDir: {}
+      - name: redmine-local
+        emptyDir: {}
+      - name: tmp
         emptyDir: {}
       restartPolicy: Always

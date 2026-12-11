@@ -163,9 +163,9 @@ questions:
 
 - variable: nlpSearchlib.cacheSetup.skipIfPresent
   label: "Skip Download If Cache Present"
-  description: "Only fetch from S3 when the cache volume is empty (idempotent, faster restarts). Current prod behaviour is to always re-download."
+  description: "Only fetch from S3 when the cache volume is empty (idempotent, faster restarts). Default true keeps the populated cache volume."
   type: boolean
-  default: false
+  default: true
   group: "NLP Searchlib"
   show_if: "nlpSearchlib.cacheSetup.enabled=true"
 
@@ -512,7 +512,7 @@ questions:
 
 - variable: securityContext.readOnlyRootFilesystem
   label: "Read-only Root Filesystem"
-  description: "Mount the container root filesystem read-only. Off by default: the images write to /tmp and other root-fs paths and break when read-only."
+  description: "Baseline read-only root filesystem for all workloads (off by default). Since 0.2.4, nlp-searchlib defaults to read-only via securityContext.readOnlyRootFilesystemByComponent - it is made safe with a /tmp emptyDir and PYTHONDONTWRITEBYTECODE."
   type: boolean
   default: false
   group: "Security"

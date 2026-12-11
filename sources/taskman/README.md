@@ -71,6 +71,49 @@ Use the settings below together when scaling Redmine web pods.
 1. POSTFIX_USER - Postfix user used to send email, not used in development mode
 1. POSTFIX_PASS - Postfix password used for MTP_USER, not used in development mode
 
+### Access model: public web UI and internal-only API entry point
+
+Since 0.51.8 Taskman has two entry points:
+
+1. **Public web UI** - `redmine.hostname` (e.g. taskman.eionet.europa.eu). Reachable
+   from the internet, no source IP restriction (`ingress.defaultWhitelistSourceRange`
+   is empty). Serves the Redmine web UI, the helpdesk widget and keyless
+   (session-based) requests.
+2. **Internal-only API entry point** - `ingress.api.host`
+   (e.g. api.taskman.eionet.europa.eu). Restricted at the ingress level
+   (`whitelist-source-range`) to `ingress.api.whitelistSourceRange`
+   (comma-separated CIDRs/hosts). Only this host serves the key-based API.
+
+The API is the set of `.json`/`.xml` requests (e.g. /issues.json, /journals.json),
+typically key-based via `?key=...` in the query string or an
+`Authorization: Token key=...` header. Only the API host serves them; on the public
+UI host **every** `.json`/`.xml` request gets **403**, whether or not it carries a key.
+The web UI (HTML) is unaffected. Exceptions (browser UI features that legitimately
+call `.json` on the public host): the public helpdesk widget's endpoints
+(`/helpdesk_widget/*.json`, e.g. `load_form.json`, while `ingress.widget.enabled` is
+true) and the redmine_contacts deals board (`/deals/*.json`, drag & drop status
+updates).
+
+To whitelist an integration that calls the API (e.g. OTRS), add its exact source IP to
+`ingress.api.whitelistSourceRange` and re-deploy:
+
+    ingress:
+      api:
+        enabled: true
+        host: api.taskman.eionet.europa.eu
+        certificate: <secret containing the API host as a SAN>
+        tls: true
+        whitelistSourceRange: 192.168.60.0/22,192.168.64.0/21,10.50.7.57
+
+Notes:
+- The API host needs a DNS record pointing at the cluster ingress VIP and a TLS
+  certificate covering the host before enabling `tls: true`.
+- `ingress.api.tls: false` disables TLS on the API host; use it only while no
+  certificate can be issued for the host, because ingress-nginx rejects a secret that
+  does not cover the API host and re-syncs in a warning loop. `certificate` falls back
+  to `ingress.certificate`.
+- 02pre runs the API host with `tls: false` (no certificate can be issued there).
+
 ### Setting up Taskman development replica
 
 1) Copy the .zip archives containing the paid plugins into an SVN folder
@@ -494,6 +537,42 @@ grunt
 
 
 ## Releases
+
+### Version 0.51.11 - 11 December 2026
+- security posture: bake desired image defaults (redmine 6.1.7-1.2), memcached 1.6.31-alpine -> 1.6.46-alpine (trivy 0C/0H, was 2C/21H), drawio switched to upstream jgraph/drawio:32.8.3 (trivy 0C/0H, was 0C/19H; identical runtime user 1001/999, verified drop-in on 02pre) [Silviu Panaite - [`0be6698c4`](https://github.com/eea/helm-charts/commit/0be6698c4c0cf33bb1c55c7c3e639b669a9282ed)]
+
+### Version 0.51.10 - 11 December 2026
+- API guard: exempt browser UI .json endpoints from the public-host 403 (helpdesk widget load_form.json; redmine_contacts deals board drag & drop); the API itself remains internal-only [Silviu Panaite - [`d04d42352`](https://github.com/eea/helm-charts/commit/d04d423520073ed23ca8ae94b34fdfce6c495607)]
+
+### Version 0.51.9 - 11 December 2026
+- API guard hardened: on the public UI host every .json/.xml request now gets 403, with or without an API key; the API (*.json/*.xml) is served only on the dedicated internal API host [Silviu Panaite - [`3fc8f889c`](https://github.com/eea/helm-charts/commit/3fc8f889c3c8479aedd89b80314f7912d9658cdf)]
+
+### Version 0.51.8 - 11 December 2026
+- Key-based API moves to a dedicated internal-only entry point (ingress.api: own host + whitelist-source-range; nginx returns 403 for key-based API on the public host; public web UI reachable from the internet); netpol fix: redmine pods regain egress to same-namespace and DNS (0.51.7 regression broke redmine->mysql/DNS) [Silviu Panaite - [`c2854fb24`](https://github.com/eea/helm-charts/commit/c2854fb24212e9856f3feceb970c4862a704081f)]
+
+### Version 0.51.7 - 11 December 2026
+- netpol: redmine web pods only accept ingress from nginx pods (was any same-namespace pod); direct pod-to-redmine:3000 now blocked in taskman: 0.51.7 [Silviu Panaite - [`6809f15d2`](https://github.com/eea/helm-charts/commit/6809f15d29316c5e7064668ced3e6a2b54d952ec)]
+
+### Version 0.51.6 - 10 December 2026
+- Read-only root filesystem for Redmine workloads (emptyDirs + readOnlyRootFilesystem), pre-upgrade migrate job, netpol fix: allow ingress controller to nginx on container port 8080 (port 80 dropped ingress traffic) in taskman: 0.51.6 [Silviu Panaite - [`b31af5576`](https://github.com/eea/helm-charts/commit/b31af557603b83cb5258aed172aed1efd7afd855)]
+
+### Version 0.51.5 - 10 December 2026
+- nginx non-root image fix: eeacms/nginx-unprivileged:1.31.11-alpine (nginxinc repo is abandoned, no 1.31 tags) + pod fsGroup 101 for emptyDir writability [Silviu Panaite - [`087a9ebce`](https://github.com/eea/helm-charts/commit/087a9ebce75f3439f0fc286d5f4c2356fa95f18d)]
+
+### Version 0.51.4 - 10 December 2026
+- Non-root enforcement: nginx (nginxinc/nginx-unprivileged on 8080), drawio, memcached, mysqlbackup — pinned uids, drop ALL, seccomp, added missing securityContext rendering [Silviu Panaite - [`5d4b3c4ad`](https://github.com/eea/helm-charts/commit/5d4b3c4ade4de06209e750aeec6571ce20b185a1)]
+
+### Version 0.51.3 - 10 December 2026
+- nginx 1.31.10→1.31.11 (latest stable), mysql 8.4.8→8.4.13 (latest 8.4 LTS) [Silviu Panaite - [`77f424f8c`](https://github.com/eea/helm-charts/commit/77f424f8cca615a608cd873c779765f316b9d55c)]
+
+### Version 0.51.2 - 10 December 2026
+- Fix addon-sync init overlay in redmineJobs and solidqueue templates (timestamp-gated, matching statefulset/migrate-job) so uid-999 entrypoint can remove local plugin copies [Silviu Panaite - [`3a0b2b619`](https://github.com/eea/helm-charts/commit/3a0b2b619b8d3758e1f8fcf154a8fc4d4cbb044c)]
+
+### Version 0.51.1 - 10 December 2026
+- eeacms/redmine:6.1.7-1.1 with fixed non-root plugin ownership (chown plugins/theme_overrides/config for addon-sync) [Silviu Panaite - [`39676981f`](https://github.com/eea/helm-charts/commit/39676981f9f0a9f47bf195a5dd600cffe3018b4f)]
+
+### Version 0.51.0 - 10 December 2026
+- eeacms/redmine:6.1.7-1.0 with non-root runtime (uid 999, drop ALL caps, fsGroup 999) [Silviu Panaite - [`d2564f97d`](https://github.com/eea/helm-charts/commit/d2564f97df472d00996e71f4ad154232a8085a1b)]
 
 ### Version 0.50.4 - 09 December 2026
 - Specify the list of paths for widget [valentinab25 - [`e75adb841`](https://github.com/eea/helm-charts/commit/e75adb841c6c4c633b6d696c497e152a4172e85b)]

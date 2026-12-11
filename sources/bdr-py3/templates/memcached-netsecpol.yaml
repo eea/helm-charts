@@ -1,4 +1,4 @@
-{{- if and .Values.memcached.enabled (or .Values.memcached.networkPolicy.enabled .Values.defaultNetworkPolicyDeny.enabled) }}
+{{- if and .Values.memcached.enabled .Values.memcached.networkPolicy.enabled }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -14,24 +14,22 @@ spec:
 
   policyTypes:
   - Ingress
+  - Egress
 
   ingress:
-    # memcached has no authentication: only the Zope instances and the cron
-    # jobs may connect.
+    # memcached has no authentication: only the Zope instances may connect.
     - from:
         - podSelector:
             matchLabels:
               app.kubernetes.io/instance: {{ .Release.Name }}
-            matchExpressions:
-              - key: app.kubernetes.io/component
-                operator: In
-                values:
-                  - zope
-                  - cron
+              app.kubernetes.io/component: zope
         {{- with .Values.memcached.networkPolicy.extraFrom }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
       ports:
         - protocol: TCP
           port: 11211
+
+  # memcached makes no outbound connections
+  egress: []
 {{- end }}

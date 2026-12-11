@@ -31,6 +31,12 @@ in order to succesfully send emails.
 
 ## Releases
 
+### Version 3.3.2 - 11 decembrie 2026
+- add an 'enabled' gate: with enabled=false the chart renders nothing, so the mail path can be retired from values instead of by editing the chart. Default true, existing consumers unaffected [Tiberiu Ichim - [`a2c0d1b92`](https://github.com/eea/helm-charts/commit/a2c0d1b920b6c0ac48987f44fcbd6eaee2a46106)]
+
+### Version 3.3.1 - 11 decembrie 2026
+- postfix: stop mounting the namespace service-account token into the pod [Tiberiu Ichim - [`58c16dd29`](https://github.com/eea/helm-charts/commit/58c16dd29566cc8a73f0eaaa17e6c9cdbbd78d36)]
+
 ### Version 3.2.2 - 26 January 2026
 - Separate mailtrap http service from postfix service [EEA Jenkins - [`5e00ced7`](https://github.com/eea/helm-charts/commit/5e00ced7e71105690d5299c84b1fb773520da4d6)]
 

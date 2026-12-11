@@ -1686,6 +1686,20 @@ entries:
     version: 1.0.0
   advisory-board-frontend:
   - apiVersion: v2
+    appVersion: 1.34.0
+    created: "2026-12-11T12:33:40.169084437Z"
+    description: Climate advisory frontend
+    digest: d7d2d9f1df976c4effd1c66ca3d9485b6cf1bcfca6f24dc2ab1e51c5b6116bf0
+    home: https://github.com/eea/advisory-board-frontend
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/advisory-board-frontend/volto.png
+    keywords:
+    - CMS
+    name: advisory-board-frontend
+    type: application
+    urls:
+    - advisory-board-frontend-1.22.0.tgz
+    version: 1.22.0
+  - apiVersion: v2
     appVersion: 1.33.0
     created: "2026-12-02T13:12:08.041903008+02:00"
     description: Climate advisory frontend
@@ -13667,6 +13681,67 @@ entries:
   bdr-py3:
   - apiVersion: v2
     appVersion: 6.3-14
+    created: "2026-12-11T14:39:01.915344+02:00"
+    dependencies:
+    - alias: zeoserver
+      name: rn-zeoserver
+      repository: https://eea.github.io/helm-charts
+      version: 0.3.1
+    - alias: local-converters
+      condition: local-converters.enabled
+      name: rn-local-converters
+      repository: https://eea.github.io/helm-charts
+      version: 0.1.15
+    - alias: clamav
+      condition: clamav.enabled
+      name: rn-clamav
+      repository: https://eea.github.io/helm-charts
+      version: 1.0.1
+    - alias: ldap
+      name: rn-bdr-ldap
+      repository: https://eea.github.io/helm-charts
+      version: 0.1.4
+    - alias: bdr-registry
+      name: rn-bdr-registry
+      repository: https://eea.github.io/helm-charts
+      version: 0.2.2
+    - name: postgresql
+      repository: https://charts.bitnami.com/bitnami
+      version: 15.2.8
+    - condition: postfix.enabled
+      name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.2.0
+    - alias: bdr-registry-notifications
+      name: rn-bdr-registry-notifications
+      repository: https://eea.github.io/helm-charts
+      version: 0.2.3
+    - alias: bdr-registry-notifications-async
+      name: rn-bdr-registry-notifications
+      repository: https://eea.github.io/helm-charts
+      version: 0.2.3
+    - alias: european-registry
+      name: rn-bdr-european-registry
+      repository: https://eea.github.io/helm-charts
+      version: 1.0.6
+    - alias: european-registry-sync
+      name: rn-bdr-european-registry
+      repository: https://eea.github.io/helm-charts
+      version: 1.0.6
+    - alias: apache
+      name: rn-apache
+      repository: https://eea.github.io/helm-charts
+      version: 0.3.2
+    description: A BDR Helm chart for Kubernetes (Python 3 / Zope 6 stack)
+    digest: d7f0d68047f06768fa5908a43e119f25c38d1e45ccb05c11982c50e042d8e5af
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/bdr/logo_eionet.png
+    name: bdr-py3
+    type: application
+    urls:
+    - bdr-py3-1.1.0.tgz
+    version: 1.1.0
+  - apiVersion: v2
+    appVersion: 6.3-14
     created: "2026-12-10T10:31:06.589057+02:00"
     dependencies:
     - alias: zeoserver
@@ -20313,6 +20388,204 @@ entries:
   cca-backend:
   - apiVersion: v2
     appVersion: v11.0.101-plone6.1
+    created: "2026-12-11T13:48:36.052384837+02:00"
+    dependencies:
+    - name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.3.2
+    description: Climate-ADAPT backend
+    digest: 2bb414eefebdb2611c62bc07961570d0d732c6a90c119f492b223c0641373f30
+    home: https://climate-adapt.eea.europa.eu
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/cca-backend/logo.svg
+    keywords:
+    - CMS
+    name: cca-backend
+    type: application
+    urls:
+    - cca-backend-0.21.0.tgz
+    version: 0.21.0
+  - apiVersion: v2
+    appVersion: v11.0.101-plone6.1
+    created: "2026-12-11T11:50:37.000156456+02:00"
+    dependencies:
+    - name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.3.2
+    description: Climate-ADAPT backend
+    digest: e5c20fc8e84141f036b4604abad1b4cc46b4d9105917ebd7b55f88ce831eb535
+    home: https://climate-adapt.eea.europa.eu
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/cca-backend/logo.svg
+    keywords:
+    - CMS
+    name: cca-backend
+    type: application
+    urls:
+    - cca-backend-0.20.6.tgz
+    version: 0.20.6
+  - apiVersion: v2
+    appVersion: v11.0.101-plone6.1
+    created: "2026-12-11T11:40:27.21827728+02:00"
+    dependencies:
+    - name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.3.2
+    description: Climate-ADAPT backend
+    digest: fb4b9694545cf3b61c79fb849a68d40eaa4846adc58249e9649f78a572cbd803
+    home: https://climate-adapt.eea.europa.eu
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/cca-backend/logo.svg
+    keywords:
+    - CMS
+    name: cca-backend
+    type: application
+    urls:
+    - cca-backend-0.20.5.tgz
+    version: 0.20.5
+  - apiVersion: v2
+    appVersion: v11.0.101-plone6.1
+    created: "2026-12-11T11:13:05.190891675+02:00"
+    dependencies:
+    - name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.3.2
+    description: Climate-ADAPT backend
+    digest: 57f53f1195c2cdc2de3c33fd78f190f6bfb55e36fe89c5fcacd88f258173683f
+    home: https://climate-adapt.eea.europa.eu
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/cca-backend/logo.svg
+    keywords:
+    - CMS
+    name: cca-backend
+    type: application
+    urls:
+    - cca-backend-0.20.4.tgz
+    version: 0.20.4
+  - apiVersion: v2
+    appVersion: v11.0.101-plone6.1
+    created: "2026-12-11T11:02:52.102750412+02:00"
+    dependencies:
+    - name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.3.2
+    description: Climate-ADAPT backend
+    digest: f74691b42f5bc83b2a4ac52c1bc9e263f13ee1d7ae71871b09777c2632bc7de9
+    home: https://climate-adapt.eea.europa.eu
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/cca-backend/logo.svg
+    keywords:
+    - CMS
+    name: cca-backend
+    type: application
+    urls:
+    - cca-backend-0.20.3.tgz
+    version: 0.20.3
+  - apiVersion: v2
+    appVersion: v11.0.101-plone6.1
+    created: "2026-12-11T10:46:18.884185017+02:00"
+    dependencies:
+    - name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.3.1
+    description: Climate-ADAPT backend
+    digest: 5bddb17ab1cb11bdf1e1b9bd54862d8dc600b831e38bcdc8efaff7432aed8c5f
+    home: https://climate-adapt.eea.europa.eu
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/cca-backend/logo.svg
+    keywords:
+    - CMS
+    name: cca-backend
+    type: application
+    urls:
+    - cca-backend-0.20.2.tgz
+    version: 0.20.2
+  - apiVersion: v2
+    appVersion: v11.0.101-plone6.1
+    created: "2026-12-11T10:39:19.7969693+02:00"
+    dependencies:
+    - name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.3.1
+    description: Climate-ADAPT backend
+    digest: 6355656a1bd8cc4e870bef9d9cec9be2a7c089a7d6517d898eb27b8c00236065
+    home: https://climate-adapt.eea.europa.eu
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/cca-backend/logo.svg
+    keywords:
+    - CMS
+    name: cca-backend
+    type: application
+    urls:
+    - cca-backend-0.20.1.tgz
+    version: 0.20.1
+  - apiVersion: v2
+    appVersion: v11.0.101-plone6.1
+    created: "2026-12-11T10:27:30.175601866+02:00"
+    dependencies:
+    - name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.3.1
+    description: Climate-ADAPT backend
+    digest: 6c53c13936ef4451e4e54f7b557dac56177e438309059e27f11936ff4a777c44
+    home: https://climate-adapt.eea.europa.eu
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/cca-backend/logo.svg
+    keywords:
+    - CMS
+    name: cca-backend
+    type: application
+    urls:
+    - cca-backend-0.20.0.tgz
+    version: 0.20.0
+  - apiVersion: v2
+    appVersion: v11.0.101-plone6.1
+    created: "2026-12-11T10:15:14.341005825+02:00"
+    dependencies:
+    - name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.3.1
+    description: Climate-ADAPT backend
+    digest: 2ea7e74a109ff5546a9dd6606a4b8faf9f5b6d1c999bd52e7248eb34e1567acb
+    home: https://climate-adapt.eea.europa.eu
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/cca-backend/logo.svg
+    keywords:
+    - CMS
+    name: cca-backend
+    type: application
+    urls:
+    - cca-backend-0.19.0.tgz
+    version: 0.19.0
+  - apiVersion: v2
+    appVersion: v11.0.101-plone6.1
+    created: "2026-12-10T14:37:00.946167069+02:00"
+    dependencies:
+    - name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.3.0
+    description: Climate-ADAPT backend
+    digest: 94965a4f7192bb6b9dbd06d6e688588839bbce5cf4dea6894bd6da7dfbe40be8
+    home: https://climate-adapt.eea.europa.eu
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/cca-backend/logo.svg
+    keywords:
+    - CMS
+    name: cca-backend
+    type: application
+    urls:
+    - cca-backend-0.18.1.tgz
+    version: 0.18.1
+  - apiVersion: v2
+    appVersion: v11.0.101-plone6.1
+    created: "2026-12-10T14:21:02.405363213+02:00"
+    dependencies:
+    - name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.3.0
+    description: Climate-ADAPT backend
+    digest: 104d40e1f4f33e0e1382b377cf0474ca07ff872fc4e8b63dfdfcf0441f6a6f51
+    home: https://climate-adapt.eea.europa.eu
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/cca-backend/logo.svg
+    keywords:
+    - CMS
+    name: cca-backend
+    type: application
+    urls:
+    - cca-backend-0.18.0.tgz
+    version: 0.18.0
+  - apiVersion: v2
+    appVersion: v11.0.101-plone6.1
     created: "2026-12-10T10:19:25.316328828+02:00"
     dependencies:
     - name: postfix
@@ -22580,6 +22853,76 @@ entries:
     - cca-backend-0.1.0.tgz
     version: 0.1.0
   cca-frontend:
+  - apiVersion: v2
+    appVersion: 4.55.0
+    created: "2026-12-11T13:48:16.902414718+02:00"
+    description: Climate-ADAPT frontend
+    digest: 911c68384f5ff9b9d35dff54d2767e00029ef26071145bfd7be1f2f766d560b3
+    home: https://climate-adapt.eea.europa.eu
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/cca-frontend/logo.svg
+    keywords:
+    - CMS
+    name: cca-frontend
+    type: application
+    urls:
+    - cca-frontend-0.102.0.tgz
+    version: 0.102.0
+  - apiVersion: v2
+    appVersion: 4.55.0
+    created: "2026-12-11T13:33:59.243224908+02:00"
+    description: Climate-ADAPT frontend
+    digest: 8cf53b336781e844d99e312350b1f8742fa3d609256db4f049f036afe0f9a45a
+    home: https://climate-adapt.eea.europa.eu
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/cca-frontend/logo.svg
+    keywords:
+    - CMS
+    name: cca-frontend
+    type: application
+    urls:
+    - cca-frontend-0.101.0.tgz
+    version: 0.101.0
+  - apiVersion: v2
+    appVersion: 4.55.0
+    created: "2026-12-11T11:40:43.59066905+02:00"
+    description: Climate-ADAPT frontend
+    digest: 1a7a1d30ffb8a4ebaeb815416726120300f4c3fb0a52ac61054201dde119122a
+    home: https://climate-adapt.eea.europa.eu
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/cca-frontend/logo.svg
+    keywords:
+    - CMS
+    name: cca-frontend
+    type: application
+    urls:
+    - cca-frontend-0.100.1.tgz
+    version: 0.100.1
+  - apiVersion: v2
+    appVersion: 4.55.0
+    created: "2026-12-11T10:27:45.066887084+02:00"
+    description: Climate-ADAPT frontend
+    digest: c5a376f43fd49887ae2c9d0d10a401dfd35630fc2ce49252ea2ab5422553614e
+    home: https://climate-adapt.eea.europa.eu
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/cca-frontend/logo.svg
+    keywords:
+    - CMS
+    name: cca-frontend
+    type: application
+    urls:
+    - cca-frontend-0.100.0.tgz
+    version: 0.100.0
+  - apiVersion: v2
+    appVersion: 4.55.0
+    created: "2026-12-11T10:15:29.210412762+02:00"
+    description: Climate-ADAPT frontend
+    digest: e635c412719803e0c09e35c9bcb20edfc393feade15e88ed6021def793cb4bac
+    home: https://climate-adapt.eea.europa.eu
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/cca-frontend/logo.svg
+    keywords:
+    - CMS
+    name: cca-frontend
+    type: application
+    urls:
+    - cca-frontend-0.99.0.tgz
+    version: 0.99.0
   - apiVersion: v2
     appVersion: 4.55.0
     created: "2026-12-10T10:47:52.642951789+02:00"
@@ -25944,6 +26287,37 @@ entries:
     - cdr-0.59.0.tgz
     version: 0.59.0
   cdr-py3:
+  - apiVersion: v2
+    appVersion: 6.3-14
+    created: "2026-12-11T14:28:09.643337+02:00"
+    dependencies:
+    - alias: zeoserver
+      name: rn-zeoserver
+      repository: https://eea.github.io/helm-charts
+      version: 0.3.1
+    - alias: varnish
+      condition: varnish.enabled
+      name: rn-varnish
+      repository: https://eea.github.io/helm-charts
+      version: 0.10.1
+    - alias: local-converters
+      condition: local-converters.enabled
+      name: rn-local-converters
+      repository: https://eea.github.io/helm-charts
+      version: 0.1.15
+    - alias: clamav
+      condition: clamav.enabled
+      name: rn-clamav
+      repository: https://eea.github.io/helm-charts
+      version: 1.0.1
+    description: A CDR Helm chart for Kubernetes (Python 3 / Zope 6 stack)
+    digest: 7d10bd2417eade6e562502c0e977b709f46551a0ff6c0f62cec3f3ff83798399
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/cdr/logo_eionet.png
+    name: cdr-py3
+    type: application
+    urls:
+    - cdr-py3-1.1.0.tgz
+    version: 1.1.0
   - apiVersion: v2
     appVersion: 6.3-14
     created: "2026-12-10T10:26:57.356562+02:00"
@@ -30745,6 +31119,21 @@ entries:
     - clms-backend-1.0.0.tgz
     version: 1.0.0
   clms-frontend:
+  - apiVersion: v2
+    appVersion: 3.606.0
+    created: "2026-12-11T11:54:49.277341628Z"
+    description: Volto - CLMS frontend
+    digest: b4069f0e086b98f544b9c5bc1d085ee01895edfb34370199dc99bc1027dae836
+    home: https://github.com/eea/clms-frontend
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/advisory-board-frontend/volto.png
+    keywords:
+    - React
+    - Volto
+    name: clms-frontend
+    type: application
+    urls:
+    - clms-frontend-7.87.0.tgz
+    version: 7.87.0
   - apiVersion: v2
     appVersion: 3.605.0
     created: "2026-11-18T13:39:56.545281089Z"
@@ -35699,6 +36088,46 @@ entries:
     version: 0.0.2
   eea-website-backend:
   - apiVersion: v2
+    appVersion: 6.1.6-3.beta1
+    created: "2026-12-10T17:14:57.931942+02:00"
+    dependencies:
+    - name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.2.0
+    description: EEA Main Website Plone 6 Backend
+    digest: d666090ca1bc59993f84e3c9348c997da0f3320a767c340b30aaf32080b5731d
+    home: https://github.com/eea/eea-website-backend
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/eea-website-backend/eea-website-backend.svg
+    keywords:
+    - CMS
+    - Plone
+    - EEA
+    name: eea-website-backend
+    type: application
+    urls:
+    - eea-website-backend-1.98.2.tgz
+    version: 1.98.2
+  - apiVersion: v2
+    appVersion: 6.1.6-2
+    created: "2026-12-10T12:07:35.090909+02:00"
+    dependencies:
+    - name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.2.0
+    description: EEA Main Website Plone 6 Backend
+    digest: 4ee12b04f89b242be3e870c6bd902dc88f4d06f00b2cf5fbe49387187357ff0a
+    home: https://github.com/eea/eea-website-backend
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/eea-website-backend/eea-website-backend.svg
+    keywords:
+    - CMS
+    - Plone
+    - EEA
+    name: eea-website-backend
+    type: application
+    urls:
+    - eea-website-backend-1.98.1.tgz
+    version: 1.98.1
+  - apiVersion: v2
     appVersion: 6.1.6-2
     created: "2026-11-26T13:43:43.740232+02:00"
     dependencies:
@@ -38639,6 +39068,76 @@ entries:
     - eea-website-backend-1.0.0.tgz
     version: 1.0.0
   eea-website-frontend:
+  - apiVersion: v2
+    appVersion: 7.6.2-beta.10
+    created: "2026-12-11T10:45:16.429471517Z"
+    description: EEA Website Frontend - Plone 6
+    digest: bdd44eee37bf0e131260c295ff17086d47320840cdddafe3fe966988673c0888
+    home: https://github.com/eea/eea-website-frontend
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/eea-website-frontend/eea-website-frontend.svg
+    keywords:
+    - CMS
+    name: eea-website-frontend
+    type: application
+    urls:
+    - eea-website-frontend-3.45.6.tgz
+    version: 3.45.6
+  - apiVersion: v2
+    appVersion: 7.6.2-beta.9
+    created: "2026-12-11T10:08:52.92526181Z"
+    description: EEA Website Frontend - Plone 6
+    digest: 95005c43def0433a581d2240c4f3f15b1edb32d6d9eb8d01106c881049a34e0d
+    home: https://github.com/eea/eea-website-frontend
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/eea-website-frontend/eea-website-frontend.svg
+    keywords:
+    - CMS
+    name: eea-website-frontend
+    type: application
+    urls:
+    - eea-website-frontend-3.45.5.tgz
+    version: 3.45.5
+  - apiVersion: v2
+    appVersion: 7.6.2-beta.8
+    created: "2026-12-11T07:40:16.806366272Z"
+    description: EEA Website Frontend - Plone 6
+    digest: 15c0f6fdfc4a428a8f60aa076988ddf22eeadbdf397ad41dcf4884cdbdb89fda
+    home: https://github.com/eea/eea-website-frontend
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/eea-website-frontend/eea-website-frontend.svg
+    keywords:
+    - CMS
+    name: eea-website-frontend
+    type: application
+    urls:
+    - eea-website-frontend-3.45.4.tgz
+    version: 3.45.4
+  - apiVersion: v2
+    appVersion: 7.6.2-beta.7
+    created: "2026-12-10T14:38:48.493295526Z"
+    description: EEA Website Frontend - Plone 6
+    digest: 11d9586e3178e16f2dbd274961e9ca41efed66e58838f3fac32ce0021f51a082
+    home: https://github.com/eea/eea-website-frontend
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/eea-website-frontend/eea-website-frontend.svg
+    keywords:
+    - CMS
+    name: eea-website-frontend
+    type: application
+    urls:
+    - eea-website-frontend-3.45.3.tgz
+    version: 3.45.3
+  - apiVersion: v2
+    appVersion: 7.6.2-beta.6
+    created: "2026-12-10T12:07:16.825911+02:00"
+    description: EEA Website Frontend - Plone 6
+    digest: beaa1998aba03ecb0d7b8b62fdd0fa25f2e3e546f4b4c45c3725720563fc9db8
+    home: https://github.com/eea/eea-website-frontend
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/eea-website-frontend/eea-website-frontend.svg
+    keywords:
+    - CMS
+    name: eea-website-frontend
+    type: application
+    urls:
+    - eea-website-frontend-3.45.2.tgz
+    version: 3.45.2
   - apiVersion: v2
     appVersion: 7.6.2-beta.6
     created: "2026-12-03T10:13:08.899312+02:00"
@@ -46230,6 +46729,34 @@ entries:
     - fise-backend-1.0.0.tgz
     version: 1.0.0
   fise-frontend:
+  - apiVersion: v2
+    appVersion: 5.5.0-beta.1
+    created: "2026-12-11T12:27:02.703186013Z"
+    description: FISE frontend
+    digest: d9a40b965dd5ad1f04bdfaf187a8d17a6b8b5b88dd899b5b00d51f03d5443a2d
+    home: https://github.com/eea/fise-frontend
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/fise-frontend/logo.png
+    keywords:
+    - CMS
+    name: fise-frontend
+    type: application
+    urls:
+    - fise-frontend-1.34.5.tgz
+    version: 1.34.5
+  - apiVersion: v2
+    appVersion: 5.5.0-beta.0
+    created: "2026-12-11T08:44:36.819595447Z"
+    description: FISE frontend
+    digest: 420222ee78aa4be802496b93246542149e13ae83daa81def09585b96ab5d2a9c
+    home: https://github.com/eea/fise-frontend
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/fise-frontend/logo.png
+    keywords:
+    - CMS
+    name: fise-frontend
+    type: application
+    urls:
+    - fise-frontend-1.34.4.tgz
+    version: 1.34.4
   - apiVersion: v2
     appVersion: 5.2.0
     created: "2026-11-12T13:44:27.030821529Z"
@@ -63267,6 +63794,20 @@ entries:
     version: 1.22.1
   marine-frontend:
   - apiVersion: v2
+    appVersion: 3.28.0.beta.03
+    created: "2026-12-10T12:23:07.513641134+02:00"
+    description: Wise marine frontend
+    digest: 3ca23796620a672cf6fa998f567b43ca2ba583224dedca9585f4e55876fac290
+    home: https://github.com/eea/marine-frontend
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/marine-frontend/volto.png
+    keywords:
+    - CMS
+    name: marine-frontend
+    type: application
+    urls:
+    - marine-frontend-1.51.6.tgz
+    version: 1.51.6
+  - apiVersion: v2
     appVersion: 3.28.0.beta.02
     created: "2026-12-04T12:47:38.294708625+02:00"
     description: Wise marine frontend
@@ -71382,6 +71923,39 @@ entries:
   nlp-service:
   - apiVersion: v2
     appVersion: v0.0.63
+    created: "2026-12-10T17:43:45.818702967Z"
+    description: EEA NLP Service application
+    digest: 6aef35d986714f0560c0e370c1d80f2d301652644a748ee52369a444482553ce
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/nlp-service/EEA_nlp-service.svg
+    name: nlp-service
+    type: application
+    urls:
+    - nlp-service-0.2.4.tgz
+    version: 0.2.4
+  - apiVersion: v2
+    appVersion: v0.0.63
+    created: "2026-12-10T13:58:56.621770626Z"
+    description: EEA NLP Service application
+    digest: ba82d600fa0e4cd51f1e2022461df43b5af76f694a59fe6fa87dfd0d956af82f
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/nlp-service/EEA_nlp-service.svg
+    name: nlp-service
+    type: application
+    urls:
+    - nlp-service-0.2.3.tgz
+    version: 0.2.3
+  - apiVersion: v2
+    appVersion: v0.0.63
+    created: "2026-12-10T11:25:25.590334922Z"
+    description: EEA NLP Service application
+    digest: a988d9e4a70f8720c63cbb0c1482ca1a550a0da58240f46f253238a1b827081b
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/nlp-service/EEA_nlp-service.svg
+    name: nlp-service
+    type: application
+    urls:
+    - nlp-service-0.2.2.tgz
+    version: 0.2.2
+  - apiVersion: v2
+    appVersion: v0.0.63
     created: "2026-12-09T11:41:18.182648223Z"
     description: EEA NLP Service application
     digest: 429698c71ed9c0b2f11d484267c7f4415eceac0574a689876e2cc7a27831044b
@@ -74621,9 +75195,35 @@ entries:
   plone-postgres:
   - apiVersion: v2
     appVersion: 14.25-3
-    created: "2026-11-26T17:14:17.230110835+02:00"
+    created: "2026-12-11T14:08:42.853564778+02:00"
     description: EEA PostgreSQL with DB init support for plone
-    digest: 628cb2ba05006adf4a401d48c2ca6e64c0272fc62fa66306dd673999a419e23b
+    digest: 1ba4946fd99f0e3fdd1e28320fa32bafbcfdf46b93e9f54abba1786cfb7f6cc3
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/plone-postgres/postgres.svg
+    keywords:
+    - PostgreSQL
+    name: plone-postgres
+    type: application
+    urls:
+    - plone-postgres-1.2.3.tgz
+    version: 1.2.3
+  - apiVersion: v2
+    appVersion: 14.25-3
+    created: "2026-12-11T11:52:52.305683731+02:00"
+    description: EEA PostgreSQL with DB init support for plone
+    digest: 27c32cecc6305309b7b76ada5d763684b663521f42eef8c158dd2512e29a5123
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/plone-postgres/postgres.svg
+    keywords:
+    - PostgreSQL
+    name: plone-postgres
+    type: application
+    urls:
+    - plone-postgres-1.2.2.tgz
+    version: 1.2.2
+  - apiVersion: v2
+    appVersion: 14.25-3
+    created: "2026-12-11T11:51:30.950910736+02:00"
+    description: EEA PostgreSQL with DB init support for plone
+    digest: 532c3357319050cb6e6ff52d50ee13337da257e6a51e694d67a93da3711d4cf9
     icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/plone-postgres/postgres.svg
     keywords:
     - PostgreSQL
@@ -75733,6 +76333,32 @@ entries:
   postfix:
   - apiVersion: v2
     appVersion: 3.5-1.2
+    created: "2026-12-11T10:56:50.228324517+02:00"
+    description: Mail forwarder
+    digest: 25300ab61cdb4470693f8581f9cf8c8a98e150b6fdc7ccab7cf503b78703ce55
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/postfix/mail-forward.png
+    keywords:
+    - Mail
+    name: postfix
+    type: application
+    urls:
+    - postfix-3.3.2.tgz
+    version: 3.3.2
+  - apiVersion: v2
+    appVersion: 3.5-1.2
+    created: "2026-12-11T10:13:26.766891272+02:00"
+    description: Mail forwarder
+    digest: d7359ba149696414906625fa7326536989ad2136d7f00454de59641a698d6972
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/postfix/mail-forward.png
+    keywords:
+    - Mail
+    name: postfix
+    type: application
+    urls:
+    - postfix-3.3.1.tgz
+    version: 3.3.1
+  - apiVersion: v2
+    appVersion: 3.5-1.2
     created: "2026-12-10T09:00:26.739100775+02:00"
     description: Mail forwarder
     digest: f285d71c3c78beea6f52a70cd152d01d736a433109acb19fd37b37b854ef0b2c
@@ -76224,6 +76850,38 @@ entries:
   rn-apache:
   - apiVersion: v2
     appVersion: 2.4-3.5
+    created: "2026-12-11T10:58:06.594953+02:00"
+    description: A Helm chart for Reportnet Apache
+    digest: b414362e3e9ff6c9a08e30dc4ce24a9de56fd940d584d9c6db9825864c117f8f
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/rn-apache/logo_eionet.png
+    keywords:
+    - BDR
+    - Reportnet
+    - Apache
+    - Eionet
+    name: rn-apache
+    type: application
+    urls:
+    - rn-apache-0.3.4.tgz
+    version: 0.3.4
+  - apiVersion: v2
+    appVersion: 2.4-3.5
+    created: "2026-12-10T22:29:44.376233+02:00"
+    description: A Helm chart for Reportnet Apache
+    digest: cebb37982017fd7bcfb5a32a0d29de64fa86449cd16096d3396d1fcbb85efee4
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/rn-apache/logo_eionet.png
+    keywords:
+    - BDR
+    - Reportnet
+    - Apache
+    - Eionet
+    name: rn-apache
+    type: application
+    urls:
+    - rn-apache-0.3.3.tgz
+    version: 0.3.3
+  - apiVersion: v2
+    appVersion: 2.4-3.5
     created: "2026-12-03T16:18:36.917005+02:00"
     description: A Helm chart for Reportnet Apache
     digest: b0b4bb5d6378f502786c6aea8acc1902c494b41bed6bb3983c6a6087abe9c191
@@ -76709,6 +77367,36 @@ entries:
   rn-bdr-ldap:
   - apiVersion: v2
     appVersion: v4.1
+    created: "2026-12-11T11:06:03.785807+02:00"
+    description: A Helm chart for BDR LDAP Kubernetes
+    digest: 12c7c384d0c7c7bd4bc284822e3f22ae4209e9450f0f2ede538f95ca3fc18daf
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/rn-bdr-ldap/icon.png
+    keywords:
+    - Eionet
+    - LDAP
+    - BDR
+    name: rn-bdr-ldap
+    type: application
+    urls:
+    - rn-bdr-ldap-0.1.6.tgz
+    version: 0.1.6
+  - apiVersion: v2
+    appVersion: v4.1
+    created: "2026-12-10T22:31:12.481641+02:00"
+    description: A Helm chart for BDR LDAP Kubernetes
+    digest: 9cd8ad169673fbbb21118b4dcc3de1b658e838ffb45b6a637fca91c7f30be7a1
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/rn-bdr-ldap/icon.png
+    keywords:
+    - Eionet
+    - LDAP
+    - BDR
+    name: rn-bdr-ldap
+    type: application
+    urls:
+    - rn-bdr-ldap-0.1.5.tgz
+    version: 0.1.5
+  - apiVersion: v2
+    appVersion: v4.1
     created: "2026-12-03T16:48:40.49473+02:00"
     description: A Helm chart for BDR LDAP Kubernetes
     digest: 665b66a8b1e63f53387a5c4271025930d214e05d29b30703db15a17d9d1b3c18
@@ -77178,6 +77866,34 @@ entries:
   rn-clamav:
   - apiVersion: v2
     appVersion: "1.5"
+    created: "2026-12-11T11:01:41.489127+02:00"
+    description: A Reportnet2 clamav helm chart for Kubernetes
+    digest: 01dccc4418d3e5558787273eee6f8687884349e42f58d8d9595caef1e4646309
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/rn-clamav/ClamAV_Logo.png
+    keywords:
+    - Reportnet
+    - Security
+    name: rn-clamav
+    type: application
+    urls:
+    - rn-clamav-1.0.3.tgz
+    version: 1.0.3
+  - apiVersion: v2
+    appVersion: "1.5"
+    created: "2026-12-10T22:28:37.180906+02:00"
+    description: A Reportnet2 clamav helm chart for Kubernetes
+    digest: 536be2028d205f60f55305eb2031fd51ef0164073eb0fa5fbc08f21cdb3213f4
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/rn-clamav/ClamAV_Logo.png
+    keywords:
+    - Reportnet
+    - Security
+    name: rn-clamav
+    type: application
+    urls:
+    - rn-clamav-1.0.2.tgz
+    version: 1.0.2
+  - apiVersion: v2
+    appVersion: "1.5"
     created: "2026-12-03T15:02:51.3121+02:00"
     description: A Reportnet2 clamav helm chart for Kubernetes
     digest: ccbbc3449062657737471408f237927eb497ebdc31fd5c67f2d75a6ae37c42bd
@@ -77333,6 +78049,28 @@ entries:
     - rn-clamav-0.1.0.tgz
     version: 0.1.0
   rn-local-converters:
+  - apiVersion: v2
+    appVersion: 3.3.4
+    created: "2026-12-11T11:05:07.311239+02:00"
+    description: A Reportnet2 local converters helm chart for Kubernetes
+    digest: 367e95ca9ea197507e7fd3032ee84f9e03551348d0d92b97eb0120130ebe817f
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/rn-local-converters/logo_eionet.png
+    name: rn-local-converters
+    type: application
+    urls:
+    - rn-local-converters-0.1.17.tgz
+    version: 0.1.17
+  - apiVersion: v2
+    appVersion: 3.3.4
+    created: "2026-12-10T22:27:34.059853+02:00"
+    description: A Reportnet2 local converters helm chart for Kubernetes
+    digest: 5fcd290831bff3c67352f7f4a7ee25417070ab4bf76cb007d07b413bc88bd8ed
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/rn-local-converters/logo_eionet.png
+    name: rn-local-converters
+    type: application
+    urls:
+    - rn-local-converters-0.1.16.tgz
+    version: 0.1.16
   - apiVersion: v2
     appVersion: 3.3.4
     created: "2026-12-09T16:11:29.511017936Z"
@@ -77537,6 +78275,28 @@ entries:
     - rn-rabbitmq-0.1.0.tgz
     version: 0.1.0
   rn-varnish:
+  - apiVersion: v2
+    appVersion: 9.1-1.2
+    created: "2026-12-11T11:00:24.442605+02:00"
+    description: A Reportnet2 varnish Helm chart for Kubernetes
+    digest: 8f2b1d28aa422acbe195375ca9d640f0119fe91886238fd4a3a6273f693fca43
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/rn-varnish/varnish_logo.png
+    name: rn-varnish
+    type: application
+    urls:
+    - rn-varnish-0.10.3.tgz
+    version: 0.10.3
+  - apiVersion: v2
+    appVersion: 9.1-1.2
+    created: "2026-12-10T22:16:57.403665+02:00"
+    description: A Reportnet2 varnish Helm chart for Kubernetes
+    digest: eb3011b06c4887fc3481590bff8828f4e320e0a0f1360baf1e065dce83530146
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/rn-varnish/varnish_logo.png
+    name: rn-varnish
+    type: application
+    urls:
+    - rn-varnish-0.10.2.tgz
+    version: 0.10.2
   - apiVersion: v2
     appVersion: 9.1-1.2
     created: "2026-12-03T15:55:35.732962+02:00"
@@ -77791,6 +78551,28 @@ entries:
     - rn-varnish-0.1.0.tgz
     version: 0.1.0
   rn-zeoserver:
+  - apiVersion: v2
+    appVersion: 6.3-1
+    created: "2026-12-11T11:03:09.327059+02:00"
+    description: A Reportnet2 zeoserver helm chart for Kubernetes
+    digest: 2bb17bd2186e2e94d2a7d517925de9b140140ddbaf6ae1f0800963984568f7b8
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/rn-zeoserver/logo_eionet.png
+    name: rn-zeoserver
+    type: application
+    urls:
+    - rn-zeoserver-0.3.3.tgz
+    version: 0.3.3
+  - apiVersion: v2
+    appVersion: 6.3-1
+    created: "2026-12-10T22:26:20.960642+02:00"
+    description: A Reportnet2 zeoserver helm chart for Kubernetes
+    digest: 000b24185febf768bc96ced9ef74c0a9701ef8fdbfe60783bdce2a298e0948c5
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/rn-zeoserver/logo_eionet.png
+    name: rn-zeoserver
+    type: application
+    urls:
+    - rn-zeoserver-0.3.2.tgz
+    version: 0.3.2
   - apiVersion: v2
     appVersion: 6.3-1
     created: "2026-12-03T13:42:46.459971+02:00"
@@ -82880,6 +83662,258 @@ entries:
     version: 0.1.0
   taskman:
   - apiVersion: v2
+    appVersion: 6.1.7-1.2
+    created: "2026-12-11T12:35:11.058507112Z"
+    dependencies:
+    - condition: postfix.enabled
+      name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.2.0
+    description: taskman.eionet.europa.eu - Redmine based Agile project management
+      tool
+    digest: 5401afb9b18f1df5485404bc3259e14c9551b471699a23022bbff4d96d9c195c
+    home: https://github.com/eea/eea.docker.redmine
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/taskman/taskman.png
+    keywords:
+    - Redmine
+    - Tickets
+    name: taskman
+    type: application
+    urls:
+    - taskman-0.51.11.tgz
+    version: 0.51.11
+  - apiVersion: v2
+    appVersion: 6.1.7-1.1
+    created: "2026-12-11T11:29:12.296959813Z"
+    dependencies:
+    - condition: postfix.enabled
+      name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.2.0
+    description: taskman.eionet.europa.eu - Redmine based Agile project management
+      tool
+    digest: dcfa72bdc3818fd663f88df3b0828b46e6bc711c3d00141dc1b4b7d0e0fea815
+    home: https://github.com/eea/eea.docker.redmine
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/taskman/taskman.png
+    keywords:
+    - Redmine
+    - Tickets
+    name: taskman
+    type: application
+    urls:
+    - taskman-0.51.10.tgz
+    version: 0.51.10
+  - apiVersion: v2
+    appVersion: 6.1.7-1.1
+    created: "2026-12-11T11:04:33.984944013Z"
+    dependencies:
+    - condition: postfix.enabled
+      name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.2.0
+    description: taskman.eionet.europa.eu - Redmine based Agile project management
+      tool
+    digest: 37fb6240c6933af7da0972e23a092ba76b0e77a042cc8d5c65aab63c50551986
+    home: https://github.com/eea/eea.docker.redmine
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/taskman/taskman.png
+    keywords:
+    - Redmine
+    - Tickets
+    name: taskman
+    type: application
+    urls:
+    - taskman-0.51.9.tgz
+    version: 0.51.9
+  - apiVersion: v2
+    appVersion: 6.1.7-1.1
+    created: "2026-12-11T10:48:34.387124553Z"
+    dependencies:
+    - condition: postfix.enabled
+      name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.2.0
+    description: taskman.eionet.europa.eu - Redmine based Agile project management
+      tool
+    digest: af13ea89277a9536d64cc4bf11f135b291461090a55af3382e1a5fc716c24c53
+    home: https://github.com/eea/eea.docker.redmine
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/taskman/taskman.png
+    keywords:
+    - Redmine
+    - Tickets
+    name: taskman
+    type: application
+    urls:
+    - taskman-0.51.8.tgz
+    version: 0.51.8
+  - apiVersion: v2
+    appVersion: 6.1.7-1.1
+    created: "2026-12-11T08:36:54.817881342Z"
+    dependencies:
+    - condition: postfix.enabled
+      name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.2.0
+    description: taskman.eionet.europa.eu - Redmine based Agile project management
+      tool
+    digest: df6f0fb5cabbe7fa49a75641b05b2477524bf33c057ff95ade9a36d7b38e77a9
+    home: https://github.com/eea/eea.docker.redmine
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/taskman/taskman.png
+    keywords:
+    - Redmine
+    - Tickets
+    name: taskman
+    type: application
+    urls:
+    - taskman-0.51.7.tgz
+    version: 0.51.7
+  - apiVersion: v2
+    appVersion: 6.1.7-1.1
+    created: "2026-12-10T22:00:59.870979788Z"
+    dependencies:
+    - condition: postfix.enabled
+      name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.2.0
+    description: taskman.eionet.europa.eu - Redmine based Agile project management
+      tool
+    digest: 90f9a437369d82a0369aace16bc4b1eec168df6cc670019e80c4479dd986da35
+    home: https://github.com/eea/eea.docker.redmine
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/taskman/taskman.png
+    keywords:
+    - Redmine
+    - Tickets
+    name: taskman
+    type: application
+    urls:
+    - taskman-0.51.6.tgz
+    version: 0.51.6
+  - apiVersion: v2
+    appVersion: 6.1.7-1.1
+    created: "2026-12-10T17:35:59.56034574Z"
+    dependencies:
+    - condition: postfix.enabled
+      name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.2.0
+    description: taskman.eionet.europa.eu - Redmine based Agile project management
+      tool
+    digest: 1a62b64c66f85aa5a94e158e87819c0aed61ae6c88d398a1c3a02a37cd7ce885
+    home: https://github.com/eea/eea.docker.redmine
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/taskman/taskman.png
+    keywords:
+    - Redmine
+    - Tickets
+    name: taskman
+    type: application
+    urls:
+    - taskman-0.51.5.tgz
+    version: 0.51.5
+  - apiVersion: v2
+    appVersion: 6.1.7-1.1
+    created: "2026-12-10T17:22:19.339794239Z"
+    dependencies:
+    - condition: postfix.enabled
+      name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.2.0
+    description: taskman.eionet.europa.eu - Redmine based Agile project management
+      tool
+    digest: 6b2090fe1d0e746b74c3925430d4e2c2b9571a106122f2fb4dcf8e6386fbaf64
+    home: https://github.com/eea/eea.docker.redmine
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/taskman/taskman.png
+    keywords:
+    - Redmine
+    - Tickets
+    name: taskman
+    type: application
+    urls:
+    - taskman-0.51.4.tgz
+    version: 0.51.4
+  - apiVersion: v2
+    appVersion: 6.1.7-1.1
+    created: "2026-12-10T16:50:23.965610269Z"
+    dependencies:
+    - condition: postfix.enabled
+      name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.2.0
+    description: taskman.eionet.europa.eu - Redmine based Agile project management
+      tool
+    digest: 356daa72ae9287f386fad1cfb7a9d0c59861c3ecb7ef125c60aa089e9e6a8d8a
+    home: https://github.com/eea/eea.docker.redmine
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/taskman/taskman.png
+    keywords:
+    - Redmine
+    - Tickets
+    name: taskman
+    type: application
+    urls:
+    - taskman-0.51.3.tgz
+    version: 0.51.3
+  - apiVersion: v2
+    appVersion: 6.1.7-1.1
+    created: "2026-12-10T16:24:41.373477453Z"
+    dependencies:
+    - condition: postfix.enabled
+      name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.2.0
+    description: taskman.eionet.europa.eu - Redmine based Agile project management
+      tool
+    digest: af874e00d754c4e680a1925232c71e15d49fb1fd7291b446c801212291dd3083
+    home: https://github.com/eea/eea.docker.redmine
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/taskman/taskman.png
+    keywords:
+    - Redmine
+    - Tickets
+    name: taskman
+    type: application
+    urls:
+    - taskman-0.51.2.tgz
+    version: 0.51.2
+  - apiVersion: v2
+    appVersion: 6.1.7-1.1
+    created: "2026-12-10T15:31:56.858088889Z"
+    dependencies:
+    - condition: postfix.enabled
+      name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.2.0
+    description: taskman.eionet.europa.eu - Redmine based Agile project management
+      tool
+    digest: 298828fff2fc6e4fe1d019877eab685a88ae784ab946649da555bcc5751427d9
+    home: https://github.com/eea/eea.docker.redmine
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/taskman/taskman.png
+    keywords:
+    - Redmine
+    - Tickets
+    name: taskman
+    type: application
+    urls:
+    - taskman-0.51.1.tgz
+    version: 0.51.1
+  - apiVersion: v2
+    appVersion: 6.1.7-1.0
+    created: "2026-12-10T14:26:27.915413645Z"
+    dependencies:
+    - condition: postfix.enabled
+      name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.2.0
+    description: taskman.eionet.europa.eu - Redmine based Agile project management
+      tool
+    digest: 1806ac6614354b4614de5c229a704c24930021320d1e09a90d90a81d67472ada
+    home: https://github.com/eea/eea.docker.redmine
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/taskman/taskman.png
+    keywords:
+    - Redmine
+    - Tickets
+    name: taskman
+    type: application
+    urls:
+    - taskman-0.51.0.tgz
+    version: 0.51.0
+  - apiVersion: v2
     appVersion: 6.1.5-1.11
     created: "2026-12-09T17:39:30.686394885+02:00"
     dependencies:
@@ -86802,4 +87836,4 @@ entries:
     urls:
     - zz-testing-catalogrefresh-2.0.0.tgz
     version: 2.0.0
-generated: "2026-12-10T12:01:58.819746616+02:00"
+generated: "2026-12-11T14:39:01.908133+02:00"

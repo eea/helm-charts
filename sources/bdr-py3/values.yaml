@@ -2,10 +2,20 @@ image:
   repository: eeacms/reportek-bdr
   pullPolicy: IfNotPresent
 
-timezone: Europe/Copenhagen
+# Values shared with the subcharts (Helm passes "global" to every subchart)
+global:
+  # The cluster's pod and service networks (RKE2 defaults) and link-local
+  # addresses (the cloud metadata endpoint). Excluded ("except") from every
+  # ipBlock egress rule that contains them, in this chart and in the subcharts
+  # that read it (rn-apache), so that a rule for the outside world (0.0.0.0/0)
+  # does not open the cluster's own pods and services. In-cluster peers are
+  # reached through pod/namespace selectors.
+  clusterCidrs:
+    - 10.42.0.0/16    # pods
+    - 10.43.0.0/16    # services
+    - 169.254.0.0/16  # link-local / metadata
 
-defaultNetworkPolicyDeny:
-  enabled: false
+timezone: Europe/Copenhagen
 
 instance:
   existingSecret: ""
@@ -39,24 +49,42 @@ instance:
     periodSeconds: 10
     failureThreshold: 30
     timeoutSeconds: 6
-  # In: from this namespace (Apache). Out: the services of this release, and
-  # the ipBlockRules / rawRules below, which must cover everything else Zope
-  # is configured to reach (RabbitMQ, the MailHost, LDAP servers, ...). Also
-  # covers the cron jobs.
+  # The Zope instances (not the cron jobs, which have their own policies).
+  # In: only from the pods of this release listed in allowedComponents, on the
+  # Zope port. Out: DNS, the services of this release (ZEO, converters,
+  # ClamAV, memcached, Valkey, LDAP, the registries, Postfix), RabbitMQ
+  # (rabbitmq.namespace), and the ipBlockRules / rawRules below, which must
+  # cover everything else Zope is configured to reach.
   networkPolicy:
     enabled: true
+    # Components (app.kubernetes.io/component) of the pods of this release
+    # allowed in on the Zope port: Apache, and the registries, which call the
+    # Zope API
+    allowedComponents:
+      - apache
+      - bdr-registry
+      - bdr-registry-notifications
+      - european-cache-registry
+    # Extra ingress rules (raw NetworkPolicy ingress rules)
+    additionalIngress: []
+    # RabbitMQ (instance.env.rabbitmqHost): egress to any pod of this
+    # namespace on instance.env.rabbitmqPort, when instance.env.rabbitmqEnabled.
+    # Empty: the release namespace.
+    rabbitmq:
+      namespace: ""
     egress:
       # Outside the release, by port: hostnames cannot be used, and the EEA
-      # services resolve to private addresses (10.50.x). LDAP is in the release.
+      # services resolve to private addresses (10.50.x). Each rule may add its
+      # own except list; global.clusterCidrs is added to it.
       ipBlockRules:
         - cidr: 0.0.0.0/0
           ports:
             - protocol: TCP
               port: 443     # HTTPS: XMLCONV, UNS, ROD, DD, Sentry, ...
             - protocol: TCP
-              port: 5672    # RabbitMQ
-            - protocol: TCP
-              port: 12201   # Graylog
+              port: 80      # HTTP: DATADICTIONARY_SCHEMAS_URL (redirects to HTTPS)
+      # Raw egress rules; global.clusterCidrs is added to the except list of their
+      # ipBlock peers too
       rawRules:
         []
         # - to:
@@ -89,9 +117,12 @@ instance:
     pythonFaulthandler: ""
     deploymentHost: bdr.eionet.europa.eu
     cachePurgingDomain: bdr.eionet.europa.eu
+    # Cache purging is off on BDR (no HTTP cache in front of Zope). If it is ever
+    # turned on, the proxy must be this release's cache service and the
+    # instance policy must allow Zope out to it.
     cachePurgingEnabled: false
-    cachePurgingProxy: http://bdr-py3-apache
-    cachePurgingProxyPort: 8080
+    cachePurgingProxy: ""
+    cachePurgingProxyPort: ""
     cachePurgingVhost: true
     cacheSettingsEnabled: false
     clamavHost: bdr-py3-clamav
@@ -99,8 +130,6 @@ instance:
     # unreachable or failing, file too big): "closed" refuses it, "open"
     # accepts it; it is logged either way
     clamavFailMode: "closed"
-    graylog: ""
-    graylogFacility: ""
     rabbitmqEnabled: true
     rabbitmqHost: ""
     rabbitmqUser: ""
@@ -144,7 +173,7 @@ instance:
 
 cronzeopack:
   enabled: false
-  repository: eeacms/reportek.zeoserver
+  repository: ""  # empty: the zeoserver subchart image
   tag: ""
   schedule: "0 3 * * *"
   resources:
@@ -224,12 +253,21 @@ zeoserver:
   podSecurityContext:
     fsGroup: 1000
     fsGroupChangePolicy: "OnRootMismatch"
+  # ZEO (8100): the Zope instances and zeopack (no cron job runs Zope code)
+  networkPolicy:
+    allowedComponents:
+      - zope
+      - cron-zeopack
   resources:
     requests:
       memory: 1Gi
 
 local-converters:
   enabled: true
+  # The converters (5000): the Zope instances
+  networkPolicy:
+    allowedComponents:
+      - zope
   resources:
     requests:
       memory: 1.5Gi
@@ -244,9 +282,11 @@ local-converters:
 
 clamav:
   enabled: true
+  # clamd (3310): the Zope instances; out: DNS and public HTTPS (freshclam)
   networkPolicy:
-    # Only this namespace may connect: the subchart also lets in this range
-    # (10.0.0.0/8 by default), which covers every pod of the cluster. The
+    allowedComponents:
+      - zope
+    # No extra CIDR: 10.0.0.0/8 would admit every pod of the cluster. The
     # kubelet's TCP probes get through without it, as they do for ZEO.
     nodeCidr: ""
   resources:
@@ -281,12 +321,17 @@ serviceAccount:
   annotations: {}
   name: ""
 
+# Extra annotations on the Zope instance pods
 podAnnotations: {}
 
 # The Zope instances and the cron jobs (not the subcharts). The images already
-# run as uid 1000; this makes Kubernetes enforce it. The instances' init
-# container (chown of the blob cache) is left as it is.
+# run as uid 1000; this makes Kubernetes enforce it. No fsGroup: the kubelet
+# would change the group of every file on the sessions, tmpdir and zipcache
+# volumes on the first rollout; the blob cache emptyDir
+# (instance.env.blobStorageCacheVolumeEnabled) is mounted as is, and an
+# emptyDir is writable by every user.
 podSecurityContext:
+  runAsNonRoot: true
   seccompProfile:
     type: RuntimeDefault
 
@@ -294,6 +339,7 @@ securityContext:
   runAsNonRoot: true
   runAsUser: 1000
   runAsGroup: 1000
+  privileged: false
   allowPrivilegeEscalation: false
   capabilities:
     drop:
@@ -315,6 +361,10 @@ cron:
     limits:
       memory: 16Mi
   tokenSecretName: ""
+  # The sync jobs' tokens by tokenSecretKey (ex: sync-fgases: "..."), used for
+  # a job without its own token. A map, unlike the synccronjobs list, so it can
+  # be kept in a separate secrets values file.
+  syncTokens: {}
   sharedCurlArgs:
     - --fail-with-body
     - --silent
@@ -328,6 +378,24 @@ cron:
   sharedCronJobAffinity: {}
   sharedCronJobNodeSelector: {}
   sharedCronJobTolerations: []
+  # One NetworkPolicy per kind of cron job, none accepting connections:
+  # zeopack (component cron-zeopack) out to ZEO, the sessions cleanup
+  # (cron-sessions-cleanup) no traffic, the sync jobs (cron-sync) out to
+  # syncTargets.
+  networkPolicy:
+    enabled: true
+    # The in-release services the sync jobs' syncURLs point at: component
+    # (app.kubernetes.io/component, same release) and container ports
+    syncTargets:
+      # european-registry(-sync):5000/sync/..., /match/run
+      - component: european-cache-registry
+        ports: [5000]
+      # bdr-registry-notifications:12301/fetch/
+      - component: bdr-registry-notifications
+        ports: [12301]
+    # Extra egress rules for the sync jobs (raw NetworkPolicy egress rules,
+    # global.clusterCidrs added to their ipBlock excepts)
+    syncAdditionalEgress: []
 
 webforms:
   - name: webforms
@@ -346,10 +414,20 @@ webforms:
       forwardClientIP: true
       forwardHost: true
 
-# The webforms proxies: in on their port only, out to DNS and HTTPS only.
-# Always on when defaultNetworkPolicyDeny is.
+# The webforms proxies: in on their port from ingressFrom only, out to DNS and
+# HTTPS outside the cluster (global.clusterCidrs excepted).
 webformsNetworkPolicy:
   enabled: true
+  # The ingress controllers and Gateway API implementations, by namespace (their
+  # labels differ between distributions): kube-system for RKE2's
+  # ingress-nginx, traefik-system for the Traefik gateway
+  ingressFrom:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: traefik-system
 
 ingress:
   enabled: false
@@ -429,19 +507,22 @@ memcached:
   enabled: true
   # The image's own user, enforced
   podSecurityContext:
+    runAsNonRoot: true
     seccompProfile:
       type: RuntimeDefault
+  # memcached writes nothing to disk: read-only root filesystem
   securityContext:
     runAsNonRoot: true
     runAsUser: 11211
     runAsGroup: 11211
+    readOnlyRootFilesystem: true
+    privileged: false
     allowPrivilegeEscalation: false
     capabilities:
       drop:
         - ALL
-  # memcached has no authentication: only the Zope instances and the
-  # cron jobs may connect.
-  # Always on when defaultNetworkPolicyDeny is.
+  # memcached has no authentication: only the Zope instances may connect;
+  # no egress.
   networkPolicy:
     enabled: true
     # More NetworkPolicy peers allowed to connect
@@ -473,22 +554,26 @@ valkey:
   enabled: true
   # The image's own user, enforced
   podSecurityContext:
+    runAsNonRoot: true
     # the data volume (persistence) is writable by the valkey group
     fsGroup: 1000
     fsGroupChangePolicy: OnRootMismatch
     seccompProfile:
       type: RuntimeDefault
+  # Read-only root filesystem: valkey writes only to /data (the persistence
+  # volume, else an emptyDir)
   securityContext:
     runAsNonRoot: true
     runAsUser: 999
     runAsGroup: 1000
+    readOnlyRootFilesystem: true
+    privileged: false
     allowPrivilegeEscalation: false
     capabilities:
       drop:
         - ALL
-  # Valkey has no password and holds the sessions: only the Zope instances,
-  # the cron jobs and the registry notifications may connect.
-  # Always on when defaultNetworkPolicyDeny is.
+  # Valkey has no password and holds the sessions: only the Zope instances
+  # and the registry notifications may connect; no egress.
   networkPolicy:
     enabled: true
     # More NetworkPolicy peers allowed to connect
@@ -543,9 +628,11 @@ postgresql:
   primary:
     # Only the registries use the database (Bitnami's default lets in any
     # source). Its own pods and pods labelled bdr-py3-postgres-client=true
-    # are still let in by the chart.
+    # are still let in by the chart. Out: DNS only (the chart's rule, any
+    # destination on 53) and its read replicas (none here).
     networkPolicy:
       allowExternal: false
+      allowExternalEgress: false
       extraIngress:
         - from:
             - podSelector:
@@ -573,6 +660,18 @@ postgresql:
 postfix:
   enabled: true
   fullnameOverride: ""
+  # Postfix starts as root and drops to its own users, so it keeps its
+  # capabilities. The chart mounts no service account token (3.3.1+). Its own
+  # NetworkPolicy admits the whole namespace on 25 (and, in dryrun with the
+  # mailtrap UI on, port 80 from any source); it restricts egress only with
+  # mtpPort. In dryrun templates/postfix-netsecpol.yaml adds egress to DNS only.
+  # The mailtrap UI has its own service, <fullname>-mailtrap (3.3.0+).
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    privileged: false
+    allowPrivilegeEscalation: false
   dryrun: false
   serverName: bdr.eionet.europa.eu
   mtpPass: ""
@@ -791,10 +890,14 @@ european-registry-sync:
 
 ldap:
   storage: 1Gi
-  # LDAP and LDAPS only, from this namespace;
-  # out: DNS, and 389/443/636 for the sync from Eionet's LDAP
+  # LDAP and LDAPS only, from the Zope instances and the registries; out: DNS,
+  # and 636 for the sync from Eionet's LDAP (syncURL)
   networkPolicy:
     enabled: true
+    allowedComponents:
+      - zope
+      - bdr-registry
+      - bdr-registry-notifications
   rootDN: ""
   rootPW: ""
   bdrrootDN: ""
@@ -843,7 +946,6 @@ apache:
       enabled: false
       url: "http://replace.me/log/check_sync/ODS"
   zopeBackend: "bdr-py3-instance"
-  mailTrap: "bdr-py3-postfix"
   timeout: 30
   proxyTimeout: 30
   sentryReportUri: ""
@@ -859,6 +961,28 @@ apache:
       name: bdr-py3-bdr-registry-notifications-static
     - mountPath: /bdrreg/static
       name: bdr-py3-bdr-registry-static
+  # In: port 80 from the ingress controllers and the Traefik gateway, by
+  # namespace (kube-system: RKE2's ingress-nginx; traefik-system: Gateway API).
+  # Out: DNS, Zope, the registries, HTTPS outside the cluster (the subchart's
+  # global.clusterCidrs excepted), and the rules below.
+  networkPolicy:
+    enabled: true
+    ingressFrom:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: kube-system
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: traefik-system
+    # The webforms upstreams (apache.webforms[].webformsURL) are plain HTTP.
+    # rn-apache excludes global.clusterCidrs from this 0.0.0.0/0 itself.
+    additionalEgress:
+      - to:
+          - ipBlock:
+              cidr: 0.0.0.0/0
+        ports:
+          - protocol: TCP
+            port: 80
   resources:
     limits:
       memory: 96Mi

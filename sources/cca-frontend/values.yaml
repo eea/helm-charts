@@ -72,6 +72,33 @@ secrets:
   existingSecret: ""
 
 volto:
+  # Hardened: uid 1000 with a read-only root filesystem. Verified against
+  # eeacms/cca-frontend:4.55.0 - it serves 302 on :3000 with only /tmp writable.
+  #
+  # The entrypoint bypass below is what makes it possible, not decoration: the
+  # image's /app/entrypoint.sh ends in `exec gosu node "$@"`, and gosu can only
+  # switch users from uid 0. Starting the container as uid 1000 - the same `node`
+  # uid the entrypoint was going to drop to - makes gosu fail with
+  # "failed switching to node: operation not permitted". command/args are
+  # exactly what the entrypoint would have exec'd, minus gosu. The REBUILD
+  # branch of that script is not used here (the debug workload was removed in
+  # 0.96.0), so nothing else is lost.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  command:
+    - yarn
+  args:
+    - start:prod
   # Secret (created out-of-band) whose keys are env var names for this
   # workload - LLM_API_KEY, ONYX_API_KEY in production. Falls back to
   # secrets.existingSecret when unset.
@@ -184,6 +211,22 @@ volto:
   affinity: {}
 
 ragFactsCheck:
+  # Hardened: uid 1000 with a read-only root, verified against
+  # eeacms/rag-facts-check:v1.2 (listens on :8000, writes nothing outside /tmp).
+  # Unlike Volto this image's entrypoint does not use gosu, so no command
+  # override is needed.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   # Claim verification for the chatbot. The Volto add-on (volto-eea-chatbot) posts
   # /_ha/generate to the Volto SSR proxy, which forwards it here. One instance per
   # release; the service is cluster-internal and has no auth.
@@ -265,10 +308,56 @@ ragFactsCheck:
 varnish:
   serviceType: ClusterIP
   serviceName: frontend-varnish
+  # Hardened: uid 1000 (the `varnish` user this image already ships) with a
+  # read-only root. Possible because the VCL is rendered by the chart into a
+  # ConfigMap and mounted read-only, so nothing writes into /etc at start-up -
+  # that start-up `sed -i` over /etc/varnish was the only reason for root.
+  # /var/lib/varnish is a disk-backed emptyDir; it must be exec-capable because
+  # varnishd loads the compiled VCL from there (a tmpfs is noexec and varnishd
+  # refuses to start on one).
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  # Start varnishd directly instead of the image entrypoint. The args are built
+  # by the template and reproduce what the image's entrypoint chain used to exec,
+  # including the PROXY listener and feature=+http2. extraParams are this image's
+  # own CMD defaults - note ban_any_variant, which the 7.7 image does not have.
+  # Empty command to fall back to the image entrypoint (root, env-driven VCL).
+  command:
+    - /usr/sbin/varnishd
+  proxyPort: 8443
+  size: ""
+  extraParams:
+    - ban_any_variant=100
+    - thread_pools=8
+    - thread_pool_timeout=120
+    - thread_pool_add_delay=0.002
+    - ban_lurker_sleep=0.1
+    - send_timeout=3600
+    - connect_timeout=2s
+    - first_byte_timeout=300s
+    - between_bytes_timeout=60s
   image:
     repository: eeacms/plone-varnish
+    # Was `latest` with pullPolicy Always, i.e. the image could change under us
+    # on any restart and the cluster would silently pick up a different Varnish.
+    # The digest below is the image production was actually running when this was
+    # pinned, so this is a no-op change of behaviour - it only freezes it.
+    # That build is varnishd 9.1.0. The numbered tag `9.1-1.0` is a *different
+    # build* of the same version, so moving to it is a change to test separately
+    # rather than part of pinning.
     tag: latest
-    pullPolicy: Always
+    digest: sha256:24bea4f563eb3a785565cc1693ad7ac20500867e199c43e500b913da10ea4693
+    pullPolicy: IfNotPresent
   port: 3000
   backend: frontend-volto
   resources:
@@ -311,6 +400,11 @@ varnish:
 nginx:
   serviceType: ClusterIP
   serviceName: frontend-nginx
+  # The container listens here. A non-root nginx cannot bind a privileged port,
+  # so this must stay >= 1024 while nginx.securityContext.runAsNonRoot is set.
+  # The Service keeps serving on port 80 and only its targetPort moves, so the
+  # ingress and every other consumer of frontend-nginx:80 are unaffected.
+  port: 8080
   image:
     pullPolicy: IfNotPresent
     # Pinned in values, not in the template, so the tag can be held back without
@@ -325,6 +419,197 @@ nginx:
       memory: 1Gi
     requests:
       memory: 512Mi
+  # nginx runs as the unprivileged `nginx` uid the official image already ships
+  # (101). That is only possible because the container listens on 8080 - see
+  # nginx.port. The emptyDir mounts in the template (/var/cache/nginx, /tmp) are
+  # what a read-only root leaves writable.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 101
+    runAsGroup: 101
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  # Probes were absent. They use the named port so they keep working if
+  # nginx.port changes.
+  livenessProbe:
+    tcpSocket:
+      port: http
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    timeoutSeconds: 3
+    failureThreshold: 5
+  readinessProbe:
+    tcpSocket:
+      port: http
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
   nodeSelector: {}
   tolerations: []
   affinity: {}
+
+# ---------------------------------------------------------------------------
+# Incoming-access allow-list.
+#
+# The public chain is: front proxy -> ingress LB 10.50.7.90 -> rke2-ingress-nginx
+# (a pod in kube-system) -> frontend-nginx:8080 -> frontend-varnish:3000 ->
+# frontend-volto:3000, with nginx also calling backend-varnish:8080 and
+# plone-translate:8080, and Volto calling rag-facts-check:8000. Measured in
+# production on 2026-12-11; there is no other inbound path.
+#
+# Without these, any pod in the cluster can open frontend-volto:3000 or
+# frontend-varnish:3000 directly and skip everything nginx enforces - the /_admin
+# 404, the _vh__admin guard, header sanitising, the admin source-range.
+#
+# The ports below must match nginx.port / varnish.port / the Volto and
+# rag-facts-check container ports. They are literals because values.yaml cannot
+# reference other values; the template fails rather than silently allowing every
+# port if one is removed.
+# ---------------------------------------------------------------------------
+networkPolicy:
+  # On, and verified in production on 2026-12-11 with this exact render: the
+  # public site kept serving (200, varnish HIT) while a scratch pod in the
+  # namespace went from OPEN to blocked against frontend-volto:3000,
+  # frontend-varnish:3000 and rag-facts-check:8000. The nginx rule is the one to
+  # re-check on any other cluster - a wrong ingressController selector takes the
+  # public site down, because the controller is the only allowed source.
+  enabled: true
+  # How to recognise the ingress controller. kube-system is not readable with
+  # this release's permissions, so this is derived from DNS
+  # (rke2-ingress-nginx-controller.kube-system.svc.cluster.local) and from the
+  # source address our nginx logs for every public request (a 10.42.x pod IP).
+  # Narrow it with a podSelector if you can read the namespace.
+  ingressController:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: kube-system
+  ingress:
+    nginx:
+      enabled: true
+      ports:
+        - protocol: TCP
+          port: 8080
+      from:
+        - ingressController: true
+    varnish:
+      enabled: true
+      ports:
+        - protocol: TCP
+          port: 3000
+      from:
+        - podSelector:
+            matchLabels:
+              component: nginx
+    volto:
+      enabled: true
+      ports:
+        - protocol: TCP
+          port: 3000
+      from:
+        - podSelector:
+            matchLabels:
+              component: varnish
+    rag-facts-check:
+      enabled: true
+      ports:
+        - protocol: TCP
+          port: 8000
+      from:
+        - podSelector:
+            matchLabels:
+              component: volto
+
+# ---------------------------------------------------------------------------
+# Outgoing-access allow-list. Same shape as cca-backend's `egress` block.
+#
+# Measured in production on 2026-12-11 from a scratch pod in this namespace:
+#   reachable  frontend-varnish:3000 frontend-volto:3000 rag-facts-check:8000
+#              backend-varnish:8080 plone-translate:8080
+#              llmgw/aihub/gptlab/matomo.eea.europa.eu -> 10.50.7.31:443
+#              es_internal/nlp_internal.ai-lab-aws -> 10.50.7.58:9200
+#   blocked    services.arcgis.com (IPv6 only, refused) - the CSP allows it for
+#              browsers; nothing reaches it from the server side
+#   unusable   sentry.eea.europa.eu -> 10.50.7.90, which is this cluster's own
+#              ingress LB. Egress is evaluated post-DNAT, so an ipBlock for it
+#              matches nothing.
+# ---------------------------------------------------------------------------
+egress:
+  enabled: false
+  dns:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+  services:
+    frontend-varnish:
+      podSelector:
+        matchLabels:
+          component: varnish
+      ports:
+        - port: 3000
+      note: "this release's own varnish"
+    frontend-volto:
+      podSelector:
+        matchLabels:
+          component: volto
+      ports:
+        - port: 3000
+    rag-facts-check:
+      podSelector:
+        matchLabels:
+          component: rag-facts-check
+      ports:
+        - port: 8000
+    backend-varnish:
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: cca-backend
+          app.kubernetes.io/instance: cca-backend
+          component: varnish
+      ports:
+        - port: 8080
+      note: "the ExternalName `backend` service; nginx and Volto both use it"
+    backend-translate:
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: cca-backend
+          app.kubernetes.io/instance: cca-backend
+          component: plone-translate
+      ports:
+        - port: 8080
+      note: "the ExternalName `backend-translate` service"
+  external:
+    eea-services-lb:
+      cidr: 10.50.7.31/32
+      ports: [443]
+      note: "llmgw, aihub, gptlab, matomo - all four resolve here"
+    ai-lab-elasticsearch:
+      cidr: 10.50.7.58/32
+      ports: [9200]
+      note: "es_internal and nlp_internal.ai-lab-aws, used by the RAZZLE_PROXY_* DSNs"
+  components:
+    nginx:
+      enabled: false
+      services: [frontend-varnish, backend-varnish, backend-translate]
+      external: []
+    varnish:
+      enabled: false
+      services: [frontend-volto]
+      external: []
+    volto:
+      enabled: false
+      services: [rag-facts-check, backend-varnish]
+      external: [eea-services-lb, ai-lab-elasticsearch]
+    rag-facts-check:
+      enabled: false
+      services: []
+      external: [eea-services-lb]

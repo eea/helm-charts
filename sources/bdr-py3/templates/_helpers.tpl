@@ -85,3 +85,97 @@ Secret rendered by this chart.
 {{- define "appl.syncTokenSecretName" -}}
 {{- default (printf "%s-sync-tokens" (include "appl.fullname" .)) .Values.cron.tokenSecretName }}
 {{- end }}
+
+{{/*
+Egress to the cluster DNS. Any pod of kube-system, by namespace only: the
+labels of the DNS pods differ between distributions (k8s-app: kube-dns on some,
+not on RKE2), and a pod selector that matches nothing breaks name resolution.
+*/}}
+{{- define "appl.dnsEgressRule" -}}
+- to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+  ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+{{- end }}
+
+{{/*
+An IPv4 address as an integer.
+*/}}
+{{- define "appl.ipv4ToInt" -}}
+{{- $o := splitList "." (toString .) -}}
+{{- add (mul (index $o 0 | int64) 16777216) (mul (index $o 1 | int64) 65536) (mul (index $o 2 | int64) 256) (index $o 3 | int64) -}}
+{{- end }}
+
+{{/*
+The body of a NetworkPolicy ipBlock peer: cidr, and as except the entries of
+"except" plus those of "clusterCidrs" (global.clusterCidrs: the
+cluster's pod and service networks and link-local addresses) that lie inside
+cidr. Kubernetes rejects an except entry outside the cidr, so a narrow range
+(10.50.4.0/24) gets no except. IPv6 ranges get the explicit except only.
+Usage: include "appl.ipBlock" (dict "cidr" "0.0.0.0/0" "except" list "clusterCidrs" list)
+*/}}
+{{- define "appl.ipBlock" -}}
+{{- $cidr := toString .cidr -}}
+{{- $except := list -}}
+{{- range (.except | default list) }}{{ $except = append $except (toString .) }}{{ end -}}
+{{- if and (contains "/" $cidr) (not (contains ":" $cidr)) -}}
+{{- $c := splitList "/" $cidr -}}
+{{- $cIp := include "appl.ipv4ToInt" (index $c 0) | int64 -}}
+{{- $cLen := index $c 1 | int -}}
+{{- $size := 1 | int64 -}}
+{{- range until (sub 32 $cLen | int) }}{{ $size = mul $size 2 }}{{ end -}}
+{{- range (.clusterCidrs | default list) -}}
+{{- $e := splitList "/" (toString .) -}}
+{{- if and (eq (len $e) 2) (not (contains ":" (toString .))) -}}
+{{- $eIp := include "appl.ipv4ToInt" (index $e 0) | int64 -}}
+{{- $eLen := index $e 1 | int -}}
+{{- if and (gt $eLen $cLen) (eq (div $eIp $size) (div $cIp $size)) -}}
+{{- $except = append $except (toString .) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $block := dict "cidr" $cidr -}}
+{{- with ($except | uniq) }}{{ $_ := set $block "except" . }}{{ end -}}
+{{- toYaml $block -}}
+{{- end }}
+
+{{/*
+Egress rules given as raw NetworkPolicy rules (to / ports), with the cluster
+ranges added to the except list of their ipBlock peers (see appl.ipBlock).
+Usage: include "appl.rawEgressRules" (dict "rules" list "clusterCidrs" list)
+*/}}
+{{- define "appl.rawEgressRules" -}}
+{{- $clusterCidrs := .clusterCidrs -}}
+{{- $rules := list -}}
+{{- range .rules -}}
+{{- $rule := deepCopy . -}}
+{{- with .to -}}
+{{- $to := list -}}
+{{- range . -}}
+{{- if hasKey . "ipBlock" -}}
+{{- $to = append $to (dict "ipBlock" (include "appl.ipBlock" (dict "cidr" .ipBlock.cidr "except" .ipBlock.except "clusterCidrs" $clusterCidrs) | fromYaml)) -}}
+{{- else -}}
+{{- $to = append $to . -}}
+{{- end -}}
+{{- end -}}
+{{- $_ := set $rule "to" $to -}}
+{{- end -}}
+{{- $rules = append $rules $rule -}}
+{{- end -}}
+{{- toYaml $rules -}}
+{{- end }}
+
+{{/*
+The cron jobs' container securityContext: securityContext, with a read-only
+root filesystem (the jobs write nothing but /tmp, an emptyDir, and their
+volumes).
+*/}}
+{{- define "appl.cronSecurityContext" -}}
+{{- toYaml (mustMergeOverwrite (deepCopy (.Values.securityContext | default dict)) (dict "readOnlyRootFilesystem" true)) }}
+{{- end }}

@@ -1,0 +1,124 @@
+{{- /*
+Outgoing-access allow-list, per workload.
+
+Measured in production on 2026-12-09 from a scratch pod in this namespace, which
+is the only way to get this right - the office network reaches all of these, the
+cluster reaches a deliberate subset:
+
+  reachable   discomap/discodata 10.50.4.30 | taskman, aihub, llmgw 10.50.7.31
+              sentry + the climate-adapt hairpin 10.50.7.90 | login.microsoftonline.com
+              graph.microsoft.com | postgres, redis, memcached, converter, postfix
+  blocked     google.com github.com raw.githubusercontent.com services.arcgis.com
+              webgate.ec.europa.eu language-tools.ec.europa.eu drmkc.jrc.ec.europa.eu
+              geoportal.ecdc.europa.eu mission-adaptation-portal.ec.europa.eu
+              outbound tcp/25 to any MX
+  app-level   discodata answers on TCP but never replies - the service itself is
+              down, which is not a firewall effect
+
+So the platform firewall is already default-deny for this namespace. What this
+template adds is the same rule *inside* the cluster, which is what the recovery
+condition asks for and what stops a compromised pod from reaching Redis,
+Postgres or the node network sideways.
+
+Two properties of NetworkPolicy that shape the design:
+
+  1. It matches IPs and ports, never hostnames. That is fine for the EEA-owned
+     targets above (a handful of stable internal addresses) and hopeless for
+     Microsoft, CloudFront and Imperva, whose addresses rotate. Those are left
+     out of `external` on purpose; the durable answer for them is an egress
+     proxy, which also produces the log the recovery condition wants.
+  2. Selecting a pod for ANY egress rule makes the policy default-deny for all
+     other outgoing traffic from that pod. A missing entry is a connection that
+     hangs until it times out, not an error - so roll out one component at a
+     time, and `enabled: false` is the default for a reason.
+  3. Egress is evaluated on the POST-DNAT address. An ipBlock for an address
+     that belongs to this cluster - the ingress load-balancer at 10.50.7.90 -
+     matches nothing, because the packet is really going to a controller pod.
+     Addresses that belong to other systems (10.50.7.31, 10.50.4.30) are fine.
+     Measured in production on 2026-12-10; see the note on eea-ingress-lb.
+
+  What was actually verified after applying this in production: converter still
+  converts (/blocks2html and /html2content both 200), the varnish/plone chain
+  still serves, a pod under the zodbpack rules reaches postgres:5432 and is
+  denied plone:8080, and a pod under the detect-broken-links rules reaches
+  plone:8080 and is denied redis and postgres.
+
+Cron job pods are only selectable once they carry a component label; the four
+cron templates in this chart now add one. Without it a policy silently does not
+cover the crons at all.
+*/}}
+{{- $eg := .Values.egress | default dict -}}
+{{- if $eg.enabled }}
+{{- range $name, $comp := ($eg.components | default dict) }}
+{{- if $comp.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "appl.fullname" $ }}-egress-{{ $name }}
+  labels:
+    {{- include "appl.labels" $ | nindent 4 }}
+    component: {{ $name }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "appl.selectorLabels" $ | nindent 6 }}
+      {{- if $comp.podLabels }}
+      {{- toYaml $comp.podLabels | nindent 6 }}
+      {{- else }}
+      component: {{ $name }}
+      {{- end }}
+  policyTypes:
+    - Egress
+  egress:
+    # DNS first, always. Without it every hostname in the application turns into
+    # a resolution failure rather than a policy decision.
+    - to:
+        {{- toYaml ($eg.dns | default (list (dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" "kube-system")) "podSelector" (dict "matchLabels" (dict "k8s-app" "kube-dns"))))) | nindent 8 }}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    {{- range $svc := ($comp.services | default list) }}
+    {{- $s := (get ($eg.services | default dict) $svc) }}
+    {{- if not $s }}
+    {{- fail (printf "egress.components.%s references unknown service %q" $name $svc) }}
+    {{- end }}
+    # in-cluster: {{ $svc }}{{ with $s.note }} - {{ . }}{{ end }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- toYaml $s.podSelector.matchLabels | nindent 14 }}
+      ports:
+        {{- range $p := $s.ports }}
+        - protocol: {{ $p.protocol | default "TCP" }}
+          port: {{ $p.port }}
+        {{- end }}
+    {{- end }}
+    {{- range $ext := ($comp.external | default list) }}
+    {{- $e := (get ($eg.external | default dict) $ext) }}
+    {{- if not $e }}
+    {{- fail (printf "egress.components.%s references unknown external destination %q" $name $ext) }}
+    {{- end }}
+    # external: {{ $ext }}{{ with $e.note }} - {{ . }}{{ end }}
+    - to:
+        - ipBlock:
+            cidr: {{ $e.cidr }}
+            {{- with $e.except }}
+            except:
+              {{- toYaml . | nindent 14 }}
+            {{- end }}
+      ports:
+        {{- range $pt := $e.ports }}
+        - protocol: TCP
+          port: {{ $pt }}
+        {{- end }}
+    {{- end }}
+    {{- with $comp.extra }}
+    # component-specific rules, written out verbatim
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

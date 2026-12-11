@@ -33,6 +33,9 @@ spec:
       annotations:
         checksum/instance-env-configmap: {{ include (print $.Template.BasePath "/instance-env-configmap.yaml") . | sha256sum }}
         checksum/instance-env-secret: {{ include (print $.Template.BasePath "/instance-env-secret.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: zope
@@ -46,21 +49,6 @@ spec:
       {{- with .Values.podSecurityContext }}
       securityContext:
         {{- toYaml . | nindent 8 }}
-      {{- end }}
-      {{- if and .Values.instance.env.blobStorageCacheVolumeEnabled (not $sharedBlobs) }}
-      initContainers:
-      - name: init-blobstorage
-        image: busybox:1.38.0
-        command:
-          [
-            "sh",
-            "-c",
-            "mkdir -p /blobstorage && chown -R 1000:1000 /blobstorage",
-          ]
-        volumeMounts:
-        - name: blobstorage
-          mountPath: /blobstorage
-          subPath: blobstorage
       {{- end }}
       containers:
       - name: {{ include "appl.fullname" . }}
@@ -92,9 +80,10 @@ spec:
             name: zeo-storage
             subPath: blobstorage
         {{- else if .Values.instance.env.blobStorageCacheVolumeEnabled }}
+          # The emptyDir itself (mode 0777), not a subPath of it: writable by
+          # the Zope user without a root init container to chown it
           - mountPath: /opt/zope/var/blobstorage
             name: blobstorage
-            subPath: blobstorage
         {{- end }}
           - mountPath: /tmp
             name: {{ include "appl.fullname" . }}-tmpdir-storage

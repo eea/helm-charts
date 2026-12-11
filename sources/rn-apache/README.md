@@ -17,12 +17,20 @@ BDR Apache Chart for BDR
 The vhost is passed as an env var and read only at start; a checksum annotation rolls the pods when it changes.
 
 Network Policy:
-- `networkPolicy.enabled` - Enable network policy. Defaults to false.
+- `networkPolicy.enabled` - Enable network policy. Defaults to false. Ingress on 80 only from `networkPolicy.ingressFrom`; egress to DNS (any pod of kube-system), Zope, the registries and HTTPS outside `networkPolicy.clusterCidrs`.
+- `networkPolicy.ingressFrom` - Peers allowed in on port 80: the ingress controllers and Gateway API implementations (NetworkPolicy peers, ex: a namespaceSelector for their namespace). Defaults to [] (no one): the parent chart sets it.
+- `networkPolicy.clusterCidrs` - Address ranges excluded from the HTTPS egress rule and from every `0.0.0.0/0` ipBlock in `additionalEgress`: the cluster's pod and service networks and link-local addresses. Defaults to 10.42.0.0/16, 10.43.0.0/16, 169.254.0.0/16 (RKE2). `global.clusterCidrs`, when the parent chart sets it, takes precedence.
 - `networkPolicy.additionalIngress` - Additional ingress rules to be added to the default ones. Defaults to [].
 - `networkPolicy.additionalEgress` - Additional egress rules to be added to the default ones. Defaults to [].
 - `networkPolicy.spec` - Other NetworkPolicy spec keys; `podSelector`, `policyTypes`, `ingress` and `egress` are rejected (use the `additional*` lists). Defaults to {}.
 
 ## Releases
+
+### Version 0.3.4 - 11 December 2026
+- Read global.clusterCidrs (else networkPolicy.clusterCidrs) and also exclude it from every 0.0.0.0/0 ipBlock in additionalEgress [Olimpiu Rob - [`b9bf58ba8`](https://github.com/eea/helm-charts/commit/b9bf58ba8033106c2175d4abbf7e6bbd1986b91c)]
+
+### Version 0.3.3 - 10 December 2026
+- Ingress only from the ingressFrom peers set by the parent (none by default), HTTPS egress excludes the cluster ranges, DNS to any kube-system pod, harden the test pod [Olimpiu Rob - [`c94280126`](https://github.com/eea/helm-charts/commit/c94280126f669dd4e0e1593e9f1004eaa59f4e11)]
 
 ### Version 0.3.2 - 03 December 2026
 - Tighten proxy rewrite patterns, minimal capabilities, TCP liveness, access log to stdout, roll pods on config change, policy guard, pinned helm test [Olimpiu Rob - [`a18d16a1e`](https://github.com/eea/helm-charts/commit/a18d16a1e12cf413d4f3efe9cbb4cf565132079d)]

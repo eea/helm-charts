@@ -23,10 +23,19 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.ploneTranslate.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: plone-translate
           image: "{{ .Values.ploneTranslate.image.repository | default .Values.image.repository }}:{{ .Values.ploneTranslate.image.tag | default (.Values.image.tag | default .Chart.AppVersion) }}"
           imagePullPolicy: {{ .Values.ploneTranslate.image.pullPolicy }}
+          {{- with .Values.ploneTranslate.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           {{- if .Values.secrets.existingSecret }}
           envFrom:
             - secretRef:

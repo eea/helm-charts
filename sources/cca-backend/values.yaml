@@ -89,13 +89,12 @@ persistence:
     accessMode: ReadWriteMany
     size: 20Gi
     mountPath: /data
-  import:
-    enabled: false
-    existingClaim: ""
-    storageClassName: ""
-    accessMode: ReadWriteMany
-    size: 5Gi
-    mountPath: /app/import
+  # `import` and `sources` were removed in 0.20.6. Each one created a PVC that no
+  # volume or volumeMount ever referenced, so enabling them produced a volume
+  # attached to nothing: cca-backend-import sat empty in production for years and
+  # was recreated by every upgrade because the deployed values still enabled it.
+  # Upgrading past 0.20.6 lets Helm delete the orphaned claim - it carries no
+  # helm.sh/resource-policy keep annotation and nothing mounted it.
   legacyImport:
     enabled: false
     existingClaim: ""
@@ -103,15 +102,27 @@ persistence:
     accessMode: ReadWriteMany
     size: 5Gi
     mountPath: /cca-import
-  sources:
-    enabled: false
-    existingClaim: ""
-    storageClassName: ""
-    accessMode: ReadWriteMany
-    size: 5Gi
-    mountPath: /app/sources
 
 plone:
+  # Pod hardening. uid 500 is the `plone` user the base image already ships,
+  # and it already owns /data and /app - so this needs no image change, which
+  # was verified by starting the production image with --user 500 --read-only.
+  # The only writable paths left are /data and /tmp, both emptyDir (see
+  # cca-backend.sharedVolumes).
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   serviceType: ClusterIP
   hostname: climate-adapt.eea.europa.eu
   site: cca
@@ -189,6 +200,21 @@ plone:
   affinity: {}
 
 ploneTranslate:
+  # Same image as plone, same hardening - see plone above.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   enabled: true
   serviceName: plone-translate
   serviceType: ClusterIP
@@ -236,12 +262,53 @@ ploneTranslate:
   affinity: {}
 
 varnish:
+  # Hardened: uid 1000 - the `varnish` user the image already ships - with a
+  # read-only root filesystem. That is only possible because the VCL is now
+  # rendered by the chart into a ConfigMap and mounted read-only: the image's
+  # own entrypoint needs root to `sed -i` the VCL inside /etc/varnish and to
+  # start crond, and that is the whole reason this container used to be root.
+  # /var/lib/varnish is a disk-backed emptyDir, which - unlike a tmpfs - is
+  # exec-capable, and varnishd needs exec there (it loads the compiled VCL).
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  # Start varnishd directly instead of the image entrypoint. The args are built
+  # by the template from port / proxyPort / size / extraParams and reproduce
+  # exactly what the image's entrypoint chain used to exec, including the
+  # `-a proxy=:8443,PROXY` listener and `feature=+http2` that the upstream
+  # varnish entrypoint adds. Empty this to fall back to the image entrypoint
+  # (root, env-driven VCL rewriting) if you ever need to.
+  command:
+    - /usr/sbin/varnishd
+  proxyPort: 8443
+  # Cache storage size for -s malloc,<size>. Defaults to environment.VARNISH_SIZE
+  # so there is one place to change it.
+  size: ""
+  extraParams:
+    - thread_pools=8
+    - thread_pool_timeout=120
+    - thread_pool_add_delay=0.002
+    - ban_lurker_sleep=0.1
+    - send_timeout=3600
+    - connect_timeout=2s
+    - first_byte_timeout=300s
+    - between_bytes_timeout=60s
   serviceType: ClusterIP
   serviceName: backend-varnish
   image:
     repository: eeacms/plone-varnish
     tag: "7.7-1.2"
-    pullPolicy: Always
+    digest: sha256:34d743f66d55d47b6c86ff29222723f0e2d3a55a29e20338adc3c93ae85361ce
+    pullPolicy: IfNotPresent
   backend: backend-plone
   port: 8080
   resources:
@@ -282,13 +349,42 @@ varnish:
     successThreshold: 1
 
 memcachedflush:
-  enabled: true
+  # Disabled by default from 0.20.2. Two things came out of the 2026-12-11
+  # investigation: (1) this namespace runs TWO crons flushing the same cache -
+  # this one and `database-memcachedflush` from the plone-postgres release; and
+  # (2) nothing in the Plone stack is configured to use memcached at all - the
+  # deployment env carries no memcached setting and the image's /app/etc has no
+  # reference to it, so the nightly flush has no observable effect. The template
+  # stays so it can be turned back on if a cache is ever wired up.
+  #
+  # Disabling it also sidesteps the image tag/digest guard in the template: the
+  # template is not rendered at all, so a stale `image.tag` left in deployed
+  # values can no longer fail the install.
+  enabled: false
   schedule: "0 3 * * *"
   keepSuccessfulPods: 3
   keepFailedPods: 5
+  # alpine:3.11 was end-of-life; 3.22 is the current stable branch and is
+  # already warm in the EEA registry mirror (verified by running it in the
+  # namespace). It runs as `nobody` with a read-only root: the job only pipes
+  # flush_all to memcached over nc.
   image:
     repository: alpine
-    tag: "3.11"
+    tag: "3.22"
+    digest: sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+  # Hardened in case it is ever re-enabled.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   resources:
     limits:
       memory: 64Mi
@@ -297,7 +393,6 @@ memcachedflush:
   nodeSelector: {}
   tolerations: []
   affinity: {}
-
 # Voluntary-disruption floors (templates/pdb.yaml). `cca` had no
 # PodDisruptionBudgets at all before 2026-12-09.
 # ---------------------------------------------------------------------------
@@ -334,12 +429,229 @@ podDisruptionBudgets:
     plone:
       minAvailable: 3
 
+# Outgoing-access allow-list, one NetworkPolicy per workload. Off by default:
+# selecting a pod for any egress rule makes every other destination denied for
+# that pod, and a denied connection hangs until it times out rather than
+# erroring. Roll out one component at a time and watch for hangs.
+#
+# The numbers below were measured from a scratch pod in this namespace on
+# 2026-12-09, not read off a diagram. Re-run scripts/egress-measure.sh to
+# refresh them - the EEA addresses are stable, the cloud ones are not.
+egress:
+  enabled: false
+
+  dns:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+
+  # In-cluster targets, referenced by name from the components below.
+  services:
+    postgres:
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: plone-postgres
+          app.kubernetes.io/instance: database
+          component: postgres
+      ports:
+        - { port: 5432 }
+      note: RelStorage; the postgres pods come from the database release, not this one
+    redis:
+      podSelector:
+        matchLabels:
+          component: redis
+      ports:
+        - { port: 6379 }
+      note: BullMQ queues only, see the redis-clients ingress policy
+    memcached:
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: plone-postgres
+          app.kubernetes.io/instance: database
+          component: memcached
+      ports:
+        - { port: 11211 }
+    converter:
+      podSelector:
+        matchLabels:
+          component: converter
+      ports:
+        - { port: 8000 }
+      note: called by the add-on for document conversion
+    plone:
+      podSelector:
+        matchLabels:
+          component: plone
+      ports:
+        - { port: 8080 }
+    plone-translate:
+      podSelector:
+        matchLabels:
+          component: plone-translate
+      ports:
+        - { port: 8080 }
+    varnish:
+      podSelector:
+        matchLabels:
+          component: varnish
+      ports:
+        - { port: 8080 }
+    postfix:
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: postfix
+          app.kubernetes.io/instance: cca-backend
+      ports:
+        - { port: 25 }
+      note: Plone hands mail to this service; relayhost is currently empty
+
+  # External destinations. NetworkPolicy matches CIDRs, so this list can only
+  # hold destinations whose addresses are stable. Anything behind a CDN or a
+  # cloud provider is deliberately absent - see the notes.
+  external:
+    eea-disco:
+      cidr: 10.50.4.30/32
+      ports: [443]
+      note: discodata and discomap both resolve here; discodata answers TCP but never replies
+    eea-services-lb:
+      cidr: 10.50.7.31/32
+      ports: [443]
+      note: taskman, aihub, llmgw share this internal load balancer
+    eea-ingress-lb:
+      cidr: 10.50.7.90/32
+      ports: [443]
+      note: |
+        INEFFECTIVE - do not reference this from a component. 10.50.7.90 is this
+        cluster's own ingress load-balancer: traffic to it is DNAT'd to the
+        ingress-controller pods, and egress policy is evaluated on the
+        post-DNAT address, so an ipBlock for the VIP matches nothing. Measured:
+        a pod allowed 10.50.7.90/32:443 gets 000 where the same pod with no
+        policy gets 200. The controller lives in a namespace this RBAC cannot
+        read, so it cannot be named by podSelector either. Anything that calls
+        back over the public hostname has to use the internal service instead
+        (backend-varnish / backend-plone) before it can be locked down.
+        By contrast 10.50.7.31 and 10.50.4.30 are real external VIPs and their
+        ipBlock rules were measured working.
+    eea-logcentral:
+      cidr: 10.50.7.60/32
+      ports: [514, 6000]
+      note: referenced by values but currently unreachable from this namespace
+    # NOT pinning Microsoft (login.microsoftonline.com, graph.microsoft.com) or
+    # CloudFront (mission-adaptation-portal) - those addresses rotate weekly and
+    # a stale CIDR shows up as a login outage at 3am. Microsoft publishes
+    # service tags for this; the durable answer is an egress proxy, which also
+    # gives the daily review log the recovery condition asks for.
+
+  components:
+    # Safe to enable today - nothing they need is missing from the list.
+    converter:
+      enabled: false
+      services: []
+      external: []
+      note: DNS only; it is called by plone and calls nothing itself
+    varnish:
+      enabled: false
+      services: [plone]
+      external: []
+    zodbpack:
+      enabled: false
+      podLabels:
+        component: zodbpack
+      services: [postgres]
+      external: []
+    detect-broken-links:
+      enabled: false
+      podLabels:
+        component: detect-broken-links
+      services: [plone]
+      external: []
+      note: the fan-out to arbitrary URLs happens from the plone pods, not here
+    memcachedflush:
+      enabled: false
+      podLabels:
+        component: memcachedflush
+      services: [memcached]
+      external: []
+    async:
+      enabled: false
+      services: [redis, plone]
+      external: []
+      blocked_by: |
+        it calls back into the site over the public hostname, and that hairpin
+        cannot be expressed as an ipBlock (see eea-ingress-lb). Verified in
+        production on 2026-12-10: with this component's policy applied, the
+        hairpin request returns 000 while the same pod unrestricted returns 200.
+        Fix the callback URL to use backend-varnish first.
+    plone-translate:
+      enabled: false
+      services: [redis, plone, converter]
+      external: []
+      blocked_by: same hairpin as async - see the note on eea-ingress-lb
+    postfix:
+      enabled: false
+      services: []
+      external: []
+      note: |
+        relayhost is empty, so postfix would deliver directly to any MX on the
+        planet on tcp/25 - an unbounded egress path. It only looks compliant
+        because the platform firewall drops it, which is also why no mail has
+        been delivered in the last 14 days. Set mtpRelay/relayhost to the EEA
+        gateway first, then allow that one address here.
+
+    # NOT safe to enable yet - each of these needs something the list cannot hold.
+    plone:
+      enabled: false
+      services: [postgres, redis, memcached, converter, plone-translate, postfix]
+      external: [eea-disco, eea-services-lb]
+      blocked_by: |
+        the OAuth2 code exchange with login.microsoftonline.com is server-side,
+        the broken-link checker fetches whatever URLs editors publish, and the
+        site's own hostname is used in callbacks - which cannot be expressed as
+        an ipBlock (see eea-ingress-lb). All three need the egress proxy, not a
+        CIDR list.
+    entrasync:
+      enabled: false
+      podLabels:
+        component: entrasync
+      services: [postgres]
+      external: []
+      blocked_by: graph.microsoft.com - the cron's only real job, confirmed working in its own logs
+    redis:
+      enabled: false
+      services: []
+      external: []
+      note: DNS only; it has no outbound dependencies and already has an ingress policy
+
 redis:
+  # uid 999 is the `redis` user of the official image; verified running with
+  # --user 999 --read-only. /data is a PVC that was created while redis ran as
+  # root, so fsGroup plus OnRootMismatch chowns it once on first mount.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 999
+    fsGroup: 999
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   enabled: true
   serviceType: ClusterIP
   image:
     repository: redis
     tag: "7-alpine"
+    # Frozen to the digest production was already running. `7-alpine` is a
+    # moving tag; without this the stack under redis shifts whenever the
+    # upstream image is rebuilt.
+    digest: sha256:7b1753b4c5ad8458906c272a8132b8c15f5557b000379eb115fb239706a384b7
     pullPolicy: IfNotPresent
   # Least-privilege access to redis:6379 - only plone, plone-translate and
   # async may connect. See templates/redis-networkpolicy.yaml for the measured
@@ -406,6 +718,20 @@ redis:
   affinity: {}
 
 async:
+  # uid 1000 with a read-only root was verified against the v1.4.0 image; the
+  # service listens on 3000 and writes nothing outside /tmp.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   enabled: true
   serviceName: async
   serviceType: ClusterIP
@@ -536,6 +862,19 @@ async:
   affinity: {}
 
 converter:
+  # uid 1000 with a read-only root was verified against the v1.0.8 image.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   enabled: true
   serviceName: converter
   serviceType: ClusterIP
@@ -559,6 +898,15 @@ converter:
   affinity: {}
 
 zodbpack:
+  # Same image as plone, same hardening - see plone above.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
   enabled: true
   schedule: "0 1 * * *"
   keepSuccessfulPods: 3
@@ -579,11 +927,36 @@ zodbpack:
   nodeSelector: {}
   tolerations: []
   affinity: {}
-  podSecurityContext: {}
-  securityContext: {}
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
 
 detectBrokenLinks:
-  enabled: true
+  # Disabled 2026-12-11: the job has been failing (it could not resolve
+  # backend-plone during the cluster networking incident, and its last
+  # successful run was 19 days ago), and the whole broken-links feature is being
+  # reimplemented. The template and the hardening below stay so the replacement
+  # can reuse the schedule, the token mount and the
+  # `component: detect-broken-links` label that the egress policy needs.
+  # Re-enable with `detectBrokenLinks.enabled=true`.
+  # curlimages/curl already runs as curl_user (uid 100); verified with
+  # --user 100 --read-only. The job is a single curl, it writes nothing.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 100
+    runAsGroup: 100
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  enabled: false
   schedule: "0 3 * * *"
   keepSuccessfulPods: 3
   keepFailedPods: 5
@@ -607,6 +980,21 @@ detectBrokenLinks:
   affinity: {}
 
 entrasync:
+  # Same image as plone, same hardening - see plone above.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   enabled: false
   schedule: "0 0 3 * *"
   keepSuccessfulPods: 3
@@ -627,14 +1015,51 @@ entrasync:
   tolerations: []
   affinity: {}
   podAnnotations: {}
-  podSecurityContext: {}
-  securityContext: {}
   environment: {}
 
 postfix:
+  # postfix 3.3.2 gates every template on this flag, so the mail path can be
+  # retired from values (`postfix.enabled=false`) instead of by editing the
+  # chart. Left true deliberately - deleting a workload is not the chart's
+  # decision to make - but the evidence for retiring it is: 0 connections to
+  # this service in 72 h; no SMTP setting anywhere in the stack, so Plone uses
+  # its default localhost:25 and finds nothing listening inside its own pod;
+  # relayhost empty; outbound tcp/25 blocked. Nothing can send mail through
+  # this today.
+  enabled: true
+  # Postfix's master genuinely has to stay root: it binds 25, chroots into the
+  # spool, and drops to postfix/mail for its children. What can be taken away
+  # is the capability set. Measured end-to-end against eeacms/postfix:3.5-1.2
+  # with drop ALL plus the seven below: a message still goes pickup -> queue
+  # -> qmgr -> smtp (bounced only because the test domain does not resolve)
+  # and a local delivery reports status=sent. Adding no-new-privileges - the
+  # allowPrivilegeEscalation:false equivalent - changed nothing, so the setgid
+  # postdrop path survives too.
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+      add:
+        - NET_BIND_SERVICE
+        - SETUID
+        - SETGID
+        - SYS_CHROOT
+        - CHOWN
+        - FOWNER
+        - DAC_OVERRIDE
   fullnameOverride: ""
   dryrun: false
   serverName: climate-adapt.eea.europa.eu
+  # Prefer these over mtpPass: the relay password is read from a Secret created
+  # out-of-band (production uses cca-backend-secrets). Anything typed into mtpPass
+  # is stored in the release values, readable by anyone with secret read access to
+  # the namespace, and copied into every past revision of those values as well.
+  mtpPassExistingSecret: ""
+  mtpPassSecretKey: "MTP_PASS"
   mtpPass: ""
   mtpPort: ""
   mtpRelay: ""

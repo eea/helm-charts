@@ -14,12 +14,19 @@ LDAP Service Chart for BDR
 The database section of the configuration (with `rootpw` and the syncrepl credentials) is rendered into the `<release>-db` Secret; the rest is in the `<release>-conf` ConfigMap. Both reach slapd as env vars read at start, and checksum annotations roll the pod when they change.
 
 Network Policy:
-- `networkPolicy.enabled` - Enable network policy. Defaults to false.
+- `networkPolicy.enabled` - Enable network policy. Defaults to false. Ingress on 389/636 only from `networkPolicy.allowedComponents`; egress to DNS (any pod of kube-system) and LDAPS (636) everywhere, for the sync from `syncURL`.
+- `networkPolicy.allowedComponents` - Components (`app.kubernetes.io/component`) of the pods of the same release allowed in on 389/636. Defaults to [] (no one): the parent chart sets it.
 - `networkPolicy.additionalIngress` - Additional ingress rules to be added to the default ones. Defaults to [].
 - `networkPolicy.additionalEgress` - Additional egress rules to be added to the default ones. Defaults to [].
 - `networkPolicy.spec` - Other NetworkPolicy spec keys; `podSelector`, `policyTypes`, `ingress` and `egress` are rejected (use the `additional*` lists). Defaults to {}.
 
 ## Releases
+
+### Version 0.1.6 - 11 December 2026
+- Docs: ingress from allowedComponents, egress only DNS and LDAPS [Olimpiu Rob - [`c2078f09b`](https://github.com/eea/helm-charts/commit/c2078f09b036d9bb815f1c4ff6e37c5c88731070)]
+
+### Version 0.1.5 - 10 December 2026
+- Ingress only from the allowedComponents set by the parent (none by default), egress only LDAPS, DNS to any kube-system pod, harden the test pod [Olimpiu Rob - [`1a1227a8e`](https://github.com/eea/helm-charts/commit/1a1227a8ea8dfe35833ceb52547f9c248227aa9d)]
 
 ### Version 0.1.4 - 03 December 2026
 - Database config in a Secret, minimal capabilities, roll pod on config change, fix helm test, policy guard [Olimpiu Rob - [`6facfa82f`](https://github.com/eea/helm-charts/commit/6facfa82f132215707722ed663df66499a9b6400)]

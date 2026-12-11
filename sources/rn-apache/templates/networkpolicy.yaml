@@ -4,6 +4,9 @@
 {{- fail (printf "networkPolicy.spec.%s would duplicate a key the chart renders; use networkPolicy.additionalIngress / additionalEgress for extra rules" $k) }}
 {{- end }}
 {{- end }}
+{{- /* The cluster's own ranges: global.clusterCidrs (set once by the parent
+chart), else networkPolicy.clusterCidrs */}}
+{{- $clusterCidrs := ((.Values.global).clusterCidrs | default .Values.networkPolicy.clusterCidrs) | default list }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -20,35 +23,31 @@ spec:
     - Ingress
     - Egress
   ingress:
-    # HTTP from any source, on its port only: the ingress controllers and
-    # gateways (nginx, Traefik, ...) run in other namespaces, with their own
-    # labels
-    - ports:
+    {{- with .Values.networkPolicy.ingressFrom }}
+    # HTTP from the ingress controllers and gateways only (networkPolicy.ingressFrom)
+    - from:
+        {{- toYaml . | nindent 8 }}
+      ports:
         - protocol: TCP
           # the container port (Listen 80)
           port: 80
+    {{- end }}
     {{- with .Values.networkPolicy.additionalIngress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
   egress:
-    # Allow DNS resolution
+    # Allow DNS resolution, to any pod of kube-system: the labels of the DNS
+    # pods differ between distributions (k8s-app: kube-dns, coredns, ...)
     - to:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: kube-system
-          podSelector:
-            matchExpressions:
-              - key: k8s-app
-                operator: In
-                values:
-                  - kube-dns
-                  - coredns
       ports:
         - protocol: UDP
           port: 53
         - protocol: TCP
           port: 53
-    # Allow access to Zope, LDAP, Postgres, Postfix, port 443 everywhere
+    # Allow access to Zope, the registries and their notifications
     - to:
         - podSelector:
             matchLabels:
@@ -81,14 +80,36 @@ spec:
       ports:
         - protocol: TCP
           port: 12301
+    # HTTPS outside the cluster (global.clusterCidrs, else
+    # networkPolicy.clusterCidrs: its pods, services and link-local addresses
+    # are not reachable this way)
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
+            {{- with $clusterCidrs }}
+            except:
+              {{- toYaml . | nindent 14 }}
+            {{- end }}
       ports:
         - protocol: TCP
           port: 443
-    {{- with .Values.networkPolicy.additionalEgress }}
-    {{- toYaml . | nindent 4 }}
+    {{- /* additionalEgress as given, except that every ipBlock for 0.0.0.0/0
+    also excludes the cluster's ranges (an except outside a narrower cidr would
+    be rejected, so other ipBlocks are left alone) */}}
+    {{- range .Values.networkPolicy.additionalEgress }}
+    {{- $rule := deepCopy . }}
+    {{- if $rule.to }}
+    {{- $to := list }}
+    {{- range $rule.to }}
+    {{- $peer := deepCopy . }}
+    {{- if and $peer.ipBlock (eq (toString $peer.ipBlock.cidr) "0.0.0.0/0") $clusterCidrs }}
+    {{- $_ := set $peer.ipBlock "except" (concat ($peer.ipBlock.except | default list) $clusterCidrs | uniq) }}
+    {{- end }}
+    {{- $to = append $to $peer }}
+    {{- end }}
+    {{- $_ := set $rule "to" $to }}
+    {{- end }}
+    {{- toYaml (list $rule) | nindent 4 }}
     {{- end }}
   {{- with .Values.networkPolicy.spec }}
     {{- toYaml . | nindent 2 }}

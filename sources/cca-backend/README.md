@@ -10,6 +10,39 @@ and the broken-links cron job.
 Sensitive values are intentionally left empty in `values.yaml`.
 ## Releases
 
+### Version 0.21.0 - 11 December 2026
+- drop the Expect-CT header and set X-XSS-Protection to 0 in the ingress security-header snippet, matching cca-frontend. Expect-CT has reported nothing since Chrome 94 removed it in October 2021; Firefox and Safari never implemented it. Its only remaining effect was publishing an internal Sentry endpoint and key on every response of the api, images and vibriomap ingresses. X-XSS-Protection: 1 enabled the legacy reflective-XSS auditor, removed from modern browsers and an attack surface in the legacy ones; omitting it leaves that auditor enabled there, so 0 is the safer value. Rendered check across all three ingresses: no Expect-CT, X-XSS-Protection 0, rest unchanged [Tiberiu Ichim - [`9a3d6e3dc`](https://github.com/eea/helm-charts/commit/9a3d6e3dc37aea9c1b821c96c127a9193d57db2e)]
+
+### Version 0.20.6 - 11 December 2026
+- remove the import and sources PVCs. Both created a claim that no volume or volumeMount ever referenced, so enabling them produced a volume attached to nothing - cca-backend-import sat empty in production and was recreated by every upgrade because the deployed values still enabled it. Upgrading past this version lets Helm delete the orphaned claim (no keep annotation, nothing mounted it) [Tiberiu Ichim - [`efb666b59`](https://github.com/eea/helm-charts/commit/efb666b596233164a23ecb9e70ad84ac466e1276)]
+
+### Version 0.20.5 - 11 December 2026
+- questions.yaml: label every plaintext credential field with where the value really comes from and what happens if you type one. commonEnv.MARINE_PASS / TRANSLATION_AUTH_TOKEN / SENTRY_DSN / PLONE_REGISTRY_YAML_CONTENT are supplied by cca-backend-secrets via envFrom, and a value typed here emits a plain env var that beats envFrom in Kubernetes - silently overriding the Secret. POSTGRES_PASSWORD and detectBrokenLinks.authToken are ignored outright while their existingSecret is set. No chart behaviour changed [Tiberiu Ichim - [`01d384c88`](https://github.com/eea/helm-charts/commit/01d384c88e8bc35f13bd9718c61c11fc69f4d60b)]
+
+### Version 0.20.4 - 11 December 2026
+- questions.yaml: expose postfix.enabled (the 3.3.2 gate) and the mtpPassExistingSecret/mtpPassSecretKey path; hide memcachedflush tag and memory fields unless the job is on; add the async/converter/ploneTranslate/redis enable toggles that show_if already depended on; fix show_if conditions written without =true; drop a duplicated description key; align question defaults with values.yaml. release.py gains --allow-secret so key names that look like credentials no longer need the whole guard skipped [Tiberiu Ichim - [`3963d4a6b`](https://github.com/eea/helm-charts/commit/3963d4a6b790366ead753634d413399fd447a637)]
+
+### Version 0.20.3 - 11 December 2026
+- postfix subchart 3.3.2 (adds an enabled gate). postfix hardened as far as it can go while staying root: drop ALL plus the seven capabilities postfix needs, allowPrivilegeEscalation false, RuntimeDefault seccomp - verified end-to-end (message goes pickup -> queue -> qmgr -> smtp). Retire the mail path with postfix.enabled=false [Tiberiu Ichim - [`be5326816`](https://github.com/eea/helm-charts/commit/be532681646db42141907062c3338dea7a3146b9)]
+
+### Version 0.20.2 - 11 December 2026
+- memcachedflush cron disabled by default: this namespace runs two crons flushing the same cache (ours and database-memcachedflush from the plone-postgres release) and nothing in the Plone stack is configured to use memcached. questions.yaml: the duplicate broken-links question is gone, its default is now false, and an Upgrade / hardening group covers the three keys that need a decision on upgrade [Tiberiu Ichim - [`f1480b892`](https://github.com/eea/helm-charts/commit/f1480b892e4f591c6c070ea54199e66f384dc8e5)]
+
+### Version 0.20.1 - 11 December 2026
+- 0.20.1: refuse to render when memcachedflush.image.tag disagrees with the pinned digest (a digest beats a tag, so the old 3.11 in deployed values would silently run 3.22); questions.yaml gains an Upgrade / hardening group for the three keys that need a decision on upgrade [Tiberiu Ichim - [`e2264b896`](https://github.com/eea/helm-charts/commit/e2264b896855f983cb179219b539406dee8170f7)]
+
+### Version 0.20.0 - 11 December 2026
+- varnish runs non-root (uid 1000) with a read-only root: the VCL is rendered by the chart into a ConfigMap and mounted read-only, varnishd is started directly instead of the image entrypoint, /var/lib/varnish is a disk-backed emptyDir. Rendered VCL verified byte-identical to what production runs today [Tiberiu Ichim - [`5639ff70b`](https://github.com/eea/helm-charts/commit/5639ff70b5d52b34481481244113d7194ca98122)]
+
+### Version 0.19.0 - 11 December 2026
+- pod hardening: non-root (plone family uid 500, redis 999, async/converter 1000), read-only root filesystems with emptyDir /data and /tmp, automountServiceAccountToken false everywhere, digest-pinned redis/varnish/alpine, alpine 3.11 -> 3.22, broken-links cron disabled; postfix 3.3.1 [Tiberiu Ichim - [`0f42d08c0`](https://github.com/eea/helm-charts/commit/0f42d08c0c13982dc578788c4db088a3a36ad3ce)]
+
+### Version 0.18.1 - 10 December 2026
+- cca-backend 0.18.1: mark the ingress-LB ipBlock as ineffective (egress is evaluated post-DNAT, measured in production) and block async/plone-translate on it; memcachedflush cron pods get component labels [Tiberiu Ichim - [`5338efd00`](https://github.com/eea/helm-charts/commit/5338efd00b8206b3e24a6e2c1d8fba53b09bb943)]
+
+### Version 0.18.0 - 10 December 2026
+- cca-backend 0.18.0: egress NetworkPolicy templates with the measured destination list; cron pods get component labels so policies can select them [Tiberiu Ichim - [`fd90b5f68`](https://github.com/eea/helm-charts/commit/fd90b5f68d854b26c4cb7f6bb7292c80ae43c973)]
+
 ### Version 0.17.0 - 10 December 2026
 - cca-backend 0.16.6: credentials move to Secrets (RELSTORAGE_DSN, tokens, broken-links header); postfix 3.3.0 [Tiberiu Ichim - [`164180ef7`](https://github.com/eea/helm-charts/commit/164180ef7c23525f327e1cf0866ce8b56e00a400)]
 

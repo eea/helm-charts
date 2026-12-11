@@ -1,0 +1,48 @@
+{{- /*
+Rendered even while the zeopack cron job is disabled, so that it works as soon
+as it is enabled.
+*/}}
+{{- if .Values.instance.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "appl.fullname" . }}-cron-zeopack
+  labels:
+    {{- include "appl.labels" . | nindent 4 }}
+    app.kubernetes.io/component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "appl.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: cron-zeopack
+
+  policyTypes:
+  - Ingress
+  - Egress
+
+  # Nothing connects to it
+  ingress: []
+
+  egress:
+    # Cluster DNS: any pod of kube-system, the labels of the DNS pods differ
+    # between distributions
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+
+    # The pack request
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Release.Name }}
+              app.kubernetes.io/component: zeoserver
+      ports:
+        - protocol: TCP
+          port: 8100  # the ZEO container port, fixed by the image
+{{- end }}

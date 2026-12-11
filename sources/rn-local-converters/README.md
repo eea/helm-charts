@@ -7,19 +7,27 @@ The Reportek local converters is an addon Product for local conversions scripts.
 ## Configuration
 
 - `timezone` - Time zone.
-- `podSecurityContext` / `securityContext` - Default: RuntimeDefault seccomp; non-root 1000:1000 (the image user `zope-www`), no privilege escalation, all capabilities dropped.
+- `podSecurityContext` / `securityContext` - Default: RuntimeDefault seccomp; non-root 1000:1000 (the image user `zope-www`), no privilege escalation, all capabilities dropped, read-only root filesystem (`/opt/local_converters/var`, `/tmp` and the home directory are emptyDirs).
+- `tmpSizeLimit` - Size limit of the `/tmp` emptyDir, where the converters unpack and convert the uploaded files. Defaults to "" (no limit).
 - `networkPolicy.enabled` - Enable network policy. Defaults to true.
+- `networkPolicy.allowedComponents` - Components (`app.kubernetes.io/component`) of the pods of the same release allowed in on 5000. Defaults to [] (no one): the parent chart sets it.
 - `networkPolicy.additionalIngress` - Additional ingress rules to be added to the default ones. Defaults to [].
 - `networkPolicy.additionalEgress` - Egress rules. Defaults to [] (deny all).
 - `networkPolicy.spec` - Other NetworkPolicy spec keys; `podSelector`, `policyTypes`, `ingress` and `egress` are rejected (use the `additional*` lists). Defaults to {}.
 
 Default network policy includes:
 - Ingress:
-  - Allow access from the same namespace on 5000.
+  - Allow access on 5000 only from the `networkPolicy.allowedComponents` pods of the release.
 - Egress:
   - Default deny.
 
 ## Releases
+
+### Version 0.1.17 - 11 December 2026
+- Docs: read-only root filesystem, tmpSizeLimit, ingress from allowedComponents [Olimpiu Rob - [`d30bd0fb3`](https://github.com/eea/helm-charts/commit/d30bd0fb38bc9a0a637574a03506834231aaed91)]
+
+### Version 0.1.16 - 10 December 2026
+- Read-only root filesystem with emptyDirs for var, /tmp and home, runAsNonRoot on the pod, ingress only from the allowedComponents set by the parent (none by default), harden the test pod [Olimpiu Rob - [`909d265d1`](https://github.com/eea/helm-charts/commit/909d265d1c193e4b7f44600bc7c390dbf00b996c)]
 
 ### Version 0.1.15 - 09 December 2026
 - Automated release of [eeacms/reportek-local-converters:3.3.4](https://github.com/eea/eea.docker.reportek.local-converters/releases) [EEA Jenkins - [`488a5e11a`](https://github.com/eea/helm-charts/commit/488a5e11a934234c453c3ea76dcdc73e3be2bb23)]

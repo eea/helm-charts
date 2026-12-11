@@ -32,6 +32,8 @@ spec:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: solidqueue-workers
     spec:
+      securityContext:
+        fsGroup: {{ .Values.redmine.fsGroup }}
       terminationGracePeriodSeconds: 30
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -48,7 +50,20 @@ spec:
           set -euo pipefail
           mkdir -p /work/plugins
           cp -a /usr/src/redmine/plugins/. /work/plugins/
-          if [ -d /addons/current/plugins ]; then
+          # Only apply PVC overlay if the PVC was updated since image load
+          image_load_time=$(stat -c '%Y' /work/plugins 2>/dev/null || echo 0)
+          overlay_ok=1
+          if [ -d /addons/current/plugins ] && [ -f /addons/.addons-sync-remote.sha256 ]; then
+            pvc_sync_marker=/addons/.addons-sync-remote.sha256
+            pvc_mod_time=$(stat -c '%Y' "${pvc_sync_marker}" 2>/dev/null || echo 0)
+            if [ "${pvc_mod_time}" -gt "${image_load_time}" ]; then
+              echo "PVC overlay is newer than image load, applying"
+            else
+              echo "PVC overlay is not newer, skipping (keeping image plugins)"
+              overlay_ok=0
+            fi
+          fi
+          if [ "${overlay_ok}" -eq 1 ] && [ -d /addons/current/plugins ]; then
             for source in /addons/current/plugins/*; do
               [ -d "${source}" ] || continue
               name="$(basename "${source}")"
@@ -147,6 +162,10 @@ spec:
         - name: redmine-tmp
           mountPath: /usr/src/redmine/public/assets
           subPath: assets
+        - name: redmine-local
+          mountPath: /var/local/redmine
+        - name: tmp
+          mountPath: /tmp
         - name: github
           mountPath: /var/local/redmine/github/
         - name: plugins
@@ -159,6 +178,8 @@ spec:
           readOnly: true
         resources:
           {{- toYaml .Values.solidQueue.workers.resources | nindent 10 }}
+        securityContext:
+          {{- toYaml .Values.redmine.securityContext | nindent 10 }}
       volumes:
       - name: redmine-files
         persistentVolumeClaim:
@@ -173,6 +194,10 @@ spec:
         persistentVolumeClaim:
           claimName: {{ $pluginsClaim }}
       - name: plugins-workdir
+        emptyDir: {}
+      - name: redmine-local
+        emptyDir: {}
+      - name: tmp
         emptyDir: {}
       - name: recurring-config
         configMap:

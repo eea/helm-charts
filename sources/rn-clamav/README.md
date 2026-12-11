@@ -9,16 +9,23 @@ Clamav scanner for Reportek.
 - `maxScanSize` - Maximum scan size.
 - `streamMaxLength` - Maximum stream length.
 - `extraClamdConf` / `extraFreshclamConf` - Extra directives appended to `clamd.conf` / `freshclam.conf`.
-- `clamdStartupTimeout` - Seconds `/init` waits for clamd's socket.
 - `storage` - Size of the persistent volume claim.
 - `storageName` - Name of the persistent volume claim.
-- `podSecurityContext` / `securityContext` - The image's `/init` has to start as root (it creates `/run/clamav` and chowns the signature volume), then runs freshclam and clamd as `clamav` (uid 100, gid 101; clamd via `User clamav` in `clamd.conf`). The default keeps only CHOWN, FOWNER, SETUID and SETGID, with RuntimeDefault seccomp and no privilege escalation.
-- `networkPolicy.enabled` - Enable network policy. Defaults to true: ingress on 3310 from the release namespace; egress to DNS and to public HTTPS (signature updates).
+- `podSecurityContext` / `securityContext` - freshclam and clamd run as the image's `clamav` user (uid 100, gid 101), started by the chart instead of the image's root-only `/init`. Defaults: runAsNonRoot, RuntimeDefault seccomp, no privilege escalation, all capabilities dropped, read-only root filesystem (sockets, pid and scan temp files in a `/tmp` emptyDir, signatures on the volume). fsGroup 101 makes the signature volume writable.
+- `tmpSizeLimit` - Size limit of the `/tmp` emptyDir, where clamd writes the files it scans. Defaults to "" (no limit).
+- `networkPolicy.enabled` - Enable network policy. Defaults to true: ingress on 3310 only from `networkPolicy.allowedComponents`; egress to DNS and to public HTTPS (signature updates).
+- `networkPolicy.allowedComponents` - Components (`app.kubernetes.io/component`) of the pods of the same release allowed in on 3310. Defaults to [] (no one): the parent chart sets it.
 - `networkPolicy.nodeCidr` - Extra CIDR allowed in on 3310. Defaults to empty.
 - `networkPolicy.additionalIngress` / `networkPolicy.additionalEgress` - Extra rules. Default [].
 - `networkPolicy.spec` - Other NetworkPolicy spec keys; `podSelector`, `policyTypes`, `ingress` and `egress` are rejected. Defaults to {}.
 
 ## Releases
+
+### Version 1.0.3 - 11 December 2026
+- Docs: runs as clamav (100:101) without the image's /init, read-only root filesystem, tmpSizeLimit, ingress from allowedComponents [Olimpiu Rob - [`7ab738199`](https://github.com/eea/helm-charts/commit/7ab738199b1139356e0981c8f202f763a74ebe17)]
+
+### Version 1.0.2 - 10 December 2026
+- Run as the clamav user (100:101) without the image's root /init, read-only root filesystem, no added capabilities, ingress only from the allowedComponents set by the parent (none by default), harden the test pod [Olimpiu Rob - [`9ee00a89c`](https://github.com/eea/helm-charts/commit/9ee00a89cfd4258eca7413b51b71d072d427d0d1)]
 
 ### Version 1.0.1 - 03 December 2026
 - run clamd as clamav with minimal capabilities, ship freshclam.conf, tighten policy defaults, fix helm test [Olimpiu Rob - [`497ede53d`](https://github.com/eea/helm-charts/commit/497ede53de657f6a1f70caf2be9516af39786438)]

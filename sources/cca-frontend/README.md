@@ -33,6 +33,21 @@ then bumps `appVersion` and releases through `release.sh`.
 
 ## Releases
 
+### Version 0.102.0 - 11 December 2026
+- drop the Expect-CT header and set X-XSS-Protection to 0. Expect-CT has done nothing since Chrome 94 removed it in October 2021 and Firefox/Safari never implemented it; what it did do was publish an internal Sentry endpoint and its key on every response. X-XSS-Protection: 1 enabled the legacy reflective-XSS auditor, which is gone from modern browsers and was itself an attack surface in the ones that still have it - omitting the header leaves that auditor on, so 0 is the safer value. The CSP report-uri in values.yaml is the reporting path that still works and is kept. Verified by running the rendered config in nginx 1.31.10 as uid 101 with a read-only root: no Expect-CT, X-XSS-Protection 0, the rest of the header set unchanged including the embed-chart X-Frame-Options exemption [Tiberiu Ichim - [`b7d231c67`](https://github.com/eea/helm-charts/commit/b7d231c6791a3149230ab7d999b1da1ddc783323)]
+
+### Version 0.101.0 - 11 December 2026
+- add ingress and egress NetworkPolicies. without them any pod in the cluster can open frontend-volto:3000 or frontend-varnish:3000 directly and bypass everything nginx enforces - the /_admin 404, the _vh__admin guard, header sanitising, the admin source-range. the rules are the measured chain: ingress controller -> nginx:8080 -> varnish:3000 -> volto:3000, plus volto -> rag-facts-check:8000. verified in production on 2026-12-11 with this exact render: the public site kept serving (200, varnish HIT, /_admin still 404) while a scratch pod in the namespace went from OPEN to blocked against all three. egress ships disabled on purpose - it cannot express sentry.eea.europa.eu, which resolves to this cluster's own ingress LB and is evaluated post-DNAT, and a missing egress entry hangs until timeout rather than failing cleanly. questions.yaml gains a Network policy group [Tiberiu Ichim - [`a41b60f2b`](https://github.com/eea/helm-charts/commit/a41b60f2b9a7247b56f01f07b2d718f476ad95d6)]
+
+### Version 0.100.1 - 11 December 2026
+- questions.yaml: label the credential fields. ONYX_API_KEY and ragFactsCheck LLM_API_KEY are supplied by cca-frontend-volto-secrets / cca-frontend-rag-secrets via envFrom, and a value typed into the form emits a plain env var that beats envFrom in Kubernetes - silently overriding the Secret. The DSN and API-key fields that no Secret supplies now say so, and warn that anything typed lands in the release values and in every past revision. No chart behaviour changed [Tiberiu Ichim - [`90cab8669`](https://github.com/eea/helm-charts/commit/90cab8669e1e717dc95bd71f55b43a2a825a623c)]
+
+### Version 0.100.0 - 11 December 2026
+- varnish runs non-root (uid 1000) with a read-only root: VCL rendered by the chart into a ConfigMap, varnishd started directly instead of the image entrypoint, /var/lib/varnish as disk-backed emptyDir. Rendered VCL verified byte-identical to production's effective VCL [Tiberiu Ichim - [`0ed7d64fb`](https://github.com/eea/helm-charts/commit/0ed7d64fbd6082579793c55a97880b767f1dd84d)]
+
+### Version 0.99.0 - 11 December 2026
+- pod hardening: nginx moved to containerPort 8080 with a chart-owned nginx.conf (pid/temp paths off the read-only root), non-root + read-only root for nginx (uid 101), Volto (uid 1000, image entrypoint bypassed because gosu needs root) and rag-facts-check (uid 1000), automountServiceAccountToken false everywhere, plone-varnish pinned by digest (varnishd 9.1.0), probes added to nginx [Tiberiu Ichim - [`8659e028e`](https://github.com/eea/helm-charts/commit/8659e028e9f29dc001a10bb6ca9f403ae3729a43)]
+
 ### Version 0.97.1 - 9 December 2026
 - make the nginx image tag a values field so it can be pinned without a chart release [Tiberiu Ichim - [`174a7b0a0`](https://github.com/eea/helm-charts/commit/174a7b0a07ad87fd150a5cec4cf9c4d640f21fd8)]
 

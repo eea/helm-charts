@@ -46,11 +46,36 @@ spec:
             - name: clamd
               containerPort: 3310
               protocol: TCP
+          # What the image's /init does, without its root-only steps (creating
+          # /run/clamav, chowning the volume, editing the configuration from
+          # CLAMD_CONF_* variables): the configuration comes from the
+          # ConfigMap and the sockets are in /tmp. tini stays PID 1 and
+          # reaps freshclam.
+          command:
+            - /sbin/tini
+            - --
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+              # clamd refuses to start without signatures
+              if [ ! -f /var/lib/clamav/main.cvd ]; then
+                echo "Updating initial database"
+                sed -e 's|^\(TestDatabases \)|#\1|' \
+                    -e '$a TestDatabases no' \
+                    -e 's|^\(NotifyClamd \)|#\1|' \
+                    /etc/clamav/freshclam.conf > /tmp/freshclam_initial.conf
+                freshclam --foreground --stdout --config-file=/tmp/freshclam_initial.conf
+                rm /tmp/freshclam_initial.conf
+              fi
+              echo "Starting Freshclamd"
+              freshclam --checks="${FRESHCLAM_CHECKS:-1}" --daemon --foreground --stdout &
+              echo "Starting ClamAV"
+              rm -f /tmp/clamd.sock
+              exec clamd --foreground
           env:
             - name: TZ
               value: {{ .Values.timezone | quote }}
-            - name: CLAMD_STARTUP_TIMEOUT
-              value: "{{ .Values.clamdStartupTimeout }}"
           {{- with .Values.startupProbe }}
           startupProbe:
             {{- toYaml . | nindent 12 }}
@@ -72,8 +97,18 @@ spec:
               name: clamd-config
               subPath: freshclam.conf
               readOnly: true
+            # the root filesystem is read-only
+            - mountPath: /tmp
+              name: tmp
       # The signature volume comes from volumeClaimTemplates below
       volumes:
+        - name: tmp
+          {{- with .Values.tmpSizeLimit }}
+          emptyDir:
+            sizeLimit: {{ . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
         - name: clamd-config
           configMap:
             name: {{ include "appl.fullname" . }}-config

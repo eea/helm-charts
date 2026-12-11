@@ -20,34 +20,48 @@ spec:
     - Ingress
     - Egress
   ingress:
-    # Allow ingress to Varnish from any source. Gateway API implementations may
-    # run in different namespaces and use different pod labels.
-    - ports:
+    {{- if or .Values.networkPolicy.ingressFrom .Values.networkPolicy.allowedComponents }}
+    # The ingress controllers (networkPolicy.ingressFrom) and the pods of this
+    # release whose component is listed in networkPolicy.allowedComponents
+    # (the parent chart's Zope pods, which PURGE the cache)
+    - from:
+        {{- with .Values.networkPolicy.ingressFrom }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- with .Values.networkPolicy.allowedComponents }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ $.Release.Name }}
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values:
+                  {{- toYaml . | nindent 18 }}
+        {{- end }}
+      ports:
         - protocol: TCP
           # the container port (VARNISH_HTTP_PORT)
           port: {{ .Values.varnishHTTPPort | int }}
+    {{- end }}
     {{- with .Values.networkPolicy.additionalIngress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
   egress:
-    # Allow DNS resolution
+    # Allow DNS resolution, to any pod of kube-system: the labels of the DNS
+    # pods differ between distributions (k8s-app: kube-dns, coredns, ...), and
+    # varnishd's dynamic director gets no backend when the lookups are dropped
     - to:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: kube-system
-          podSelector:
-            matchExpressions:
-              - key: k8s-app
-                operator: In
-                values:
-                  - kube-dns
-                  - coredns
       ports:
         - protocol: UDP
           port: 53
         - protocol: TCP
           port: 53
-    # Allow egress to backend based on selector labels
+    # Allow egress to backend based on selector labels. varnishBackendPort is
+    # the backend's Service port: it must equal the backend container port,
+    # which is what the policy is checked against
     {{- if and .Values.varnishBackend .Values.varnishBackendPort .Values.networkPolicy.backendSelectorLabels }}
     - to:
         - podSelector:

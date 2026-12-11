@@ -14,15 +14,38 @@ spec:
   jobTemplate:
     spec:
       template:
+        metadata:
+          labels:
+            {{- include "appl.selectorLabels" . | nindent 12 }}
+            component: memcachedflush
         spec:
           {{- with .Values.imagePullSecrets }}
           imagePullSecrets:
             {{- toYaml . | nindent 12 }}
           {{- end }}
           serviceAccountName: {{ include "appl.serviceAccountName" . }}
+          automountServiceAccountToken: false
+          {{- with .Values.memcachedflush.podSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           containers:
             - name: memcachedflush
-              image: "{{ .Values.memcachedflush.image.repository }}:{{ .Values.memcachedflush.image.tag }}"
+              {{- /*
+              A digest beats a tag: if the deployed values still pin an older
+              tag (production had alpine 3.11) while the chart supplies the
+              digest for 3.22, the pod silently runs 3.22 under a manifest that
+              claims 3.11. Fail loudly instead, with the fix.
+              */}}
+              {{- $mimg := .Values.memcachedflush.image }}
+              {{- if and $mimg.digest (ne (toString $mimg.tag) "3.22") }}
+              {{- fail (printf "memcachedflush.image.tag is %q but the chart pins the digest of alpine 3.22. Set memcachedflush.image.tag to \"3.22\" - a digest overrides the tag, so leaving the old tag here would silently run 3.22 while the manifest claims otherwise." (toString $mimg.tag)) }}
+              {{- end }}
+              image: {{ include "appl.imageRef" .Values.memcachedflush.image | quote }}
+              {{- with .Values.memcachedflush.securityContext }}
+              securityContext:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
               command:
                 - /bin/sh
                 - -c

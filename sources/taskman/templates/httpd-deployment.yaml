@@ -25,11 +25,15 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      {{- with .Values.httpd.podSecurityContext }}
+      podSecurityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
       - name: {{ .Release.Name }}-nginx
-        image: nginx:1.31.10-alpine
+        image: eeacms/nginx-unprivileged:1.31.11-alpine
         ports:
-        - containerPort: 80
+        - containerPort: 8080
           protocol: TCP
         env:
         - name: TZ
@@ -44,6 +48,8 @@ spec:
           mountPath: /var/cache/nginx
         - name: nginx-cache-hot
           mountPath: /dev/shm/nginx-hot
+        - name: nginx-run
+          mountPath: /var/run
         resources:
           {{- toYaml .Values.httpd.resources | nindent 10 }}
         securityContext:
@@ -91,6 +97,8 @@ spec:
       - name: nginx-cache-hot
         emptyDir:
           medium: Memory
+      - name: nginx-run
+        emptyDir: {}
 
       {{- with .Values.httpd.nodeSelector }}
       nodeSelector:

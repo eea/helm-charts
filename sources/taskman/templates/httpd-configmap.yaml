@@ -116,11 +116,31 @@ data:
 
 
         # ================================================================
+        # API ENTRY-POINT GUARD
+        # The API (*.json/*.xml) is served only on the dedicated internal
+        # API host (source IPs restricted at its ingress). On the public UI
+        # host EVERY *.json/*.xml request gets 403, whether or not it
+        # carries an API key. Session-based UI requests and the helpdesk
+        # widget (non-*.json paths) are unaffected.
+        # ================================================================
+        {{- if .Values.ingress.api.enabled }}
+        map $host $is_api_host {
+            default 0;
+            {{ .Values.ingress.api.host }} 1;
+        }
+        map $is_api_host $api_forbidden {
+            default 0;
+            "0" 1;
+        }
+        {{- end }}
+
+
+        # ================================================================
         # MAIN SERVER
         # ================================================================
         server {
-            listen 80 reuseport;          # SO_REUSEPORT for multi-core scaling
-            listen [::]:80 reuseport;
+            listen 8080 reuseport;          # SO_REUSEPORT for multi-core scaling
+            listen [::]:8080 reuseport;
             http2 on;
             server_name redmine.example.com;
 
@@ -237,6 +257,47 @@ data:
                 proxy_send_timeout 600;
                 proxy_cache off;
             }
+
+            # ===========================================================
+            # API (JSON/XML): 403 on the public host, proxied on the API
+            # host (source IPs already restricted at the ingress)
+            # ===========================================================
+            {{- if .Values.ingress.api.enabled }}
+            # UI features that legitimately call .json from the browser on
+            # the public host are exempt from the guard (first regex match
+            # wins, so these precede the API location).
+            {{- if .Values.ingress.widget.enabled }}
+            # Helpdesk widget (public integration)
+            location ~* ^/helpdesk_widget/.*\.(json|xml)$ {
+                proxy_pass http://redmine;
+                proxy_intercept_errors on;
+                proxy_next_upstream error timeout invalid_header http_502 http_503 http_504;
+                proxy_next_upstream_tries 3;
+                proxy_next_upstream_timeout 10s;
+                proxy_cache off;
+            }
+            {{- end }}
+            # redmine_contacts deals board (drag & drop status updates)
+            location ~* ^/deals(/.*)?\.(json|xml)$ {
+                proxy_pass http://redmine;
+                proxy_intercept_errors on;
+                proxy_next_upstream error timeout invalid_header http_502 http_503 http_504;
+                proxy_next_upstream_tries 3;
+                proxy_next_upstream_timeout 10s;
+                proxy_cache off;
+            }
+            location ~* \.(json|xml)$ {
+                if ($api_forbidden = 1) {
+                    return 403;
+                }
+                proxy_pass http://redmine;
+                proxy_intercept_errors on;
+                proxy_next_upstream error timeout invalid_header http_502 http_503 http_504;
+                proxy_next_upstream_tries 3;
+                proxy_next_upstream_timeout 10s;
+                proxy_cache off;
+            }
+            {{- end }}
 
             location / {
 

@@ -27,9 +27,6 @@ extraClamdConf: ""
 # Extra freshclam.conf directives appended verbatim to the ConfigMap.
 extraFreshclamConf: ""
 
-# Wait up to 3 minutes for freshclam to populate the signature DB before
-# clamd starts accepting connections. Override via env if needed.
-clamdStartupTimeout: "180"
 
 storage: 3Gi
 storageName: clamav-data
@@ -38,7 +35,10 @@ storageName: clamav-data
 networkPolicy:
   # -- Enable network policy
   enabled: true
-  # Extra CIDR allowed in on the clamd port, besides the release namespace.
+  # -- Components (app.kubernetes.io/component) of the pods of the same release
+  # allowed in on 3310 (ex: [zope]). Empty: no one; the parent chart sets it.
+  allowedComponents: []
+  # Extra CIDR allowed in on the clamd port, besides the allowed components.
   # Empty by default: kubelet probes reach the pod without it on this
   # cluster, and 10.0.0.0/8 would admit every pod of the cluster.
   nodeCidr: ""
@@ -57,25 +57,35 @@ serviceAccount:
 podAnnotations: {}
 podLabels: {}
 
-# The image's /init must start as root: it creates /run/clamav, chowns the
-# signature volume and then runs freshclam and clamd as the clamav user
-# (uid 100, gid 101). Only the capabilities it needs for that are kept.
+# freshclam and clamd run as the image's clamav user (uid 100, gid 101),
+# started by the chart (templates/statefulset.yaml) instead of the image's
+# /init, which needs root to create /run/clamav and chown the signature
+# volume. fsGroup makes the signature volume writable by the clamav group.
 podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 100
+  runAsGroup: 101
   fsGroup: 101
   fsGroupChangePolicy: OnRootMismatch
   seccompProfile:
     type: RuntimeDefault
 
+# The root filesystem is read-only: the sockets, pid and scan temp files go to
+# /tmp (an emptyDir), the signatures to the volume
 securityContext:
+  runAsNonRoot: true
+  runAsUser: 100
+  runAsGroup: 101
+  readOnlyRootFilesystem: true
+  privileged: false
   allowPrivilegeEscalation: false
   capabilities:
     drop:
       - ALL
-    add:
-      - CHOWN    # chown -R clamav:clamav /var/lib/clamav
-      - FOWNER   # install -m 775 /run/clamav after chowning it
-      - SETUID   # freshclam --user clamav, clamd User clamav
-      - SETGID
+
+# -- Size limit of the /tmp emptyDir, where clamd writes the files it scans
+# (up to streamMaxLength each, for each of its threads; "" for no limit)
+tmpSizeLimit: ""
 
 service:
   type: ClusterIP

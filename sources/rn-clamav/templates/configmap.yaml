@@ -7,9 +7,8 @@ metadata:
     app.kubernetes.io/component: security
 data:
   clamd.conf: |
-    # /init starts as root: drop clamd to the clamav user before it reads
-    # uploaded files (the image's own clamd.conf has this line)
-    User clamav
+    # clamd starts as the clamav user (podSecurityContext): no User line,
+    # which only works for a clamd started as root
     LogTime yes
     LogClean no
     LogVerbose no
@@ -43,10 +42,10 @@ data:
     {{- with .Values.extraClamdConf }}
     {{- . | nindent 4 }}
     {{- end }}
-  # The image's freshclam.conf also writes /var/log/clamav/freshclam.log, which
-  # a root freshclam without DAC_OVERRIDE cannot open; it logs to stdout anyway.
+  # The image's freshclam.conf also writes /var/log/clamav/freshclam.log, on
+  # the read-only root filesystem; it logs to stdout instead. No DatabaseOwner:
+  # freshclam already runs as the clamav user.
   freshclam.conf: |
-    DatabaseOwner clamav
     DatabaseMirror database.clamav.net
     ScriptedUpdates yes
     NotifyClamd /etc/clamav/clamd.conf

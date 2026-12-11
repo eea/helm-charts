@@ -1,0 +1,81 @@
+{{- /*
+Incoming-access allow-list, per workload.
+
+Measured in production on 2026-12-11, which is the only way to get this right.
+The whole public request path is:
+
+  front proxy 10.50.254.253
+    -> ingress load-balancer 10.50.7.90
+    -> rke2-ingress-nginx controller (a pod in kube-system; its source address at
+       our nginx is a pod IP on 10.42.x, so it is NOT hostNetwork and can be
+       matched by namespaceSelector)
+    -> frontend-nginx:8080
+    -> frontend-varnish:3000 -> frontend-volto:3000
+    -> backend-varnish:8080 / plone-translate:8080 (the ExternalName `backend`
+       and `backend-translate` services)
+
+and Volto calls rag-facts-check:8000 (RAG_FACT_CHECKER_URL in the deployed
+values). Nothing else has a legitimate inbound path.
+
+Why this matters even though nginx is already the only public entry: without a
+policy, any pod in the cluster can open frontend-volto:3000 or frontend-varnish:3000
+directly and bypass every rule nginx enforces - the /_admin 404, the _vh__admin
+guard, the header sanitising, the admin source-range. The credential in front of
+/_admin is still there, but the path filtering is not. These policies put the
+chain back in order.
+
+Two things deliberately left out:
+
+  * kubelet health probes are not restricted by NetworkPolicy - they originate
+    from the node, not from a pod - so loosening or tightening these rules cannot
+    break readiness.
+  * nginx is not given a default-deny of its own beyond the controller rule,
+    because the controller's identity is inferred from DNS and the source address
+    rather than from a label we can read (kube-system is not visible to this
+    release's service account). If `ingressController` is wrong the public site
+    goes dark, so verify with a curl before and after enabling it.
+*/}}
+{{- $np := (.Values.networkPolicy | default dict) -}}
+{{- if $np.enabled }}
+{{- range $name, $comp := ($np.ingress | default dict) }}
+{{- if $comp.enabled }}
+{{- $froms := list }}
+{{- range $from := ($comp.from | default list) }}
+{{- if $from.ingressController }}
+{{- if not $np.ingressController }}
+{{- fail (printf "networkPolicy.ingress.%s uses ingressController: true but networkPolicy.ingressController is not set" $name) }}
+{{- end }}
+{{- $froms = append $froms $np.ingressController }}
+{{- else }}
+{{- $froms = append $froms $from }}
+{{- end }}
+{{- end }}
+{{- if not $froms }}
+{{- fail (printf "networkPolicy.ingress.%s is enabled but lists no source" $name) }}
+{{- end }}
+{{- if not $comp.ports }}
+{{- fail (printf "networkPolicy.ingress.%s must name its ports; an empty list would allow every port" $name) }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "appl.fullname" $ }}-ingress-{{ $name }}
+  labels:
+    {{- include "appl.labels" $ | nindent 4 }}
+    component: {{ $name }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "appl.selectorLabels" $ | nindent 6 }}
+      component: {{ $name }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        {{- toYaml $froms | nindent 8 }}
+      ports:
+        {{- toYaml $comp.ports | nindent 8 }}
+{{- end }}
+{{- end }}
+{{- end }}

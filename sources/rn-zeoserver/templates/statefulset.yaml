@@ -60,6 +60,13 @@ spec:
         volumeMounts:
         - mountPath: /data
           name: {{ .Values.storageName }}
+        # the root filesystem is read-only: zeo.conf, the runner socket, temp files
+        - mountPath: /opt/zeo/etc
+          name: etc
+        - mountPath: /opt/zeo/var
+          name: var
+        - mountPath: /tmp
+          name: tmp
 
         startupProbe:
           {{- toYaml .Values.startupProbe | nindent 12 }}
@@ -70,6 +77,16 @@ spec:
         resources:
           {{- toYaml .Values.resources | nindent 12 }}
 
+      volumes:
+        - name: etc
+          emptyDir:
+            sizeLimit: 1Mi
+        - name: var
+          emptyDir:
+            sizeLimit: 16Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

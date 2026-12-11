@@ -156,7 +156,7 @@ questions:
 
   - variable: "volto.environment.SENTRY_AUTH_TOKEN"
     label: "Sentry auth token"
-    description: "Authentication token for Sentry releases"
+    description: "Authentication token for Sentry releases. Not supplied by the Volto Secret today, so this field is the only way to set it - but anything typed here is stored in plaintext in the release values, readable by anyone with secret read access to the namespace and copied into every past revision. If it is a credential you keep, add the key to the Secret named by volto.existingSecret and leave this empty."
     type: "password"
     default: ""
     required: false
@@ -194,7 +194,7 @@ questions:
 
   - variable: "volto.environment.RAZZLE_PROXY_ES_DSN"
     label: "Default ES DSN"
-    description: "Default Elasticsearch DSN"
+    description: "Default Elasticsearch DSN. A DSN can embed a user and password; anything typed here is stored in plaintext in the release values and copied into every past revision. If it carries a credential, put it in the Secret named by volto.existingSecret instead."
     default: ""
     required: false
     type: "string"
@@ -202,7 +202,7 @@ questions:
 
   - variable: "volto.environment.RAZZLE_PROXY_ES_DSN_globalsearch"
     label: "ES DSN globalsearch"
-    description: "Global Search Elasticsearch DSN"
+    description: "Global Search Elasticsearch DSN. May embed credentials - see the note on the default ES DSN."
     default: ""
     required: false
     type: "string"
@@ -210,7 +210,7 @@ questions:
 
   - variable: "volto.environment.RAZZLE_PROXY_ES_DSN_missionAll"
     label: "ES DSN missionAll"
-    description: "Mission All Elasticsearch DSN"
+    description: "Mission All Elasticsearch DSN. May embed credentials - see the note on the default ES DSN."
     default: ""
     required: false
     type: "string"
@@ -218,7 +218,7 @@ questions:
 
   - variable: "volto.environment.RAZZLE_PROXY_QA_DSN_globalsearch"
     label: "QA DSN globalsearch"
-    description: "Global Search QA/NLP DSN"
+    description: "Global Search QA/NLP DSN. May embed credentials - see the note on the default ES DSN."
     default: ""
     required: false
     type: "string"
@@ -226,7 +226,7 @@ questions:
 
   - variable: "volto.environment.RAZZLE_PROXY_QA_DSN_missionAll"
     label: "QA DSN missionAll"
-    description: "Mission All QA/NLP DSN"
+    description: "Mission All QA/NLP DSN. May embed credentials - see the note on the default ES DSN."
     default: ""
     required: false
     type: "string"
@@ -242,7 +242,7 @@ questions:
 
   - variable: "volto.environment.DANSWER_API_KEY"
     label: "Danswer API key"
-    description: "API key for Danswer"
+    description: "API key for Danswer. Not supplied by the Volto Secret today, so this field is the only way to set it - but anything typed here is stored in plaintext in the release values, readable by anyone with secret read access to the namespace and copied into every past revision. Prefer adding the key to the Secret named by volto.existingSecret and leaving this empty."
     default: ""
     required: false
     type: "password"
@@ -258,7 +258,7 @@ questions:
 
   - variable: "volto.environment.LLMGW_TOKEN"
     label: "LLMGW token"
-    description: "Token for LLM gateway"
+    description: "Token for LLM gateway. Not supplied by the Volto Secret today, so this field is the only way to set it - but anything typed here is stored in plaintext in the release values and copied into every past revision. Prefer adding the key to the Secret named by volto.existingSecret and leaving this empty."
     default: ""
     required: false
     type: "password"
@@ -274,7 +274,7 @@ questions:
 
   - variable: "volto.environment.ONYX_API_KEY"
     label: "Onyx API key"
-    description: "API key for Onyx"
+    description: "API key for Onyx. In production this is supplied by the Secret named by volto.existingSecret (cca-frontend-volto-secrets) through envFrom. Typing a value here emits a plain env var of the same name, and Kubernetes lets env beat envFrom - so this silently wins over the Secret, and is stored in plaintext in every Helm revision. Update the Secret instead."
     default: ""
     required: false
     type: "password"
@@ -408,7 +408,7 @@ questions:
     group: "Fact-check configuration"
   - variable: "ragFactsCheck.environment.LLM_API_KEY"
     label: "LLM gateway API key"
-    description: "Bearer token for the gateway. Never stored in git - set it per environment. Without it every fact-check fails with a gateway auth error."
+    description: "Bearer token for the gateway. Without it every fact-check fails with a gateway auth error. In production it comes from the Secret named by ragFactsCheck.existingSecret (cca-frontend-rag-secrets) via envFrom: typing a value here emits a plain env var that beats envFrom in Kubernetes and silently overrides the Secret, and it is stored in plaintext in every Helm revision. Update the Secret instead."
     type: "password"
     group: "Fact-check configuration"
   - variable: "ragFactsCheck.environment.LLM_MODEL"
@@ -459,3 +459,15 @@ questions:
     required: true
     default: "1Gi"
     group: "Memory"
+  - variable: "networkPolicy.enabled"
+    label: "Restrict incoming access to these workloads"
+    description: "Creates one NetworkPolicy per component. nginx accepts only the ingress controller; varnish only nginx; Volto only varnish; rag-facts-check only Volto. Without them any pod in the cluster can open frontend-volto:3000 directly and bypass every rule nginx enforces, including the /_admin 404 and the admin source-range. Verified in production on 2026-12-11: the public site kept serving while a scratch pod went from OPEN to blocked. The per-component rules live in values.yaml, not in this form - the controller selector must be re-checked before enabling on any other cluster, because a wrong selector makes the public site unreachable."
+    type: "boolean"
+    default: true
+    group: "Network policy"
+  - variable: "egress.enabled"
+    label: "Restrict outgoing access (allow-list)"
+    description: "Off by default, deliberately. Selecting a pod for any egress rule makes every other outgoing connection from it hang until it times out rather than fail cleanly, and Volto reaches out to the LLM gateway, Matomo, Elasticsearch and the Plone API during server-side render. The allow-list in values.yaml was measured in production on 2026-12-11 and cannot express sentry.eea.europa.eu, which resolves to this cluster's own ingress load-balancer. Enable one component at a time and test each."
+    type: "boolean"
+    default: false
+    group: "Network policy"

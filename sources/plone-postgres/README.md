@@ -44,6 +44,12 @@ Each entry under `backupCronJobs.jobs` creates a separate `batch/v1` `CronJob` t
 
 ## Releases
 
+### Version 1.2.3 - 11 December 2026
+- add postgres.command and postgres.args, and document why the default startup budget is not enough. the image entrypoint runs as root and chowns the whole PGDATA before starting; measured on a 185 GB NFS-backed data directory that scan takes about three minutes, while the chart's startupProbe budget is 85 seconds. in production the scan child was killed with signal 9 well before either limit and the container exited 137 in a crash loop, on both 17.5-1 and 17.12-1. running the upstream entrypoint as the postgres user skips that pass and postgres starts in about a second. defaults leave command empty, so nothing changes for existing deployments [Tiberiu Ichim - [`d7b905a19`](https://github.com/eea/helm-charts/commit/d7b905a19ae5bdacc4698782911c75100638c3d7)]
+
+### Version 1.2.2 - 11 December 2026
+- questions.yaml only, no template changed. The image.tag enum did not offer 17.5-1, so an upgrade form could not represent what a live release actually runs and an empty value falls back to appVersion (14.25-3) - a silent major downgrade onto an existing data directory, which postgres refuses to open. Added 17.5-1 and 17.11-1, documented the fallback and the downgrade hazard, fixed two show_if conditions written without =true, declared memcached.serviceName in values.yaml so the form and values agree. Note: 1.2.1 was republished with this content by mistake (the shell release script did not bump); 1.2.2 is the first artifact carrying it [Tiberiu Ichim - [`009665f45`](https://github.com/eea/helm-charts/commit/009665f45a3f22991960b782cce48020a285cd9d)]
+
 ### Version 1.2.1 - 26 November 2026
 - Use correct version [valentinab25 - [`e7e973ff9`](https://github.com/eea/helm-charts/commit/e7e973ff945a5a8a84666a7643662559863d405b)]
 

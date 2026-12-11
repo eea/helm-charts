@@ -1,0 +1,26 @@
+{{- /*
+In dryrun (mailtrap) the postfix subchart's own policy restricts only ingress
+(port 25 from the namespace, the mailtrap UI on 80): this one adds the egress
+side, DNS only, since mailtrap delivers nothing outside. Outside dryrun the
+subchart restricts egress itself when mtpPort is set (the relay port and DNS).
+NetworkPolicies only add allowed traffic, so the subchart's ingress cannot be
+narrowed from here.
+*/}}
+{{- if and .Values.postfix.enabled .Values.postfix.dryrun }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "appl.fullname" . }}-postfix-dryrun
+  labels:
+    {{- include "appl.labels" . | nindent 4 }}
+    app.kubernetes.io/component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: postfix
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Egress
+  egress:
+    {{- include "appl.dnsEgressRule" . | nindent 4 }}
+{{- end }}

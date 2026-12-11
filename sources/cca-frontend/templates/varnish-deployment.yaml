@@ -16,17 +16,53 @@ spec:
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: varnish
+      annotations:
+        # The VCL is a ConfigMap now, so editing it has to roll the pod.
+        checksum/config: {{ include (print $.Template.BasePath "/varnish-configmap.yaml") . | sha256sum }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.varnish.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: varnish
-          image: "{{ .Values.varnish.image.repository }}:{{ .Values.varnish.image.tag }}"
+          image: {{ include "appl.imageRef" .Values.varnish.image | quote }}
           imagePullPolicy: {{ .Values.varnish.image.pullPolicy }}
+          {{- with .Values.varnish.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.varnish.command }}
+          command:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- if .Values.varnish.command }}
+          args:
+            - -F
+            - -f
+            - /etc/varnish/default.vcl
+            - -a
+            - http=:{{ .Values.varnish.port }},HTTP
+            - -a
+            - proxy=:{{ .Values.varnish.proxyPort | default 8443 }},PROXY
+            - -p
+            - feature=+http2
+            - -s
+            - malloc,{{ .Values.varnish.size | default ((.Values.varnish.environment).VARNISH_SIZE) | default "2G" }}
+            {{- range .Values.varnish.extraParams }}
+            - -p
+            - {{ . }}
+            {{- end }}
+          {{- end }}
           env:
+            # No longer what shapes the VCL - the ConfigMap is - but kept so that
+            # emptying varnish.command falls back to the image's own entrypoint.
             - name: TZ
               value: "{{ .Values.timezone }}"
             - name: VARNISH_BACKEND
@@ -52,8 +88,27 @@ spec:
           startupProbe:
             {{- toYaml .Values.varnish.startupProbe | nindent 12 }}
           {{- end }}
+          volumeMounts:
+            - name: varnish-vcl
+              mountPath: /etc/varnish/default.vcl
+              subPath: default.vcl
+              readOnly: true
+            # varnishd compiles the VCL into a shared object and loads it from
+            # here, so this must be writable AND executable - a tmpfs is mounted
+            # noexec and varnishd refuses to start. Disk-backed emptyDir works.
+            - name: varnish-lib
+              mountPath: /var/lib/varnish
           resources:
             {{- toYaml .Values.varnish.resources | nindent 12 }}
+      volumes:
+        - name: varnish-vcl
+          configMap:
+            name: {{ include "cca-frontend.componentName" (dict "root" . "component" "varnish-config") }}
+            items:
+              - key: default.vcl
+                path: default.vcl
+        - name: varnish-lib
+          emptyDir: {}
       {{- with .Values.varnish.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

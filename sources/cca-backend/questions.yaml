@@ -88,6 +88,7 @@ questions:
 
   - variable: "plone.database.POSTGRES_PASSWORD"
     label: "PostgreSQL password"
+    description: "Only used when plone.database.existingSecret is empty - the chart then assembles RELSTORAGE_DSN from the database, user and password here. Production names cca-backend-secrets, whose RELSTORAGE_DSN key holds the complete DSN, so this field is ignored there. Anything typed here is stored in plaintext in the release values, readable by anyone with secret read access to the namespace, and copied into every past revision of those values."
     type: "password"
     default: ""
     required: false
@@ -134,6 +135,7 @@ questions:
 
   - variable: "commonEnv.MARINE_PASS"
     label: "Marine password"
+    description: "In production this is supplied by the Secret named by secrets.existingSecret (cca-backend-secrets, key MARINE_PASS) through envFrom. Typing a value here emits a plain env var of the same name, and Kubernetes lets env beat envFrom - so this silently wins over the Secret. It is also stored in plaintext in every Helm revision. Update the Secret instead."
     type: "password"
     default: ""
     required: false
@@ -170,7 +172,7 @@ questions:
 
   - variable: "commonEnv.TRANSLATION_AUTH_TOKEN"
     label: "Translation auth token"
-    description: "Used by translation-related services and jobs"
+    description: "Used by translation-related services and jobs. In production plone, plone-translate and async all receive it from the Secret named by secrets.existingSecret (cca-backend-secrets) via envFrom. Typing a value here emits a plain env var of the same name, which beats envFrom in Kubernetes and therefore silently overrides the Secret; it is also stored in plaintext in every Helm revision. Update the Secret instead."
     type: "password"
     default: ""
     required: false
@@ -208,7 +210,8 @@ questions:
 
   - variable: "detectBrokenLinks.enabled"
     label: "Enable broken links cron"
-    default: true
+    description: "Off from cca-backend 0.20.2: the job had been failing and the feature is being reimplemented. Production values still carry true, so set it to false on upgrade. The template, the token mount and the component label stay for the replacement."
+    default: false
     type: "boolean"
     required: true
     group: "General"
@@ -223,6 +226,7 @@ questions:
 
   - variable: "detectBrokenLinks.authToken"
     label: "Broken links auth token"
+    description: "Ignored while detectBrokenLinks.authTokenExistingSecret is set, which production does (cca-backend-secrets, mounted read-only and read with cat at run time). If you do type here, the token is interpolated into the cron's shell command - readable by anyone who can read the CronJob - and stored in plaintext in every Helm revision."
     type: "password"
     default: ""
     required: false
@@ -243,6 +247,42 @@ questions:
     required: true
     group: "General"
     show_if: "entrasync.enabled=true"
+
+  - variable: "async.enabled"
+    label: "Run the async deployment (translation worker)"
+    description: "Runs the eTranslation jobs. While it is off, plone's POSTs to it fail and those jobs are lost - the queue lives in async itself, not in plone. Safe to leave off if translation is not needed."
+    type: "boolean"
+    default: true
+    group: "General"
+
+  - variable: "converter.enabled"
+    label: "Run the Volto blocks converter"
+    description: "Converts legacy blocks at render time. Turning it off breaks pages that still contain legacy blocks."
+    type: "boolean"
+    default: true
+    group: "General"
+
+  - variable: "ploneTranslate.enabled"
+    label: "Run the plone-translate deployment"
+    description: "The translation endpoint plone calls. Only needed while translation is in use."
+    type: "boolean"
+    default: true
+    group: "General"
+
+  - variable: "memcachedflush.enabled"
+    label: "Run the memcached flush cron job"
+    description: "Off by default from cca-backend 0.20.2. This job only flushes the memcached cache: the pod and its Service come from the database (plone-postgres) release, and this chart's own ExternalName for it is only rendered when links.createPostgresService is true, which it is not here. Nothing consumes that cache: no pod in the namespace has a memcached env var or argument, nothing in the Plone image's configuration references it, and the database release runs its own flush cron (database-memcachedflush) against the same cache. Production values still have this enabled, so set it to false on upgrade. When it is off the job is not rendered at all and the image tag question below stops mattering."
+    type: "boolean"
+    default: false
+    group: "General"
+
+  - variable: "memcachedflush.image.tag"
+    label: "Memcached flush cron image tag"
+    description: "Only used when the cron above is on. Must be 3.22: the chart pins the digest of alpine 3.22 and a digest overrides the tag, so a deployment still carrying the old 3.11 would silently run 3.22 under a manifest that claims 3.11 - the chart refuses to render in that state. Production values carried 3.11, so set this to 3.22 if the job is re-enabled."
+    type: "string"
+    default: "3.22"
+    group: "General"
+    show_if: "memcachedflush.enabled=true"
 
   - variable: "varnish.port"
     label: "Varnish port"
@@ -398,6 +438,14 @@ questions:
     group: "Memory"
     show_if: "converter.enabled=true"
 
+  - variable: "redis.enabled"
+    label: "Run Redis"
+    description: "Holds the translation job queue and application cache. Turning it off stops async from working."
+    default: true
+    type: "boolean"
+    required: true
+    group: "Redis"
+
   - variable: "redis.networkPolicy.enabled"
     label: "Restrict Redis access"
     description: "NetworkPolicy allowing only plone, plone-translate and async to reach redis:6379"
@@ -435,7 +483,7 @@ questions:
 
   - variable: "redis.auth.password"
     label: "Redis password (only if no existing Secret)"
-    description: "Avoid - it travels through the catalog form. Use redis.auth.existingSecret instead."
+    description: "Only used to create the Secret when redis.auth.existingSecret is empty. Production names cca-backend-redis-auth, so this field is ignored there. Anything typed here travels through the catalog form into the release values, and every past revision keeps a copy - prefer the Secret."
     type: "password"
     required: false
     group: "Redis"
@@ -509,12 +557,21 @@ questions:
     group: "Memory"
     show_if: "memcachedflush.enabled=true"
 
+  - variable: "postfix.enabled"
+    label: "Run the postfix mail relay"
+    description: "Set to false and the chart renders no mail resources at all. Nothing sends mail through it today: 0 connections in the last 72 h, no SMTP setting anywhere in the stack (so Plone tries localhost:25 inside its own pod and finds nothing listening), relayhost empty, outbound tcp/25 blocked. It deliberately stays root - postfix's master must bind 25, chroot into its spool and drop to postfix/mail for its children - but its capabilities are already cut to the seven postfix needs. If mail is ever really needed, prefer a non-root relay pointed at the EEA smarthost."
+    default: true
+    type: "boolean"
+    required: true
+    group: "Mail"
+
   - variable: "postfix.serviceName"
     label: "Postfix service name"
     description: "Default is application full name ( application-postfix ) "
-    default: ""
+    default: "postfix"
     type: "string"
     group: "Mail"
+    show_if: "postfix.enabled=true"
 
   - variable: "postfix.dryrun"
     label: "Run in development mode"
@@ -522,18 +579,19 @@ questions:
     default: false
     type: "boolean"
     required: true
+    show_if: "postfix.enabled=true"
     show_subquestion_if: false
     group: "Mail"
     subquestions:
       - variable: "postfix.mtpRelay"
         label: "Postfix relay"
         required: true
-        description: "Postfix SMTP relay"
+        description: "Postfix SMTP relay. Empty means postfix delivers straight to the recipient's MX on tcp/25, which the cluster firewall blocks - that is the current production state and why no mail is sent. The EEA smarthost used by other deployments is ironports.eea.europa.eu on port 8587."
         type: "string"
-        default: "ironports.eea.europa.eu"
+        default: ""
       - variable: "postfix.mtpPort"
         label: "Postfix relay port"
-        description: "Postfix SMTP relay port"
+        description: "Postfix SMTP relay port. Only meaningful together with a relay above."
         type: "int"
         required: true
         default: 8587
@@ -542,9 +600,19 @@ questions:
         description: "Without authentication, emails will not be sent"
         type: "string"
         required: true
+      - variable: "postfix.mtpPassExistingSecret"
+        label: "Secret holding the relay password"
+        description: "Preferred. Name of a Secret created out-of-band - production uses cca-backend-secrets. When this is set, the mtpPass field below is ignored."
+        type: "string"
+        default: ""
+      - variable: "postfix.mtpPassSecretKey"
+        label: "Key inside that Secret"
+        description: "Which key to read from the Secret above"
+        type: "string"
+        default: "MTP_PASS"
       - variable: "postfix.mtpPass"
         label: "Postfix password"
-        description: "Without authentication, emails will not be sent"
+        description: "Without authentication, emails will not be sent. Ignored when a Secret is named above. Anything typed here lands in the release values, which are stored in a Secret readable by anyone with read access to the namespace, and every past revision keeps a copy - so use the Secret field instead."
         type: "string"
         required: true
       - variable: "postfix.serverName"
@@ -558,7 +626,7 @@ questions:
     type: "boolean"
     default: false
     required: true
-    show_if: "postfix.dryrun"
+    show_if: "postfix.dryrun=true"
     show_subquestion_if: true
     group: "Mail"
     subquestions:
@@ -579,7 +647,7 @@ questions:
 
   - variable: "postfix.mailtrap.ingress.hostname"
     label: "Mailtrap URL"
-    show_if: "postfix.mailtrap.ingress.enabled"
+    show_if: "postfix.mailtrap.ingress.enabled=true"
     required: true
     type: "string"
     default: "mailtrap-climate-adapt.eea.europa.eu"
@@ -587,23 +655,24 @@ questions:
 
   - variable: "postfix.mailtrap.ingress.certificate"
     label: "Mailtrap certificate name"
-    show_if: "postfix.mailtrap.ingress.enabled"
+    show_if: "postfix.mailtrap.ingress.enabled=true"
     description: "If empty, https will not be enabled"
     default: "mailtrap-climate-adapt.eea.europa.eu-tls"
+    type: "string"
     group: "Mail"
 
   - variable: "async.environment.ETL_GROUPING_ENABLED"
     label: "Bundle target languages into one eTranslation request"
-    description: "eTranslation allows 50 active submissions per client. Sending one request per language exhausts that in seconds. Grouping folds the 26 per-language jobs for an object into a single request. Requires backend v11.0.82-plone6.1 or newer on both plone and plone-translate."
+    description: "eTranslation allows 50 active submissions per client. Sending one request per language exhausts that in seconds. Grouping folds the 26 per-language jobs for an object into a single request. Requires backend v11.0.82-plone6.1 or newer on both plone and plone-translate. On in values.yaml and in production."
     type: "boolean"
-    default: false
+    default: true
     group: "eTranslation"
 
   - variable: "async.environment.ETL_MAX_INFLIGHT"
     label: "Maximum concurrent eTranslation submissions"
-    description: "Keep below the service's 50 active-submission quota. 10 for a first sweep, 40 once it looks clean."
+    description: "Keep below the service's 50 active-submission quota. values.yaml and production run 4; 10 is reasonable for a first sweep, 40 once it looks clean."
     type: "int"
-    default: 10
+    default: 4
     group: "eTranslation"
 
   - variable: "async.environment.ETL_GROUP_WINDOW_MS"
@@ -653,3 +722,10 @@ questions:
     type: "boolean"
     default: false
     group: "eTranslation"
+
+  - variable: "egress.enabled"
+    label: "Apply per-workload egress NetworkPolicies"
+    description: "Leave false. The policies are drafted and measured, but enforcement was rolled back: the callbacks from async and plone-translate go out over the public hostname, which cannot be expressed as an ipBlock (NetworkPolicy sees the post-DNAT address), so those workloads cannot be locked down until the callbacks use the internal service URLs. See egress-allowlist-request.md."
+    type: "boolean"
+    default: false
+    group: "Upgrade / hardening"

@@ -18,7 +18,35 @@ spec:
         app.kubernetes.io/component: nlp-searchlib
     spec:
       {{- include "nlp-service.podSecurityContext" (dict "root" . "component" "nlp-searchlib") | nindent 6 }}
+      automountServiceAccountToken: false
       initContainers:
+      {{- if .Values.persistence.nlplogs.enabled }}
+      # The nlplogs PVC is an NFS export whose root (/nlp_log) is owned by root
+      # and cannot be chowned by the non-root app uid. The app only appends to
+      # its log file, so that file must be writable by the app uid. A brief
+      # root init ensures the log file exists and is uid-1000-writable on every
+      # pod start; without it a root-owned log file makes the app crash-loop
+      # with PermissionError on its logging.FileHandler at startup.
+      # The path below must match nlpSearchlib.environment.NLP_LOGFILE.
+      - name: log-perms
+        image: "alpine:3.18"
+        command:
+        - /bin/sh
+        - -c
+        - |
+          touch /nlp_log/nlp-searchlib.log
+          chown 1000:1000 /nlp_log/nlp-searchlib.log
+          chmod 666 /nlp_log/nlp-searchlib.log
+          ls -la /nlp_log
+        securityContext:
+          runAsNonRoot: false
+          runAsUser: 0
+          runAsGroup: 0
+          allowPrivilegeEscalation: false
+        volumeMounts:
+        - name: nlplogs
+          mountPath: /nlp_log
+      {{- end }}
       {{- if and .Values.persistence.nlpcache.enabled .Values.nlpSearchlib.cacheSetup.enabled }}
       - name: cache-setup
         {{- if eq .Values.nlpSearchlib.cacheSetup.mode "seed" }}
@@ -32,17 +60,17 @@ spec:
         - -c
         - |
           {{- if eq .Values.nlpSearchlib.cacheSetup.mode "seed" }}
-          if [ -n "$(ls -A /root/.cache 2>/dev/null)" ]; then
+          if [ -n "$(ls -A /home/nlp/.cache 2>/dev/null)" ]; then
             echo "Cache volume already populated, skipping seed"
             exit 0
           fi
           echo "Seeding cache volume from image seed at {{ .Values.nlpSearchlib.cacheSetup.seedPath }}"
-          mkdir -p /root/.cache
-          cp -a {{ .Values.nlpSearchlib.cacheSetup.seedPath }}/. /root/.cache/
+          mkdir -p /home/nlp/.cache
+          cp -a {{ .Values.nlpSearchlib.cacheSetup.seedPath }}/. /home/nlp/.cache/
           echo "Cache seed completed"
           {{- else }}
           {{- if .Values.nlpSearchlib.cacheSetup.skipIfPresent }}
-          if [ -n "$(ls -A /root/.cache 2>/dev/null)" ]; then
+          if [ -n "$(ls -A /home/nlp/.cache 2>/dev/null)" ]; then
             echo "Cache already present, skipping download"
             exit 0
           fi
@@ -51,13 +79,15 @@ spec:
           apk add --no-cache wget tar
           {{- end }}
           wget -O /tmp/cache_backup.tar.gz {{ .Values.nlpSearchlib.cacheSetup.url }}
-          cd /root/.cache && tar -xzf /tmp/cache_backup.tar.gz --strip-components=1
+          cd /home/nlp/.cache && tar -xzf /tmp/cache_backup.tar.gz --strip-components=1
           rm /tmp/cache_backup.tar.gz
           echo "Cache setup completed"
           {{- end }}
         volumeMounts:
         - name: nlpcache
-          mountPath: /root/.cache
+          mountPath: /home/nlp/.cache
+        - name: tmp
+          mountPath: /tmp
         securityContext:
           {{- include "nlp-service.containerSecurityContext" (dict "root" . "component" "nlp-searchlib") | nindent 10 }}
       {{- end }}
@@ -76,7 +106,7 @@ spec:
         volumeMounts:
         {{- if .Values.persistence.nlpcache.enabled }}
         - name: nlpcache
-          mountPath: /root/.cache
+          mountPath: /home/nlp/.cache
         {{- end }}
         {{- if .Values.persistence.nlplogs.enabled }}
         - name: nlplogs
@@ -90,6 +120,10 @@ spec:
         - name: shm
           mountPath: /dev/shm
         {{- end }}
+        - name: tmp
+          mountPath: /tmp
+        - name: appvar
+          mountPath: /app/var
         resources:
           limits:
             memory: {{ .Values.nlpSearchlib.resources.limits.memory | quote }}
@@ -124,6 +158,10 @@ spec:
           medium: Memory
           sizeLimit: {{ .Values.nlpSearchlib.sharedMemory.size }}
       {{- end }}
+      - name: tmp
+        emptyDir: {}
+      - name: appvar
+        emptyDir: {}
       {{- if .Values.global.nodeSelector.enabled }}
       nodeSelector:
         {{- range $key, $value := .Values.global.nodeSelector }}

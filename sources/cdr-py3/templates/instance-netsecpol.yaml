@@ -1,4 +1,5 @@
-{{- if or .Values.instance.networkPolicy.enabled .Values.defaultNetworkPolicyDeny.enabled }}
+{{- if .Values.instance.networkPolicy.enabled }}
+{{- $clusterCidrs := ((.Values.global).clusterCidrs | default list) }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -11,7 +12,8 @@ spec:
     matchLabels:
       {{- include "appl.selectorLabels" . | nindent 6 }}
     matchExpressions:
-      # and the cron jobs, which run the same code or call the same services
+      # and the cron jobs that run Zope code (not the zeopack one, which has
+      # its own policy, see cron-zeopack-netsecpol.yaml)
       - key: app.kubernetes.io/component
         operator: In
         values:
@@ -23,21 +25,28 @@ spec:
   - Egress
 
   ingress:
-    # Allow ingress from the same namespace
+    # Only Varnish talks to Zope: the Ingress and the HTTPRoute send the
+    # public traffic to the varnish service, never to the instance service.
+    # The kubelet's probes are not subject to the policy.
     - from:
-        - namespaceSelector:
+        - podSelector:
             matchLabels:
-              kubernetes.io/metadata.name: {{ .Release.Namespace }}
+              app.kubernetes.io/instance: {{ .Release.Name }}
+              app.kubernetes.io/component: cache
+        {{- with .Values.instance.networkPolicy.ingress.extraFrom }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.instance.port }}
 
   egress:
-    # Default egress rules (DNS, zeoserver, varnish, etc.)
+    # Cluster DNS: any pod of kube-system, the labels of the DNS pods differ
+    # between distributions
     - to:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: kube-system
-          podSelector:
-            matchLabels:
-              k8s-app: kube-dns
       ports:
         - protocol: UDP
           port: 53
@@ -51,8 +60,9 @@ spec:
               app.kubernetes.io/component: zeoserver
       ports:
         - protocol: TCP
-          port: {{ .Values.zeoserver.port | default 8100 }}
+          port: 8100  # the ZEO container port, fixed by the image
 
+    # Cache PURGE requests
     - to:
         - podSelector:
             matchLabels:
@@ -78,7 +88,7 @@ spec:
               app.kubernetes.io/component: security
       ports:
         - protocol: TCP
-          port: {{ .Values.clamav.port | default 3310 }}
+          port: 3310  # the clamd container port (TCPSocket in the subchart's clamd.conf)
 
     {{- if .Values.memcached.enabled }}
     - to:
@@ -103,12 +113,44 @@ spec:
           port: 6379
     {{- end }}
 
-    {{- if and .Values.instance.networkPolicy.egress .Values.instance.networkPolicy.egress.ipBlockRules }}
-    # IP Block based egress rules
+    {{- if .Values.instance.env.rabbitmqEnabled }}
+    # The in-cluster RabbitMQ broker: any pod of its namespace, on the AMQP
+    # port (the broad ipBlock rules below exclude the cluster ranges)
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.instance.networkPolicy.rabbitmq.namespace | default .Release.Namespace }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.instance.env.rabbitmqPort | default 5672 }}
+    {{- end }}
+
+    {{- if .Values.instance.networkPolicy.egress.publicHttp }}
+    # Plain HTTP outside the cluster: DATADICTIONARY_SCHEMAS_URL is http and
+    # redirects to https
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            {{- with (include "appl.ipBlockExcept" (dict "cidr" "0.0.0.0/0" "clusterCidrs" $clusterCidrs) | fromJsonArray) }}
+            except:
+              {{- toYaml . | nindent 14 }}
+            {{- end }}
+      ports:
+        - protocol: TCP
+          port: 80
+    {{- end }}
+
+    {{- if .Values.instance.networkPolicy.egress.ipBlockRules }}
+    # IP Block based egress rules; the cluster ranges
+    # (global.clusterCidrs) inside each block are excluded
     {{- range .Values.instance.networkPolicy.egress.ipBlockRules }}
     - to:
         - ipBlock:
             cidr: {{ .cidr }}
+            {{- with (include "appl.ipBlockExcept" (dict "cidr" .cidr "except" .except "clusterCidrs" $clusterCidrs) | fromJsonArray) }}
+            except:
+              {{- toYaml . | nindent 14 }}
+            {{- end }}
       ports:
       {{- range .ports }}
         - protocol: {{ .protocol }}

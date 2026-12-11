@@ -1,3 +1,4 @@
+{{- if .Values.enabled }}
 {{/*
   Only allow postfix to be used from same namespace.
   Only allow outgoing to defined mtpPort and DNS resolution.
@@ -39,4 +40,5 @@ spec:
     ports:
     - protocol: TCP
       port: 25
+{{- end }}
 {{- end }}
