@@ -535,6 +535,9 @@ grunt
 
 ## Releases
 
+### Version 0.51.9 - 11 December 2026
+- API guard hardened: on the public UI host every .json/.xml request now gets 403, with or without an API key; the API (*.json/*.xml) is served only on the dedicated internal API host [Silviu Panaite - [`3fc8f889c`](https://github.com/eea/helm-charts/commit/3fc8f889c3c8479aedd89b80314f7912d9658cdf)]
+
 ### Version 0.51.8 - 11 December 2026
 - Key-based API moves to a dedicated internal-only entry point (ingress.api: own host + whitelist-source-range; nginx returns 403 for key-based API on the public host; public web UI reachable from the internet); netpol fix: redmine pods regain egress to same-namespace and DNS (0.51.7 regression broke redmine->mysql/DNS) [Silviu Panaite - [`c2854fb24`](https://github.com/eea/helm-charts/commit/c2854fb24212e9856f3feceb970c4862a704081f)]
 
