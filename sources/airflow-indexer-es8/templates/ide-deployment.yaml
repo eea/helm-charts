@@ -25,6 +25,12 @@ spec:
         app.kubernetes.io/managed-by: {{ .Release.Service }}
         app.kubernetes.io/component: ide
     spec:
+      securityContext:
+        fsGroup: 0
+        supplementalGroups:
+        - 0
+        seccompProfile:
+          type: RuntimeDefault
       initContainers:
       - name: fix-data-ownership
         image: "{{ .Values.ide.initImage.repository }}:{{ .Values.ide.initImage.tag }}"
@@ -38,14 +44,30 @@ spec:
           mountPath: /config
         - name: airflow-indexer-workspace
           mountPath: /workspace
-      securityContext:
-        fsGroup: 0
-        supplementalGroups:
-        - 0
+        - name: tmp
+          mountPath: /tmp
+        securityContext:
+          runAsUser: 0
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+            add:
+            - CHOWN
       containers:
       - name: ide
         image: "{{ .Values.ide.image.repository }}:{{ .Values.ide.image.tag }}"
         imagePullPolicy: {{ .Values.ide.image.pullPolicy }}
+        securityContext:
+          runAsUser: 1000
+          runAsGroup: 1000
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
         args:
         - --user-data-dir
         - /workspace/data
@@ -58,6 +80,10 @@ spec:
         env:
         - name: TZ
           value: "{{ .Values.ide.env.TZ }}"
+        - name: FIXUID_DISABLED
+          value: "true"
+        - name: HOME
+          value: /home/data
         {{- if .Values.ide.passwordSecretName }}
         - name: PASSWORD
           valueFrom:
@@ -81,6 +107,10 @@ spec:
           mountPath: /workspace
         - name: config
           mountPath: /workspace/config
+        - name: home
+          mountPath: /home/data
+        - name: tmp
+          mountPath: /tmp
       volumes:
       - name: config
         persistentVolumeClaim:
@@ -88,3 +118,7 @@ spec:
       - name: airflow-indexer-workspace
         persistentVolumeClaim:
           claimName: {{ (index .Values.ide.volumes 1).persistentVolumeClaim.claimName }}
+      - name: home
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}

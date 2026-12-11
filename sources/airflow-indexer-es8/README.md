@@ -1,5 +1,8 @@
 ## Releases
 
+### Version 0.2.0 - 11 December 2026
+- Container hardening for all workloads (non-root, seccompProfile RuntimeDefault, drop ALL capabilities, readOnlyRootFilesystem + emptyDir, postgres chown init container and fsGroup 999); Airflow 3.4.0 support (`_AIRFLOW_DB_MIGRATE`, removed deprecated `AIRFLOW__API__AUTH_BACKEND`, credentials moved from plain env to the `airflow-secrets` Secret via `airflowSecrets.*` / `existingSecretName`); headless-chrome-api 0.1.16 → 0.1.17 (HTTP server bound to 0.0.0.0 in the image); ide busybox init pinned to 1.36.1 (was `latest`). Refs [#311198](https://taskman.eionet.europa.eu/issues/311198)
+
 ### Version 0.1.4 - 09 December 2026
 - Fix headless-chrome-restart CronJob name length (release-name only, 43 chars) — the `<release>-<chart>` prefix exceeded the 52-char CronJob name limit. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198) [Silviu - [`caca5c76b`](https://github.com/eea/helm-charts/commit/caca5c76b)]
 

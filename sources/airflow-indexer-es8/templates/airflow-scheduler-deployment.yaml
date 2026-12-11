@@ -25,13 +25,23 @@ spec:
         app.kubernetes.io/managed-by: {{ .Release.Service }}
         app.kubernetes.io/component: airflow-scheduler
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 50000
+        runAsGroup: 0
+        fsGroup: 0
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: airflow-scheduler
         image: "{{ .Values.airflowScheduler.image.repository }}:{{ .Values.airflowScheduler.image.tag }}"
         imagePullPolicy: {{ .Values.airflowScheduler.image.pullPolicy }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
         env:
-        - name: AIRFLOW__API__AUTH_BACKEND
-          value: "{{ .Values.airflowScheduler.env.AIRFLOW__API__AUTH_BACKEND }}"
         - name: AIRFLOW__CELERY__BROKER_URL
           value: "{{ .Values.airflowScheduler.env.AIRFLOW__CELERY__BROKER_URL }}"
         - name: AIRFLOW__CELERY__RESULT_BACKEND
@@ -43,7 +53,9 @@ spec:
         - name: AIRFLOW__CORE__EXECUTOR
           value: "{{ .Values.airflowScheduler.env.AIRFLOW__CORE__EXECUTOR }}"
         - name: AIRFLOW__CORE__FERNET_KEY
-          value: "{{ .Values.airflowScheduler.env.AIRFLOW__CORE__FERNET_KEY }}"
+          secretKeyRef:
+            name: {{ include "airflow.secrets.name" . }}
+            key: fernet-key
         - name: AIRFLOW__CORE__LOAD_EXAMPLES
           value: "{{ .Values.airflowScheduler.env.AIRFLOW__CORE__LOAD_EXAMPLES }}"
         - name: AIRFLOW__CORE__PARALLELISM

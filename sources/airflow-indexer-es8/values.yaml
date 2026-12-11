@@ -1,5 +1,11 @@
 
 replicaCount: 1
+airflowSecrets:
+  create: false
+  existingSecretName: ""
+  fernetKey: ""
+  wwwPassword: ""
+  sdiAuth: ""
 airflowInit:
   enabled: true
   image:
@@ -7,7 +13,6 @@ airflowInit:
     pullPolicy: IfNotPresent
     tag: 0.1.4
   env:
-    AIRFLOW__API__AUTH_BACKEND: airflow.api.auth.backend.basic_auth
     AIRFLOW__CELERY__BROKER_URL: redis://:@redis:6379/0
     AIRFLOW__CELERY__RESULT_BACKEND: db+postgresql://airflow:airflow@postgres/airflow
     AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'true'
@@ -18,9 +23,8 @@ airflowInit:
     AIRFLOW__CORE__PARALLELISM: '128'
     AIRFLOW__CORE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
     TZ: Europe/Copenhagen
-    _AIRFLOW_DB_UPGRADE: 'true'
+    _AIRFLOW_DB_MIGRATE: 'true'
     _AIRFLOW_WWW_USER_CREATE: 'true'
-    _AIRFLOW_WWW_USER_PASSWORD: airflow
     _AIRFLOW_WWW_USER_USERNAME: airflow
   resources:
     limits:
@@ -41,8 +45,6 @@ airflowWorker:
     pullPolicy: IfNotPresent
     tag: 0.1.4
   env:
-    AIRFLOW_VAR_SDI_AUTH: Basic <encoded-credentials>
-    AIRFLOW__API__AUTH_BACKEND: airflow.api.auth.backend.basic_auth
     AIRFLOW__CELERY__BROKER_URL: redis://:@redis:6379/0
     AIRFLOW__CELERY__RESULT_BACKEND: db+postgresql://airflow:airflow@postgres/airflow
     AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'true'
@@ -71,7 +73,7 @@ headlessChromeApi:
   image:
     repository: eeacms/headless-chrome-api
     pullPolicy: IfNotPresent
-    tag: 0.1.16
+    tag: 0.1.17
   env:
     TZ: Europe/Copenhagen
   service:
@@ -114,7 +116,7 @@ ide:
     tag: 4.117.0
   initImage:
     repository: busybox
-    tag: latest
+    tag: 1.36.1
   # When set, the code-server login password is read from this Secret
   # (key: password) via the PASSWORD env var, overriding any password
   # stored in the config file on the PVC.
@@ -181,7 +183,6 @@ flower:
     pullPolicy: IfNotPresent
     tag: 0.1.4
   env:
-    AIRFLOW__API__AUTH_BACKEND: airflow.api.auth.backend.basic_auth
     AIRFLOW__CELERY__BROKER_URL: redis://:@redis:6379/0
     AIRFLOW__CELERY__RESULT_BACKEND: db+postgresql://airflow:airflow@postgres/airflow
     AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'true'
@@ -235,7 +236,6 @@ airflowScheduler:
     pullPolicy: IfNotPresent
     tag: 0.1.4
   env:
-    AIRFLOW__API__AUTH_BACKEND: airflow.api.auth.backend.basic_auth
     AIRFLOW__CELERY__BROKER_URL: redis://:@redis:6379/0
     AIRFLOW__CELERY__RESULT_BACKEND: db+postgresql://airflow:airflow@postgres/airflow
     AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'true'
@@ -265,7 +265,6 @@ airflowWebserver:
     pullPolicy: IfNotPresent
     tag: 0.1.4
   env:
-    AIRFLOW__API__AUTH_BACKEND: airflow.api.auth.backend.basic_auth
     AIRFLOW__CELERY__BROKER_URL: redis://:@redis:6379/0
     AIRFLOW__CELERY__RESULT_BACKEND: db+postgresql://airflow:airflow@postgres/airflow
     AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'true'

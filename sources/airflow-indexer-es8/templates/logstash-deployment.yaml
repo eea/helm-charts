@@ -16,10 +16,23 @@ spec:
         app.kubernetes.io/instance: {{ .Release.Name }}
         app.kubernetes.io/component: logstash
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: logstash
         image: "{{ .Values.logstash.image.repository }}:{{ .Values.logstash.image.tag }}"
         imagePullPolicy: {{ .Values.logstash.image.pullPolicy }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
         env:
         - name: TZ
           value: "{{ .Values.logstash.env.TZ }}"
@@ -28,6 +41,10 @@ spec:
         volumeMounts:
         - name: custom-config
           mountPath: /custom_config
+        - name: logstash-data
+          mountPath: /usr/share/logstash/data
+        - name: tmp
+          mountPath: /tmp
         resources:
           limits:
             memory: "{{ .Values.logstash.resources.limits.memory }}"
@@ -37,3 +54,7 @@ spec:
       - name: custom-config
         persistentVolumeClaim:
           claimName: {{ (index .Values.logstash.volumes 0).persistentVolumeClaim.claimName }}
+      - name: logstash-data
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}

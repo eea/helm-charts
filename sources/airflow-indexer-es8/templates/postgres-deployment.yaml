@@ -25,10 +25,43 @@ spec:
         app.kubernetes.io/managed-by: {{ .Release.Service }}
         app.kubernetes.io/component: postgres
     spec:
+      securityContext:
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      - name: chown-data
+        image: "{{ .Values.ide.initImage.repository }}:{{ .Values.ide.initImage.tag }}"
+        command:
+        - chown
+        - "-R"
+        - "999:999"
+        - /var/lib/postgresql/data
+        securityContext:
+          runAsUser: 0
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+            add:
+            - CHOWN
+        volumeMounts:
+        - name: postgres-data
+          mountPath: /var/lib/postgresql/data
       containers:
       - name: postgres
         image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
         imagePullPolicy: {{ .Values.postgres.image.pullPolicy }}
+        securityContext:
+          runAsUser: 999
+          runAsGroup: 999
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
         env:
         - name: POSTGRES_DB
           value: "{{ .Values.postgres.env.POSTGRES_DB }}"
@@ -41,6 +74,10 @@ spec:
         volumeMounts:
         - name: postgres-data
           mountPath: /var/lib/postgresql/data
+        - name: postgres-run
+          mountPath: /var/run/postgresql
+        - name: tmp
+          mountPath: /tmp
         resources:
           limits:
             memory: "{{ .Values.postgres.resources.limits.memory }}"
@@ -52,3 +89,7 @@ spec:
       - name: postgres-data
         persistentVolumeClaim:
           claimName: {{ (index .Values.postgres.volumes 0).persistentVolumeClaim.claimName }}
+      - name: postgres-run
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}

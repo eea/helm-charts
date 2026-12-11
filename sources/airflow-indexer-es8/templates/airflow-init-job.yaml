@@ -22,6 +22,13 @@ spec:
         app.kubernetes.io/managed-by: {{ .Release.Service }}
         app.kubernetes.io/component: airflow-init
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 50000
+        runAsGroup: 0
+        fsGroup: 0
+        seccompProfile:
+          type: RuntimeDefault
       restartPolicy: OnFailure
       initContainers:
       - name: wait-for-postgres
@@ -32,8 +39,6 @@ spec:
         image: "{{ .Values.airflowInit.image.repository }}:{{ .Values.airflowInit.image.tag }}"
         imagePullPolicy: {{ .Values.airflowInit.image.pullPolicy }}
         env:
-        - name: AIRFLOW__API__AUTH_BACKEND
-          value: "{{ .Values.airflowInit.env.AIRFLOW__API__AUTH_BACKEND }}"
         - name: AIRFLOW__CELERY__BROKER_URL
           value: "{{ .Values.airflowInit.env.AIRFLOW__CELERY__BROKER_URL }}"
         - name: AIRFLOW__CELERY__RESULT_BACKEND
@@ -45,7 +50,9 @@ spec:
         - name: AIRFLOW__CORE__EXECUTOR
           value: "{{ .Values.airflowInit.env.AIRFLOW__CORE__EXECUTOR }}"
         - name: AIRFLOW__CORE__FERNET_KEY
-          value: "{{ .Values.airflowInit.env.AIRFLOW__CORE__FERNET_KEY }}"
+          secretKeyRef:
+            name: {{ include "airflow.secrets.name" . }}
+            key: fernet-key
         - name: AIRFLOW__CORE__LOAD_EXAMPLES
           value: "{{ .Values.airflowInit.env.AIRFLOW__CORE__LOAD_EXAMPLES }}"
         - name: AIRFLOW__CORE__PARALLELISM
@@ -54,12 +61,14 @@ spec:
           value: "{{ .Values.airflowInit.env.AIRFLOW__CORE__SQL_ALCHEMY_CONN }}"
         - name: TZ
           value: "{{ .Values.airflowInit.env.TZ }}"
-        - name: _AIRFLOW_DB_UPGRADE
-          value: "{{ .Values.airflowInit.env._AIRFLOW_DB_UPGRADE }}"
+        - name: _AIRFLOW_DB_MIGRATE
+          value: "{{ .Values.airflowInit.env._AIRFLOW_DB_MIGRATE }}"
         - name: _AIRFLOW_WWW_USER_CREATE
           value: "{{ .Values.airflowInit.env._AIRFLOW_WWW_USER_CREATE }}"
         - name: _AIRFLOW_WWW_USER_PASSWORD
-          value: "{{ .Values.airflowInit.env._AIRFLOW_WWW_USER_PASSWORD }}"
+          secretKeyRef:
+            name: {{ include "airflow.secrets.name" . }}
+            key: www-password
         - name: _AIRFLOW_WWW_USER_USERNAME
           value: "{{ .Values.airflowInit.env._AIRFLOW_WWW_USER_USERNAME }}"
         volumeMounts:

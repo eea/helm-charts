@@ -16,16 +16,30 @@ spec:
         app.kubernetes.io/instance: {{ .Release.Name }}
         app.kubernetes.io/component: headless-chrome-api
     spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: headless-chrome-api
         image: "{{ .Values.headlessChromeApi.image.repository }}:{{ .Values.headlessChromeApi.image.tag }}"
         imagePullPolicy: {{ .Values.headlessChromeApi.image.pullPolicy }}
+        securityContext:
+          runAsUser: 1000
+          runAsGroup: 1000
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
         ports:
         - name: http
           containerPort: {{ .Values.headlessChromeApi.service.port }}
         env:
         - name: TZ
           value: "{{ .Values.headlessChromeApi.env.TZ }}"
+        - name: HOME
+          value: /chrome
         {{- if .Values.headlessChromeApi.probes.enabled }}
         readinessProbe:
           httpGet:
@@ -44,8 +58,18 @@ spec:
           timeoutSeconds: {{ .Values.headlessChromeApi.probes.liveness.timeoutSeconds }}
           failureThreshold: {{ .Values.headlessChromeApi.probes.liveness.failureThreshold }}
         {{- end }}
+        volumeMounts:
+        - name: chrome
+          mountPath: /chrome
+        - name: tmp
+          mountPath: /tmp
         resources:
           limits:
             memory: "{{ .Values.headlessChromeApi.resources.limits.memory }}"
           requests:
             memory: "{{ .Values.headlessChromeApi.resources.requests.memory }}"
+      volumes:
+      - name: chrome
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}

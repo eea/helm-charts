@@ -25,10 +25,51 @@ spec:
         app.kubernetes.io/managed-by: {{ .Release.Service }}
         app.kubernetes.io/component: rabbitmq
     spec:
+      securityContext:
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      - name: chown-data
+        image: "{{ .Values.ide.initImage.repository }}:{{ .Values.ide.initImage.tag }}"
+        command:
+        - chown
+        - "-R"
+        - "999:999"
+        - /var/lib/rabbitmq
+        - /var/log/rabbitmq
+        - /etc/rabbitmq
+        securityContext:
+          runAsUser: 0
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+            add:
+            - CHOWN
+        volumeMounts:
+        - name: rabbitmq-data
+          mountPath: /var/lib/rabbitmq
+        - name: rabbitmq-logs
+          mountPath: /var/log/rabbitmq
+        - name: rabbitmq-etc
+          mountPath: /etc/rabbitmq
+        - name: tmp
+          mountPath: /tmp
       containers:
       - name: rabbitmq
         image: "{{ .Values.rabbitmq.image.repository }}:{{ .Values.rabbitmq.image.tag }}"
         imagePullPolicy: {{ .Values.rabbitmq.image.pullPolicy }}
+        securityContext:
+          runAsUser: 999
+          runAsGroup: 999
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
         env:
         - name: RABBITMQ_DEFAULT_PASS
           value: "{{ .Values.rabbitmq.env.RABBITMQ_DEFAULT_PASS }}"
@@ -39,6 +80,12 @@ spec:
         volumeMounts:
         - name: rabbitmq-data
           mountPath: /var/lib/rabbitmq
+        - name: rabbitmq-logs
+          mountPath: /var/log/rabbitmq
+        - name: rabbitmq-etc
+          mountPath: /etc/rabbitmq
+        - name: tmp
+          mountPath: /tmp
         resources:
           limits:
             memory: "{{ .Values.rabbitmq.resources.limits.memory }}"
@@ -51,3 +98,9 @@ spec:
       - name: rabbitmq-data
         persistentVolumeClaim:
           claimName: {{ (index .Values.rabbitmq.volumes 0).persistentVolumeClaim.claimName }}
+      - name: rabbitmq-logs
+        emptyDir: {}
+      - name: rabbitmq-etc
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}
