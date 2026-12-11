@@ -601,6 +601,9 @@ Notes:
 
 ## Releases
 
+### Version 0.51.22 - 11 December 2026
+- Fix git "could not lock config file /home/redmine/.gitconfig: Read-only file system" on redmine web/jobs/migrate/solidqueue: the image ships /home/redmine empty, so an emptyDir is mounted at /home/redmine, giving git (SCM plugin, recurring tasks) a writable home for its global config. [Silviu Panaite - [`321a3a2fb`](https://github.com/eea/helm-charts/commit/321a3a2fb07f254e803ea3dbce667a7268f6d8f0)]
+
 ### Version 0.51.21 - 11 December 2026
 - Hotfix for 0.51.20: plugins-init init containers fail when running as uid 999 because cp -a tries to preserve timestamps on the root-owned emptyDir top dir (EPERM). The plugin children are now copied without touching the directory attributes. [Silviu Panaite - [`7c4f8e4a2`](https://github.com/eea/helm-charts/commit/7c4f8e4a231757e6f95af3cb4f678b69d72cf03d)]
 
