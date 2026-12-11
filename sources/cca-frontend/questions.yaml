@@ -459,3 +459,15 @@ questions:
     required: true
     default: "1Gi"
     group: "Memory"
+  - variable: "networkPolicy.enabled"
+    label: "Restrict incoming access to these workloads"
+    description: "Creates one NetworkPolicy per component. nginx accepts only the ingress controller; varnish only nginx; Volto only varnish; rag-facts-check only Volto. Without them any pod in the cluster can open frontend-volto:3000 directly and bypass every rule nginx enforces, including the /_admin 404 and the admin source-range. Verified in production on 2026-12-11: the public site kept serving while a scratch pod went from OPEN to blocked. The per-component rules live in values.yaml, not in this form - the controller selector must be re-checked before enabling on any other cluster, because a wrong selector makes the public site unreachable."
+    type: "boolean"
+    default: true
+    group: "Network policy"
+  - variable: "egress.enabled"
+    label: "Restrict outgoing access (allow-list)"
+    description: "Off by default, deliberately. Selecting a pod for any egress rule makes every other outgoing connection from it hang until it times out rather than fail cleanly, and Volto reaches out to the LLM gateway, Matomo, Elasticsearch and the Plone API during server-side render. The allow-list in values.yaml was measured in production on 2026-12-11 and cannot express sentry.eea.europa.eu, which resolves to this cluster's own ingress load-balancer. Enable one component at a time and test each."
+    type: "boolean"
+    default: false
+    group: "Network policy"

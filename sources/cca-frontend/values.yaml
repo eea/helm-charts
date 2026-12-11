@@ -454,3 +454,162 @@ nginx:
   nodeSelector: {}
   tolerations: []
   affinity: {}
+
+# ---------------------------------------------------------------------------
+# Incoming-access allow-list.
+#
+# The public chain is: front proxy -> ingress LB 10.50.7.90 -> rke2-ingress-nginx
+# (a pod in kube-system) -> frontend-nginx:8080 -> frontend-varnish:3000 ->
+# frontend-volto:3000, with nginx also calling backend-varnish:8080 and
+# plone-translate:8080, and Volto calling rag-facts-check:8000. Measured in
+# production on 2026-12-11; there is no other inbound path.
+#
+# Without these, any pod in the cluster can open frontend-volto:3000 or
+# frontend-varnish:3000 directly and skip everything nginx enforces - the /_admin
+# 404, the _vh__admin guard, header sanitising, the admin source-range.
+#
+# The ports below must match nginx.port / varnish.port / the Volto and
+# rag-facts-check container ports. They are literals because values.yaml cannot
+# reference other values; the template fails rather than silently allowing every
+# port if one is removed.
+# ---------------------------------------------------------------------------
+networkPolicy:
+  # On, and verified in production on 2026-12-11 with this exact render: the
+  # public site kept serving (200, varnish HIT) while a scratch pod in the
+  # namespace went from OPEN to blocked against frontend-volto:3000,
+  # frontend-varnish:3000 and rag-facts-check:8000. The nginx rule is the one to
+  # re-check on any other cluster - a wrong ingressController selector takes the
+  # public site down, because the controller is the only allowed source.
+  enabled: true
+  # How to recognise the ingress controller. kube-system is not readable with
+  # this release's permissions, so this is derived from DNS
+  # (rke2-ingress-nginx-controller.kube-system.svc.cluster.local) and from the
+  # source address our nginx logs for every public request (a 10.42.x pod IP).
+  # Narrow it with a podSelector if you can read the namespace.
+  ingressController:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: kube-system
+  ingress:
+    nginx:
+      enabled: true
+      ports:
+        - protocol: TCP
+          port: 8080
+      from:
+        - ingressController: true
+    varnish:
+      enabled: true
+      ports:
+        - protocol: TCP
+          port: 3000
+      from:
+        - podSelector:
+            matchLabels:
+              component: nginx
+    volto:
+      enabled: true
+      ports:
+        - protocol: TCP
+          port: 3000
+      from:
+        - podSelector:
+            matchLabels:
+              component: varnish
+    rag-facts-check:
+      enabled: true
+      ports:
+        - protocol: TCP
+          port: 8000
+      from:
+        - podSelector:
+            matchLabels:
+              component: volto
+
+# ---------------------------------------------------------------------------
+# Outgoing-access allow-list. Same shape as cca-backend's `egress` block.
+#
+# Measured in production on 2026-12-11 from a scratch pod in this namespace:
+#   reachable  frontend-varnish:3000 frontend-volto:3000 rag-facts-check:8000
+#              backend-varnish:8080 plone-translate:8080
+#              llmgw/aihub/gptlab/matomo.eea.europa.eu -> 10.50.7.31:443
+#              es_internal/nlp_internal.ai-lab-aws -> 10.50.7.58:9200
+#   blocked    services.arcgis.com (IPv6 only, refused) - the CSP allows it for
+#              browsers; nothing reaches it from the server side
+#   unusable   sentry.eea.europa.eu -> 10.50.7.90, which is this cluster's own
+#              ingress LB. Egress is evaluated post-DNAT, so an ipBlock for it
+#              matches nothing.
+# ---------------------------------------------------------------------------
+egress:
+  enabled: false
+  dns:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+  services:
+    frontend-varnish:
+      podSelector:
+        matchLabels:
+          component: varnish
+      ports:
+        - port: 3000
+      note: "this release's own varnish"
+    frontend-volto:
+      podSelector:
+        matchLabels:
+          component: volto
+      ports:
+        - port: 3000
+    rag-facts-check:
+      podSelector:
+        matchLabels:
+          component: rag-facts-check
+      ports:
+        - port: 8000
+    backend-varnish:
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: cca-backend
+          app.kubernetes.io/instance: cca-backend
+          component: varnish
+      ports:
+        - port: 8080
+      note: "the ExternalName `backend` service; nginx and Volto both use it"
+    backend-translate:
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: cca-backend
+          app.kubernetes.io/instance: cca-backend
+          component: plone-translate
+      ports:
+        - port: 8080
+      note: "the ExternalName `backend-translate` service"
+  external:
+    eea-services-lb:
+      cidr: 10.50.7.31/32
+      ports: [443]
+      note: "llmgw, aihub, gptlab, matomo - all four resolve here"
+    ai-lab-elasticsearch:
+      cidr: 10.50.7.58/32
+      ports: [9200]
+      note: "es_internal and nlp_internal.ai-lab-aws, used by the RAZZLE_PROXY_* DSNs"
+  components:
+    nginx:
+      enabled: false
+      services: [frontend-varnish, backend-varnish, backend-translate]
+      external: []
+    varnish:
+      enabled: false
+      services: [frontend-volto]
+      external: []
+    volto:
+      enabled: false
+      services: [rag-facts-check, backend-varnish]
+      external: [eea-services-lb, ai-lab-elasticsearch]
+    rag-facts-check:
+      enabled: false
+      services: []
+      external: [eea-services-lb]
