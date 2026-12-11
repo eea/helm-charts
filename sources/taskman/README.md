@@ -600,6 +600,9 @@ Notes:
 
 ## Releases
 
+### Version 0.51.16 - 11 December 2026
+- fix: ConfigMap volumes are mounted read-only, so the entrypoint's in-place SMTP rewrite of configuration.yml crashed (Read-only file system) - a configuration-seed init container now copies the ConfigMap file into an emptyDir and the emptyDir file is mounted at /usr/src/redmine/config/configuration.yml in the web and jobs workloads [Silviu Panaite - [`395c46108`](https://github.com/eea/helm-charts/commit/395c461081482619a77d517dd9e0025789a07a6b)]
+
 ### Version 0.51.15 - 11 December 2026
 - fix: drop the cipher ConfigMap mount from the pre-upgrade migrate job (helm hooks run before the main manifest creates the ConfigMap, so the hook pod could never mount it; db:migrate/assets precompile do not touch the encrypted columns) - web and jobs workloads keep the mount [Silviu Panaite - [`7bc97f144`](https://github.com/eea/helm-charts/commit/7bc97f144ada3df7c9c01ed99082b8b063b338f7)]
 
