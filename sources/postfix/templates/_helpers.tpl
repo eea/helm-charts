@@ -60,3 +60,34 @@ Create the name of the service account to use
 {{- default "default" .Values.serviceAccount.name }}
 {{- end }}
 {{- end }}
+
+{{/*
+Name of the chart-managed Secret for SMTP or Mailpit credentials.
+*/}}
+{{- define "postfix.secretName" -}}
+{{- printf "%s-secret" (include "postfix.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+{{/*
+Returns "true" when the chart should render its managed Secret.
+*/}}
+{{- define "postfix.hasChartSecret" -}}
+{{- if and (not .Values.dryrun) (not .Values.mtpPassExistingSecret) .Values.mtpPass -}}
+true
+{{- else if and .Values.dryrun (not .Values.mailtrap.existingSecret) .Values.mailtrap.mtUser .Values.mailtrap.mtPasswd -}}
+true
+{{- end -}}
+{{- end }}
+
+{{/*
+Normalizes legacy tcpSocket.port: 25 probes saved in existing releases to the named "smtp" port.
+*/}}
+{{- define "postfix.normalizeProbe" -}}
+{{- $probe := deepCopy . -}}
+{{- if and (hasKey $probe "tcpSocket") (kindIs "map" $probe.tcpSocket) (hasKey $probe.tcpSocket "port") -}}
+{{- if eq (toString $probe.tcpSocket.port) "25" -}}
+{{- $_ := set $probe.tcpSocket "port" "smtp" -}}
+{{- end -}}
+{{- end -}}
+{{- toYaml $probe -}}
+{{- end }}
