@@ -167,6 +167,9 @@ between the two files.
 
 ## Releases
 
+### Version 1.1.0 - 11 December 2026
+- Hardening: ingress only from the pods that need it (subcharts get allowedComponents/ingressFrom), egress limited with global.clusterCidrs excluded, DNS to any kube-system pod, RabbitMQ by namespace (instance.networkPolicy.rabbitmq.namespace), zeopack cron with its own policy and read-only root, runAsNonRoot and read-only root for memcached/valkey/webforms (nginx 1.31.11, uid 101), no root init container, instance.env.sessionSecret required, Graylog and defaultNetworkPolicyDeny removed, subcharts rn-zeoserver 0.3.3, rn-varnish 0.10.3, rn-local-converters 0.1.17, rn-clamav 1.0.3 [Olimpiu Rob - [`eda90849b`](https://github.com/eea/helm-charts/commit/eda90849bd6f07f1e369afc603e1041e071600ea)]
+
 ### Version 1.0.0 - 10 December 2026
 - Security hardening: CSP added not set, REPORTEK_SITE_URL, clamavFailMode closed, non-root pods without SA tokens, tighter network policies, webforms TLS verify, fixed subchart conditions; bumped rn-zeoserver 0.3.1, rn-varnish 0.10.1, rn-clamav 1.0.1, rn-local-converters 0.1.15 [Olimpiu Rob - [`ccaf7eb5b`](https://github.com/eea/helm-charts/commit/ccaf7eb5b961bce74ed1655785c3195918eb3310)]
 
