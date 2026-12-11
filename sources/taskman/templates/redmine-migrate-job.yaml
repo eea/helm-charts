@@ -157,6 +157,8 @@ spec:
           mountPath: /addons
         - name: plugins-workdir
           mountPath: /usr/src/redmine/plugins
+        - name: redmine-home
+          mountPath: /home/redmine
         resources:
           {{- toYaml ($migrate.resources | default dict) | nindent 10 }}
         securityContext:
@@ -177,6 +179,8 @@ spec:
       - name: plugins-workdir
         emptyDir: {}
       - name: redmine-local
+        emptyDir: {}
+      - name: redmine-home
         emptyDir: {}
       - name: tmp
         emptyDir: {}

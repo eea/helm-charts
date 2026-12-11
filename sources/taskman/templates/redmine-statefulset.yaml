@@ -175,6 +175,8 @@ spec:
           mountPath: /addons
         - name: plugins-workdir
           mountPath: /usr/src/redmine/plugins
+        - name: redmine-home
+          mountPath: /home/redmine
 
         resources:
           {{- toYaml .Values.redmine.resources | nindent 10 }}
@@ -235,6 +237,8 @@ spec:
       - name: plugins-workdir
         emptyDir: {}
       - name: redmine-local
+        emptyDir: {}
+      - name: redmine-home
         emptyDir: {}
       {{- if .Values.redmine.databaseCipherKey }}
       - name: redmine-configuration

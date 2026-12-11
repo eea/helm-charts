@@ -188,6 +188,8 @@ spec:
           mountPath: /addons
         - name: plugins-workdir
           mountPath: /usr/src/redmine/plugins
+        - name: redmine-home
+          mountPath: /home/redmine
         - name: recurring-config
           mountPath: /opt/recurring/recurring.yml
           subPath: recurring.yml
@@ -212,6 +214,8 @@ spec:
       - name: plugins-workdir
         emptyDir: {}
       - name: redmine-local
+        emptyDir: {}
+      - name: redmine-home
         emptyDir: {}
       - name: tmp
         emptyDir: {}
