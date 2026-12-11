@@ -24,6 +24,9 @@ The chart deploys a three-tier architecture:
 
 ## Releases
 
+### Version 7.87.0 - 11 December 2026
+- Automated release of [eeacms/clms-frontend:3.606.0](https://github.com/eea/clms-frontend/releases) [EEA Jenkins - [`cc33ab408`](https://github.com/eea/helm-charts/commit/cc33ab408729e4249ef840e78bfd50ab2ceee0d9)]
+
 ### Version 7.86.0 - 18 November 2026
 - Automated release of [eeacms/clms-frontend:3.605.0](https://github.com/eea/clms-frontend/releases) [EEA Jenkins - [`b94472424`](https://github.com/eea/helm-charts/commit/b94472424c95a4d7e3a67fbe48e44a884efc8e04)]
 
