@@ -1,4 +1,4 @@
-{{- if .Values.debug.enabled -}}
+{{- if and .Values.debug.enabled .Values.debug.mountAddonsPvc -}}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
