@@ -33,6 +33,9 @@ then bumps `appVersion` and releases through `release.sh`.
 
 ## Releases
 
+### Version 0.100.0 - 11 December 2026
+- varnish runs non-root (uid 1000) with a read-only root: VCL rendered by the chart into a ConfigMap, varnishd started directly instead of the image entrypoint, /var/lib/varnish as disk-backed emptyDir. Rendered VCL verified byte-identical to production's effective VCL [Tiberiu Ichim - [`0ed7d64fb`](https://github.com/eea/helm-charts/commit/0ed7d64fbd6082579793c55a97880b767f1dd84d)]
+
 ### Version 0.99.0 - 11 December 2026
 - pod hardening: nginx moved to containerPort 8080 with a chart-owned nginx.conf (pid/temp paths off the read-only root), non-root + read-only root for nginx (uid 101), Volto (uid 1000, image entrypoint bypassed because gosu needs root) and rag-facts-check (uid 1000), automountServiceAccountToken false everywhere, plone-varnish pinned by digest (varnishd 9.1.0), probes added to nginx [Tiberiu Ichim - [`8659e028e`](https://github.com/eea/helm-charts/commit/8659e028e9f29dc001a10bb6ca9f403ae3729a43)]
 
