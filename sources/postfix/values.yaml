@@ -5,9 +5,11 @@ serviceName: ""
 
 mailtrap:
   httpenabled: false
-  serviceType: NodePort
+  serviceType: ClusterIP
   mtUser: mailtrap
   mtPasswd: mailtrap
+  existingSecret: ''
+  existingSecretKey: MT_PASSWD
   mtMailboxLimit: '51200000'
   mtMessageLimit: '10240000'
   ingress:
@@ -20,16 +22,11 @@ mailtrap:
 image:
   repository: eeacms/postfix
   pullPolicy: IfNotPresent
-  # Overrides the image tag whose default is the chart appVersion.
   tag: ""
 
 serverName: application.eionet.europa.eu
 
 mtpPass: ''
-# Prefer these over mtpPass: name of a Secret (created out-of-band) holding the
-# SMTP relay password. Helm keeps every revision of the values in a Secret in
-# the namespace and Rancher renders them in the values pane, so an inline
-# mtpPass is readable by anyone who can read secrets in that namespace.
 mtpPassExistingSecret: ''
 mtpPassSecretKey: MTP_PASS
 mtpPort: ''
@@ -42,9 +39,6 @@ environment:
 timezone: Europe/Copenhagen
 
 imagePullSecrets: []
-# Set to false to render nothing at all - the whole mail path can then be
-# retired from values instead of by editing the chart. Default true so
-# existing consumers are unaffected.
 enabled: true
 nameOverride: ""
 fullnameOverride: ""
@@ -56,12 +50,19 @@ serviceAccount:
 
 podAnnotations: {}
 
-podSecurityContext: {}
+podSecurityContext:
+  seccompProfile:
+    type: RuntimeDefault
+
 securityContext: {}
 
 service:
   type: ClusterIP
   port: 25
+
+networkPolicy:
+  enabled: true
+  additionalEgress: []
 
 resources:
   requests:

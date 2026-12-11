@@ -32,14 +32,18 @@ questions:
       required: true
     - variable: "mtpPass"
       label: "Postfix password"
-      description: "Without authentication, emails will not be sent"
+      description: "Leave empty when using mtpPassExistingSecret"
+      type: "password"
+      required: false
+    - variable: "mtpPassExistingSecret"
+      label: "Existing Secret for Postfix password"
+      description: "Optional pre-created Secret holding MTP_PASS (preferred over inline mtpPass)"
       type: "string"
-      required: true
+      default: ""
     - variable: "serverName"
       label: "Application url"
       type: "string"
       required: true
-
 
   - variable: "mailtrap.httpenabled"
     label: "Create mailtrap service for port 80"
@@ -52,11 +56,11 @@ questions:
     subquestions:
     - variable: "mailtrap.serviceType"
       label: "Mailtrap service type"
-      description: "Select NodePort to expose mailtrap on port"
+      description: "Select ClusterIP (recommended) or NodePort"
       type: "enum"
       options:
-        - "NodePort"
         - "ClusterIP"
+        - "NodePort"
       default: "ClusterIP"
       required: true
     - variable: "mailtrap.ingress.enabled"
@@ -71,13 +75,18 @@ questions:
     - variable: "mailtrap.mtPasswd"
       label: "Mailtrap webui password"
       default: "mailtrap"
+      type: "password"
+    - variable: "mailtrap.existingSecret"
+      label: "Existing Secret for Mailtrap webui password"
+      description: "Optional pre-created Secret holding MT_PASSWD"
+      default: ""
       type: "string"
 
   - variable: "mailtrap.ingress.hostname"
     label: "Mailtrap URL"
     show_if: "mailtrap.ingress.enabled"
     required: true
-    type: "string"  
+    type: "string"
     default: "mailtrap.01dev.eea.europa.eu"
   - variable: "mailtrap.ingress.certificate"
     label: "Mailtrap certificate name"
@@ -89,7 +98,7 @@ questions:
     label: "Memory reservation"
     default: "128Mi"
     required: true
-    type: "string" 
+    type: "string"
   - variable: "resources.limits.memory"
     label: "Memory limit"
     default: "128Mi"
