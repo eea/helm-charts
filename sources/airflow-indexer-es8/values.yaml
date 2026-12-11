@@ -113,6 +113,8 @@ headlessChromeApi:
     requests:
       memory: 512Mi
 ide:
+  chownInit:
+    enabled: true
   replicaCount: 1
   image:
     repository: codercom/code-server
@@ -143,6 +145,8 @@ ide:
       persistentVolumeClaim:
         claimName: airflow-indexer-workspace
 rabbitmq:
+  chownInit:
+    enabled: true
   replicaCount: 1
   image:
     repository: eeacms/rabbitmq
@@ -335,6 +339,8 @@ airflowWebserver:
       persistentVolumeClaim:
         claimName: airflow-indexer-logs-es8
 postgres:
+  chownInit:
+    enabled: true
   replicaCount: 1
   image:
     repository: postgres

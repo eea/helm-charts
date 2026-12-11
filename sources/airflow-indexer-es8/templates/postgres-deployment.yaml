@@ -25,10 +25,15 @@ spec:
         app.kubernetes.io/managed-by: {{ .Release.Service }}
         app.kubernetes.io/component: postgres
     spec:
+      automountServiceAccountToken: false
       securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
         fsGroup: 999
         seccompProfile:
           type: RuntimeDefault
+      {{- if .Values.postgres.chownInit.enabled }}
       initContainers:
       - name: chown-data
         image: "{{ .Values.ide.initImage.repository }}:{{ .Values.ide.initImage.tag }}"
@@ -49,6 +54,7 @@ spec:
         volumeMounts:
         - name: postgres-data
           mountPath: /var/lib/postgresql/data
+      {{- end }}
       containers:
       - name: postgres
         image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"

@@ -25,11 +25,12 @@ spec:
         app.kubernetes.io/managed-by: {{ .Release.Service }}
         app.kubernetes.io/component: airflow-scheduler
     spec:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 50000
-        runAsGroup: 0
-        fsGroup: 0
+        runAsGroup: 50000
+        fsGroup: 50000
         seccompProfile:
           type: RuntimeDefault
       containers:
@@ -41,7 +42,12 @@ spec:
           capabilities:
             drop:
             - ALL
+          readOnlyRootFilesystem: true
         env:
+        - name: AIRFLOW_CONFIG
+          value: "/tmp/airflow.cfg"
+        - name: AIRFLOW__CORE__DAGS_FOLDER
+          value: "/custom_config/dags"
         - name: AIRFLOW__CELERY__BROKER_URL
           value: "{{ .Values.airflowScheduler.env.AIRFLOW__CELERY__BROKER_URL }}"
         - name: AIRFLOW__CELERY__RESULT_BACKEND
@@ -69,6 +75,8 @@ spec:
         - name: TZ
           value: "{{ .Values.airflowScheduler.env.TZ }}"
         volumeMounts:
+        - name: tmp
+          mountPath: /tmp
         - name: custom-config
           mountPath: /custom_config
         - name: airflow-logs
@@ -82,6 +90,8 @@ spec:
         - /docker_start.sh
         - scheduler
       volumes:
+      - name: tmp
+        emptyDir: {}
       - name: custom-config
         persistentVolumeClaim:
           claimName: {{ (index .Values.airflowScheduler.volumes 0).persistentVolumeClaim.claimName }}
