@@ -597,6 +597,9 @@ Notes:
 
 ## Releases
 
+### Version 0.51.14 - 11 December 2026
+- feat: optional database cipher key (redmine.databaseCipherKey) - configuration.yml ConfigMap with database_cipher_key, subPath-mounted over the image symlink in web/jobs/migrate workloads; empty = no-op [Silviu Panaite - [`ecd404f9b`](https://github.com/eea/helm-charts/commit/ecd404f9b205858fc7db712b5ea42163b52db967)]
+
 ### Version 0.51.13 - 11 December 2026
 - docs: correct 0.51.12 changelog (image 6.1.7-1.3 bakes the same plugin set as 6.1.7-1.2; pro plugins are served from the plugins PVC, not from the image) [Silviu Panaite - [`0c04435e7`](https://github.com/eea/helm-charts/commit/0c04435e7e0493eaa3b920195bbe3255bc610345)]
 
