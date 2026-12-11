@@ -5,6 +5,11 @@ image:
 
 imagePullSecrets: []
 
+existingSecret: ""
+secretEnvKeys:
+  - SENTRY_DSN
+  - PLONE_REGISTRY_YAML_CONTENT
+
 nameOverride: ""
 fullnameOverride: ""
 
@@ -15,6 +20,17 @@ serviceAccount:
 
 timezone: Europe/Copenhagen
 
+networkPolicy:
+  enabled: false
+  ingressPeers: []
+  varnishAllowedPeers: []
+  postgresPort: 5432
+  memcachedPort: 11211
+  graylogPort: 12201
+  externalPorts:
+    - 443
+  additionalEgress: []
+
 links:
   database: plone-postgres.namespace
   memcached: plone-postgres-memcached.namespace
@@ -24,15 +40,13 @@ ingress:
     cert-manager.io/cluster-issuer: 01dev-eea-letsencrypt
   certificate: plone.eea.europa.eu-tls
   tls: enabled
-  # Path patterns (regex, matched against the decoded $uri) that are refused
-  # with 403 by nginx. portal_modifier is required by Plone security fix
-  # 20261110 (remote code execution): Zope acquisition makes it reachable at
-  # any depth, e.g. /portal_modifier/... and /folder/page/portal_modifier/...
   blockedPaths:
     - portal_modifier
 
 nginx:
+  adminWhitelistSourceRange: ""
   basicAuth:
+    existingSecret: ""
     username: eeaploneadmin
     password: ""
 
@@ -45,9 +59,25 @@ plone:
     enabled: false
     minReplicas: 1
     maxReplicas: 6
-    # targetCPUUtilizationPercentage: 80
     targetMemoryUtilizationPercentage: 60
   replicaCount: 1
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   resources:
     limits:
       memory: 2Gi
@@ -101,6 +131,24 @@ varnish:
   serviceName: backend-varnish
   backend: "backend-plone"
   port: 8080
+  podAnnotations: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: false
+    capabilities:
+      drop:
+        - ALL
   resources:
     limits:
       memory: 2Gi
@@ -149,8 +197,23 @@ debug:
   tolerations: []
   affinity: {}
   podAnnotations: {}
-  podSecurityContext: {}
-  securityContext: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   environment: {}
 
 entrasync:
@@ -170,8 +233,23 @@ entrasync:
   tolerations: []
   affinity: {}
   podAnnotations: {}
-  podSecurityContext: {}
-  securityContext: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
 
 zodbpack:
   enabled: false
@@ -189,8 +267,23 @@ zodbpack:
   tolerations: []
   affinity: {}
   podAnnotations: {}
-  podSecurityContext: {}
-  securityContext: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
 
 postfix:
   fullnameOverride: ""
@@ -201,9 +294,12 @@ postfix:
   mtpRelay: ""
   mtpUser: ""
   serviceName: "postfix"
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
   mailtrap:
     httpenabled: false
-    serviceType: NodePort
+    serviceType: ClusterIP
     ingress:
       enabled: false
       hostname: mailtrap.01dev.eea.europa.eu

@@ -1,5 +1,4 @@
 {{- if .Values.plone.googleUrl }}
-
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -10,6 +9,7 @@ metadata:
   annotations:
     nginx.ingress.kubernetes.io/configuration-snippet: |
 {{ include "appl.blockSnippet" . | indent 6 }}
+{{ include "appl.securityHeadersSnippet" . | indent 6 }}
     nginx.ingress.kubernetes.io/rewrite-target: /VirtualHostBase/https/{{ .Values.plone.hostname }}:443/{{ .Values.plone.site }}/VirtualHostRoot/_vh_admin/{{ .Values.plone.googleUrl }}$1
     nginx.ingress.kubernetes.io/use-regex: "true"
     nginx.ingress.kubernetes.io/proxy-body-size: 100m
@@ -36,6 +36,6 @@ spec:
     - {{ .Values.plone.hostname }}
     {{- if .Values.ingress.certificate }}
     secretName: {{ .Values.ingress.certificate }}
-    {{- end  }}
-  {{- end  }}
+    {{- end }}
+  {{- end }}
 {{- end }}

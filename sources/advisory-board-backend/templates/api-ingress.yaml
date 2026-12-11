@@ -8,6 +8,7 @@ metadata:
   annotations:
     nginx.ingress.kubernetes.io/configuration-snippet: |
 {{ include "appl.blockSnippet" . | indent 6 }}
+{{ include "appl.securityHeadersSnippet" . | indent 6 }}
       if ($uri = "/++api++/@email-send") {
         return 403;
       }
@@ -42,5 +43,5 @@ spec:
     - {{ .Values.plone.hostname }}
     {{- if .Values.ingress.certificate }}
     secretName: {{ .Values.ingress.certificate }}
-    {{- end  }}
-  {{- end  }}
+    {{- end }}
+  {{- end }}

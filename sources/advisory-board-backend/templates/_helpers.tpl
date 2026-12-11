@@ -1,15 +1,7 @@
-{{/*
-Expand the name of the chart.
-*/}}
 {{- define "appl.name" -}}
 {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" }}
 {{- end }}
 
-{{/*
-Create a default fully qualified app name.
-We truncate at 63 chars because some Kubernetes name fields are limited to this (by the DNS naming spec).
-If release name contains chart name it will be used as a full name.
-*/}}
 {{- define "appl.fullname" -}}
 {{- if .Values.fullnameOverride }}
 {{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" }}
@@ -23,28 +15,25 @@ If release name contains chart name it will be used as a full name.
 {{- end }}
 {{- end }}
 
-{{/*
-Create chart name and version as used by the chart label.
-*/}}
 {{- define "appl.chart" -}}
 {{- printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
 {{- end }}
 
-{{/*
-Nginx snippet blocking Zope-acquired objects (Plone security fix 20261110, RCE).
-Zope acquisition makes portal_modifier reachable at any depth, so the pattern is
-matched anywhere in the path. nginx matches against the decoded, normalised $uri,
-so percent-encoded variants (/%70ortal_modifier) are blocked as well.
-*/}}
 {{- define "appl.blockSnippet" -}}
 {{- range .Values.ingress.blockedPaths -}}
 if ($uri ~ "{{ . }}") { return 403; }
 {{- end }}
 {{- end }}
 
-{{/*
-Common labels
-*/}}
+{{- define "appl.securityHeadersSnippet" -}}
+more_clear_headers 'Server' 'X-Powered-By' 'X-Backend-Name' 'X-Backend' 'Via' 'X-Varnish' 'X-Varnish-Caching-Rule-Id' 'X-Varnish-Header-Set-Id' 'X-Cacheable' 'X-Cache-Stream' 'x-url' 'grace';
+more_set_headers
+  'Strict-Transport-Security: max-age=31536000; includeSubDomains; preload'
+  'X-Content-Type-Options: nosniff'
+  'Referrer-Policy: strict-origin-when-cross-origin'
+  'Permissions-Policy: accelerometer=(), autoplay=(), camera=(), encrypted-media=(), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), usb=()';
+{{- end }}
+
 {{- define "appl.labels" -}}
 helm.sh/chart: {{ include "appl.chart" . }}
 {{ include "appl.selectorLabels" . }}
@@ -54,21 +43,31 @@ app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end }}
 
-{{/*
-Selector labels
-*/}}
 {{- define "appl.selectorLabels" -}}
 app.kubernetes.io/name: {{ include "appl.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
-{{/*
-Create the name of the service account to use
-*/}}
 {{- define "appl.serviceAccountName" -}}
 {{- if .Values.serviceAccount.create }}
 {{- default (include "appl.fullname" .) .Values.serviceAccount.name }}
 {{- else }}
 {{- default "default" .Values.serviceAccount.name }}
 {{- end }}
+{{- end }}
+
+{{- define "appl.envSecretName" -}}
+{{- if .Values.existingSecret -}}
+{{- .Values.existingSecret -}}
+{{- else -}}
+{{- printf "%s-secrets" .Release.Name -}}
+{{- end -}}
+{{- end }}
+
+{{- define "appl.basicAuthSecretName" -}}
+{{- if .Values.nginx.basicAuth.existingSecret -}}
+{{- .Values.nginx.basicAuth.existingSecret -}}
+{{- else -}}
+{{- printf "%s-basic-auth" (include "appl.fullname" .) -}}
+{{- end -}}
 {{- end }}
