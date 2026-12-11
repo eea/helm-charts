@@ -1,4 +1,4 @@
-{{- if and .Values.valkey.enabled (or .Values.valkey.networkPolicy.enabled .Values.defaultNetworkPolicyDeny.enabled) }}
+{{- if and .Values.valkey.enabled .Values.valkey.networkPolicy.enabled }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -14,6 +14,7 @@ spec:
 
   policyTypes:
   - Ingress
+  - Egress
 
   ingress:
     # Valkey has no password and holds the sessions: only the pods that use
@@ -27,7 +28,6 @@ spec:
                 operator: In
                 values:
                   - zope
-                  - cron
                   # the registry notifications (web and async)
                   - bdr-registry-notifications
         {{- with .Values.valkey.networkPolicy.extraFrom }}
@@ -36,4 +36,7 @@ spec:
       ports:
         - protocol: TCP
           port: 6379
+
+  # Valkey makes no outbound connections (no replication)
+  egress: []
 {{- end }}

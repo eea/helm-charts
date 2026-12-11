@@ -15,7 +15,8 @@ spec:
         metadata:
           labels:
             {{- include "appl.selectorLabels" . | nindent 12 }}
-            app.kubernetes.io/component: cron
+            # its own NetworkPolicy (cron-netsecpol.yaml): no traffic at all
+            app.kubernetes.io/component: cron-sessions-cleanup
         spec:
           {{- with .Values.imagePullSecrets }}
           imagePullSecrets:
@@ -31,10 +32,8 @@ spec:
           containers:
           - name: {{ include "appl.fullname" . }}
             image: busybox:1.38.0
-            {{- with .Values.securityContext }}
             securityContext:
-              {{- toYaml . | nindent 14 }}
-            {{- end }}
+              {{- include "appl.cronSecurityContext" . | nindent 14 }}
             imagePullPolicy: {{ .Values.image.pullPolicy }}
             resources:
               {{- toYaml .Values.cronsessionscleanup.resources | nindent 14 }}
@@ -49,8 +48,13 @@ spec:
             volumeMounts:
             - mountPath: /sessions
               name: {{ include "appl.fullname" . }}-sessions-storage
+            - mountPath: /tmp
+              name: tmp
           restartPolicy: Never
           volumes:
+            - name: tmp
+              emptyDir:
+                sizeLimit: 16Mi
             - name: {{ include "appl.fullname" . }}-sessions-storage
               persistentVolumeClaim:
                 claimName: {{ include "appl.fullname" . }}-sessions-storage

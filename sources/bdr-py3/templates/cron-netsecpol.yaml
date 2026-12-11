@@ -1,0 +1,101 @@
+{{- /*
+One NetworkPolicy per kind of cron job, rendered with the jobs themselves. None
+of them accepts connections.
+*/}}
+{{- if and .Values.cron.enabled .Values.cron.networkPolicy.enabled }}
+{{- $fullName := include "appl.fullname" . }}
+
+{{- if .Values.cronzeopack.enabled }}
+---
+# zeopack: out to ZEO only
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $fullName }}-cron-zeopack
+  labels:
+    {{- include "appl.labels" . | nindent 4 }}
+    app.kubernetes.io/component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "appl.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: cron-zeopack
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress: []
+  egress:
+    {{- include "appl.dnsEgressRule" . | nindent 4 }}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Release.Name }}
+              app.kubernetes.io/component: zeoserver
+      ports:
+        - protocol: TCP
+          port: 8100  # the ZEO container port, fixed by the image
+{{- end }}
+
+{{- if .Values.cronsessionscleanup.enabled }}
+---
+# sessions cleanup: deletes old files on the sessions volume, no network
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $fullName }}-cron-sessions-cleanup
+  labels:
+    {{- include "appl.labels" . | nindent 4 }}
+    app.kubernetes.io/component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "appl.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: cron-sessions-cleanup
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress: []
+  egress: []
+{{- end }}
+
+{{- $syncEnabled := false }}
+{{- range .Values.synccronjobs }}{{ if .enabled }}{{ $syncEnabled = true }}{{ end }}{{ end }}
+{{- if $syncEnabled }}
+---
+# sync jobs: out to the in-release services their syncURLs point at
+# (cron.networkPolicy.syncTargets) and cron.networkPolicy.syncAdditionalEgress
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $fullName }}-cron-sync
+  labels:
+    {{- include "appl.labels" . | nindent 4 }}
+    app.kubernetes.io/component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "appl.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: cron-sync
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress: []
+  egress:
+    {{- include "appl.dnsEgressRule" . | nindent 4 }}
+    {{- range .Values.cron.networkPolicy.syncTargets }}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ $.Release.Name }}
+              app.kubernetes.io/component: {{ .component }}
+      ports:
+        {{- range .ports }}
+        - protocol: TCP
+          port: {{ . }}
+        {{- end }}
+    {{- end }}
+    {{- with .Values.cron.networkPolicy.syncAdditionalEgress }}
+    {{- include "appl.rawEgressRules" (dict "rules" . "clusterCidrs" (($.Values.global).clusterCidrs | default list)) | nindent 4 }}
+    {{- end }}
+{{- end }}
+{{- end }}

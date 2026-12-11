@@ -1,4 +1,6 @@
-{{- if or .Values.instance.networkPolicy.enabled .Values.defaultNetworkPolicyDeny.enabled }}
+{{- if .Values.instance.networkPolicy.enabled }}
+{{- $np := .Values.instance.networkPolicy }}
+{{- $clusterCidrs := ((.Values.global).clusterCidrs | default list) }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -7,42 +9,41 @@ metadata:
     {{- include "appl.labels" . | nindent 4 }}
     app.kubernetes.io/component: network-policy
 spec:
+  # The Zope instances only: the cron jobs run no Zope code and have their own
+  # policies (cron-netsecpol.yaml)
   podSelector:
     matchLabels:
       {{- include "appl.selectorLabels" . | nindent 6 }}
-    matchExpressions:
-      # and the cron jobs, which run the same code or call the same services
-      - key: app.kubernetes.io/component
-        operator: In
-        values:
-          - zope
-          - cron
+      app.kubernetes.io/component: zope
 
   policyTypes:
   - Ingress
   - Egress
 
   ingress:
-    # Allow ingress from the same namespace
+    {{- with $np.allowedComponents }}
+    # HTTP on the Zope port, only from the pods of this release whose component
+    # is listed in instance.networkPolicy.allowedComponents (Apache, and the
+    # registries, which call the Zope API)
     - from:
-        - namespaceSelector:
+        - podSelector:
             matchLabels:
-              kubernetes.io/metadata.name: {{ .Release.Namespace }}
+              app.kubernetes.io/instance: {{ $.Release.Name }}
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values:
+                  {{- toYaml . | nindent 18 }}
+      ports:
+        - protocol: TCP
+          port: {{ $.Values.instance.port }}
+    {{- end }}
+    {{- with $np.additionalIngress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
 
   egress:
-    # Default egress rules (DNS, zeoserver, local converters, etc.)
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: kube-system
-          podSelector:
-            matchLabels:
-              k8s-app: kube-dns
-      ports:
-        - protocol: UDP
-          port: 53
-        - protocol: TCP
-          port: 53
+    {{- include "appl.dnsEgressRule" . | nindent 4 }}
 
     - to:
         - podSelector:
@@ -51,8 +52,7 @@ spec:
               app.kubernetes.io/component: zeoserver
       ports:
         - protocol: TCP
-          port: {{ .Values.zeoserver.port | default 8100 }}
-
+          port: 8100  # the ZEO container port, fixed by the image
 
     - to:
         - podSelector:
@@ -70,7 +70,7 @@ spec:
               app.kubernetes.io/component: security
       ports:
         - protocol: TCP
-          port: {{ .Values.clamav.port | default 3310 }}
+          port: 3310  # the clamd container port (TCPSocket in the subchart's clamd.conf)
 
     {{- if .Values.memcached.enabled }}
     - to:
@@ -108,7 +108,7 @@ spec:
           port: 636
 
     # The registries: the BDR registry, the European cache registry and the
-    # registry notifications (also called by the sync cron jobs)
+    # registry notifications
     - to:
         - podSelector:
             matchLabels:
@@ -128,33 +128,51 @@ spec:
         - protocol: TCP
           port: 12301
 
-    {{- if and .Values.instance.networkPolicy.egress .Values.instance.networkPolicy.egress.ipBlockRules }}
-    # IP Block based egress rules
-    {{- range .Values.instance.networkPolicy.egress.ipBlockRules }}
+    {{- if .Values.postfix.enabled }}
+    # Outbound mail (the MailHost) through the in-cluster Postfix relay
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Release.Name }}
+              app.kubernetes.io/name: postfix
+      ports:
+        - protocol: TCP
+          port: 25
+    {{- end }}
+
+    {{- if .Values.instance.env.rabbitmqEnabled }}
+    # RabbitMQ, in the namespace instance.networkPolicy.rabbitmq.namespace (empty:
+    # the release namespace); any pod of it, as the broker's labels are not ours
+    # to rely on
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ (($np.rabbitmq).namespace) | default $.Release.Namespace }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.instance.env.rabbitmqPort | default 5672 }}
+    {{- end }}
+
+    {{- if and $np.egress $np.egress.ipBlockRules }}
+    # IP block based egress rules (instance.networkPolicy.egress.ipBlockRules);
+    # the cluster's own ranges (global.clusterCidrs) are
+    # excepted from every range that contains them
+    {{- range $np.egress.ipBlockRules }}
     - to:
         - ipBlock:
-            cidr: {{ .cidr }}
+            {{- include "appl.ipBlock" (dict "cidr" .cidr "except" .except "clusterCidrs" $clusterCidrs) | nindent 12 }}
+      {{- with .ports }}
       ports:
-      {{- range .ports }}
-        - protocol: {{ .protocol }}
+      {{- range . }}
+        - protocol: {{ .protocol | default "TCP" }}
           port: {{ .port }}
+      {{- end }}
       {{- end }}
     {{- end }}
     {{- end }}
 
-    {{- if and .Values.instance.networkPolicy.egress .Values.instance.networkPolicy.egress.rawRules }}
-    # Raw egress rules
-    {{- range .Values.instance.networkPolicy.egress.rawRules }}
-    - to:
-      {{- range .to }}
-      - {{ . | toYaml | nindent 8 | trim }}
-      {{- end }}
-      {{- if .ports }}
-      ports:
-      {{- range .ports }}
-      - {{ . | toYaml | nindent 8 | trim }}
-      {{- end }}
-      {{- end }}
-    {{- end }}
+    {{- if and $np.egress $np.egress.rawRules }}
+    # Raw egress rules (instance.networkPolicy.egress.rawRules)
+    {{- include "appl.rawEgressRules" (dict "rules" $np.egress.rawRules "clusterCidrs" $clusterCidrs) | nindent 4 }}
     {{- end }}
 {{- end }}
