@@ -203,3 +203,46 @@ Shared volumes used by the Plone family of workloads.
     claimName: {{ .Values.persistence.legacyImport.existingClaim | default (printf "%s-legacy-import" .Release.Name) }}
 {{- end }}
 {{- end }}
+
+{{/*
+Render the Varnish VCL.
+
+The image ships a default.vcl full of <VARNISH_*> placeholders and fills them in
+at start-up with /update_vcl_from_env.sh, which does `sed -i` over the files in
+/etc/varnish. That start-up rewrite is the whole reason the container needs
+root, and it also means the VCL that actually runs depends on ENV defaults baked
+into the image - production never sets VARNISH_STATIC_TTL, yet the VCL it runs
+says `1d` because the image says so.
+
+Substituting at render time fixes both: the VCL becomes a reviewable artifact in
+git, and varnishd can be started directly with a read-only /etc. The defaults
+below are copied from the image's own ENV so the rendered VCL matches what
+production runs today.
+*/}}
+{{- define "cca-backend.varnishVcl" -}}
+{{- $vcl := .Files.Get "files/varnish/default.vcl" -}}
+{{- if not $vcl }}
+{{- fail "files/varnish/default.vcl is missing - the chart must ship the VCL it renders" }}
+{{- end }}
+{{- $env := (or .Values.varnish.environment (dict)) -}}
+{{- $subs := dict
+      "VARNISH_BACKEND" (default "backend-plone" .Values.varnish.backend)
+      "VARNISH_BACKEND_PORT" (printf "%v" (default 8080 .Values.varnish.port))
+      "VARNISH_DNS_TTL" (default "20s" (get $env "VARNISH_DNS_TTL"))
+      "VARNISH_BERESP_TTL" (default "60s" (get $env "VARNISH_BERESP_TTL"))
+      "VARNISH_BERESP_GRACE" (default "120s" (get $env "VARNISH_BERESP_GRACE"))
+      "VARNISH_BERESP_KEEP" (default "120s" (get $env "VARNISH_BERESP_KEEP"))
+      "VARNISH_STATIC_TTL" (default "1d" (get $env "VARNISH_STATIC_TTL"))
+      "VARNISH_GZIP_ENABLED" (default "false" (get $env "VARNISH_GZIP_ENABLED"))
+      "VARNISH_GZIP_JSON_ENABLED" (default "false" (get $env "VARNISH_GZIP_JSON_ENABLED"))
+      "VARNISH_CLEAR_OTHER_COOKIES" (default "true" (get $env "VARNISH_CLEAR_OTHER_COOKIES"))
+-}}
+{{- range $k, $v := $subs }}
+{{- $vcl = replace (printf "<%s>" $k) ($v | toString) $vcl }}
+{{- end }}
+{{- $left := (regexFindAll "<VARNISH_[A-Z_]+>" $vcl -1 | uniq | join ", ") -}}
+{{- if $left }}
+{{- fail (printf "varnish VCL would ship with unresolved placeholders: %s" $left) }}
+{{- end }}
+{{- $vcl -}}
+{{- end }}

@@ -270,14 +270,46 @@ ploneTranslate:
   affinity: {}
 
 varnish:
-  # Hardening status: NOT hardened, deliberately. varnishd in this image is
-  # started by an entrypoint that needs root, and its cache directory lives in
-  # the image tree. Documented exception (hardening-review-cca.md) rather than a
-  # silent gap; the hooks stay here for when the image supports it.
-  # The digest pins the image production already runs, so this is a no-op that
-  # only stops `latest`-style drift; pullPolicy Always with a digest is pointless.
-  podSecurityContext: {}
-  securityContext: {}
+  # Hardened: uid 1000 - the `varnish` user the image already ships - with a
+  # read-only root filesystem. That is only possible because the VCL is now
+  # rendered by the chart into a ConfigMap and mounted read-only: the image's
+  # own entrypoint needs root to `sed -i` the VCL inside /etc/varnish and to
+  # start crond, and that is the whole reason this container used to be root.
+  # /var/lib/varnish is a disk-backed emptyDir, which - unlike a tmpfs - is
+  # exec-capable, and varnishd needs exec there (it loads the compiled VCL).
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  # Start varnishd directly instead of the image entrypoint. The args are built
+  # by the template from port / proxyPort / size / extraParams and reproduce
+  # exactly what the image's entrypoint chain used to exec, including the
+  # `-a proxy=:8443,PROXY` listener and `feature=+http2` that the upstream
+  # varnish entrypoint adds. Empty this to fall back to the image entrypoint
+  # (root, env-driven VCL rewriting) if you ever need to.
+  command:
+    - /usr/sbin/varnishd
+  proxyPort: 8443
+  # Cache storage size for -s malloc,<size>. Defaults to environment.VARNISH_SIZE
+  # so there is one place to change it.
+  size: ""
+  extraParams:
+    - thread_pools=8
+    - thread_pool_timeout=120
+    - thread_pool_add_delay=0.002
+    - ban_lurker_sleep=0.1
+    - send_timeout=3600
+    - connect_timeout=2s
+    - first_byte_timeout=300s
+    - between_bytes_timeout=60s
   serviceType: ClusterIP
   serviceName: backend-varnish
   image:
