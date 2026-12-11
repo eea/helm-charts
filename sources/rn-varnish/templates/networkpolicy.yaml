@@ -59,7 +59,9 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
-    # Allow egress to backend based on selector labels
+    # Allow egress to backend based on selector labels. varnishBackendPort is
+    # the backend's Service port: it must equal the backend container port,
+    # which is what the policy is checked against
     {{- if and .Values.varnishBackend .Values.varnishBackendPort .Values.networkPolicy.backendSelectorLabels }}
     - to:
         - podSelector:

@@ -78,8 +78,7 @@ podSecurityContext:
 
 # The image is USER root, but nothing the chart uses needs it: as the varnish
 # user (1000:1000) the entrypoint still fills the VCL from the VARNISH_* env
-# and varnishd runs without its jail. varnishCFGContent does not work as
-# non-root (the entrypoint overwrites the root-owned default.vcl). Keep
+# and varnishd runs without its jail. Keep
 # varnishHTTPPort at 1024 or above: a non-root process needs NET_BIND_SERVICE
 # for lower ports unless the container runtime allows unprivileged ports.
 # The root filesystem is read-only: an init container copies the image's
