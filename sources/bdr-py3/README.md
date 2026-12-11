@@ -300,6 +300,9 @@ schedule deadlines prevent a hung job from blocking future executions under
 
 ## Releases
 
+### Version 1.1.0 - 11 December 2026
+- Hardening: ingress only from the pods that need it (subcharts get allowedComponents/ingressFrom), egress limited with global.clusterCidrs excluded, DNS to any kube-system pod, RabbitMQ by namespace (instance.networkPolicy.rabbitmq.namespace), Zope to postfix :25, per-cron policies and read-only roots (zeopack, sessions-cleanup, sync), sync job tokens can come from cron.syncTokens, runAsNonRoot and read-only root for memcached/valkey/webforms (nginx 1.31.11, uid 101), no root init container, postfix 3.3.2 (no token, dryrun egress DNS only), Graylog, mailTrap and defaultNetworkPolicyDeny removed, subcharts rn-zeoserver 0.3.3, rn-local-converters 0.1.17, rn-clamav 1.0.3, rn-bdr-ldap 0.1.6, rn-apache 0.3.4 [Olimpiu Rob - [`f0b452560`](https://github.com/eea/helm-charts/commit/f0b452560b746a0edd27268016dc66063ca75336)]
+
 ### Version 1.0.0 - 10 December 2026
 - Security hardening: CSP added not set, REPORTEK_SITE_URL, clamavFailMode closed, required registry SECRET_KEYs, non-root pods without SA tokens, instance egress and tighter network policies, webforms TLS verify; bumped rn-zeoserver 0.3.1, rn-clamav 1.0.1, rn-local-converters 0.1.15, rn-bdr-ldap 0.1.4, rn-bdr-registry 0.2.2, rn-bdr-registry-notifications 0.2.3, rn-apache 0.3.2 [Olimpiu Rob - [`629cc4047`](https://github.com/eea/helm-charts/commit/629cc4047da6af6eda1f55adeee2574174e6ff09)]
 
