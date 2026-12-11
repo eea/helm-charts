@@ -495,6 +495,9 @@ grunt
 
 ## Releases
 
+### Version 0.51.7 - 11 December 2026
+- netpol: redmine web pods only accept ingress from nginx pods (was any same-namespace pod); direct pod-to-redmine:3000 now blocked in taskman: 0.51.7 [Silviu Panaite - [`6809f15d2`](https://github.com/eea/helm-charts/commit/6809f15d29316c5e7064668ced3e6a2b54d952ec)]
+
 ### Version 0.51.6 - 10 December 2026
 - Read-only root filesystem for Redmine workloads (emptyDirs + readOnlyRootFilesystem), pre-upgrade migrate job, netpol fix: allow ingress controller to nginx on container port 8080 (port 80 dropped ingress traffic) in taskman: 0.51.6 [Silviu Panaite - [`b31af5576`](https://github.com/eea/helm-charts/commit/b31af557603b83cb5258aed172aed1efd7afd855)]
 
