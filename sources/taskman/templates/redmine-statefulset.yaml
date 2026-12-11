@@ -33,6 +33,9 @@ spec:
         component: redmine
     spec:
       securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ .Values.redmine.runAsUser }}
+        runAsGroup: {{ .Values.redmine.runAsGroup }}
         fsGroup: {{ .Values.redmine.fsGroup }}
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 30
@@ -45,6 +48,11 @@ spec:
       - name: {{ .Release.Name }}-plugins-init
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
         imagePullPolicy: {{ .Values.image.pullPolicy }}
+        # Runs as redmine (999/999): only writes to the plugins-workdir
+        # emptyDir (fsGroup-owned) and reads world-readable image/PVC
+        # content, so no root or capabilities are needed.
+        securityContext:
+          {{- toYaml .Values.redmine.securityContext | nindent 10 }}
         command: ["/bin/bash", "-lc"]
         args:
         - |

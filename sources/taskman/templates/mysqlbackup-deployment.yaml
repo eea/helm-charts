@@ -34,6 +34,9 @@ spec:
         - name: backup
           persistentVolumeClaim:
             claimName: {{ .Release.Name }}-mysqlbackup-pvc
+        # /tmp for the read-only root filesystem (dump scratch space).
+        - name: tmp
+          emptyDir: {}
       containers:
       - name: mysqlbackup
         image: databack/mysql-backup:1.2.2
@@ -65,8 +68,11 @@ spec:
           containerPort: 8080
         volumeMounts:
         - name: backup
-          mountPath: /db        
-                   
+          mountPath: /db
+        - name: tmp
+          mountPath: /tmp
+
+
         resources:
           {{- toYaml .Values.mysqlbackup.resources | nindent 10 }}
         securityContext:

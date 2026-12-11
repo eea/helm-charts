@@ -29,6 +29,19 @@ spec:
       securityContext:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      # Runtime dirs for the read-only root filesystem: Tomcat writes its
+      # logs, JSP work files and per-host context config at boot, and the
+      # JVM needs /tmp (hsperfdata). The image ships build-time
+      # configuration, so no other path is ever written.
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      - name: tomcat-logs
+        emptyDir: {}
+      - name: tomcat-work
+        emptyDir: {}
+      - name: tomcat-conf-catalina
+        emptyDir: {}
 
       containers:
       - name: drawio
@@ -39,6 +52,15 @@ spec:
 
         ports:
         - containerPort: 8080
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: tomcat-logs
+          mountPath: /usr/local/tomcat/logs
+        - name: tomcat-work
+          mountPath: /usr/local/tomcat/work
+        - name: tomcat-conf-catalina
+          mountPath: /usr/local/tomcat/conf/Catalina
 
         {{- if (.Values.drawio.livenessProbe) }}
         livenessProbe:
