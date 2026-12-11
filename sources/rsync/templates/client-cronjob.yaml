@@ -1,0 +1,103 @@
+{{- if .Values.clientCron.enabled -}}
+# Sync tasks as a Kubernetes CronJob (one-shot, non-root capable).
+# The client Deployment's in-pod busybox crond cannot execute jobs as
+# non-root (its job child dies on setgroups: Operation not permitted),
+# so CronJob is the required model for non-root syncs. The one-shot job
+# bypasses the image entrypoint and runs /usr/bin/rsync directly.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ .Release.Name }}-client-cron
+  labels:
+    {{- include "appl.labels" . | nindent 4 }}
+    component: client-cron
+
+spec:
+  schedule: {{ .Values.clientCron.schedule | quote }}
+  concurrencyPolicy: {{ .Values.clientCron.concurrencyPolicy }}
+  successfulJobsHistoryLimit: {{ .Values.clientCron.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ .Values.clientCron.failedJobsHistoryLimit }}
+  jobTemplate:
+    spec:
+      backoffLimit: {{ .Values.clientCron.backoffLimit }}
+      activeDeadlineSeconds: {{ .Values.clientCron.activeDeadlineSeconds }}
+      template:
+        metadata:
+          labels:
+            {{- include "appl.selectorLabels" . | nindent 12 }}
+            component: client-cron
+        spec:
+          restartPolicy: Never
+          {{- if .Values.hardening.enabled }}
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: {{ .Values.hardening.runAsUser }}
+            runAsGroup: {{ .Values.hardening.runAsGroup }}
+            fsGroup: {{ .Values.hardening.fsGroup }}
+            seccompProfile:
+              type: RuntimeDefault
+          {{- else }}
+          securityContext:
+            {{- toYaml .Values.podSecurityContext | nindent 12 }}
+          {{- end }}
+          containers:
+            - name: rsync-client
+              {{- if .Values.hardening.enabled }}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              {{- else }}
+              securityContext:
+                {{- toYaml .Values.securityContext | nindent 16 }}
+              {{- end }}
+              image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command: ["/usr/bin/rsync"]
+              args:
+                {{- toYaml .Values.clientCron.command | nindent 16 }}
+              {{- if or .Values.mounts .Values.hardening.enabled }}
+              volumeMounts:
+              {{- if .Values.mounts }}
+              - mountPath: {{- if .Values.hardening.enabled }}{{ .Values.hardening.sshMountPath }}{{ else }}/root/.ssh{{ end }}
+                name: ssh-client-keys
+              {{- range $index, $mnt := (.Values.mounts | splitList ",") }}
+              - mountPath: /mnt/{{ $mnt }}
+                name: mnt{{ $index }}
+              {{- end }}
+              {{- end }}
+              {{- if .Values.hardening.enabled }}
+              - mountPath: /tmp
+                name: tmp
+              {{- end }}
+              {{- end }}
+              resources:
+                {{- toYaml .Values.clientCron.resources | nindent 16 }}
+          {{- if or .Values.mounts .Values.hardening.enabled }}
+          volumes:
+          {{- if .Values.mounts }}
+          - name: ssh-client-keys
+            persistentVolumeClaim:
+              claimName: ssh-client-keys
+          {{- range $index, $mnt := (.Values.mounts | splitList ",") }}
+          - name: mnt{{ $index }}
+            persistentVolumeClaim:
+              claimName: {{ $mnt }}
+          {{- end }}
+          {{- end }}
+          {{- if .Values.hardening.enabled }}
+          - name: tmp
+            emptyDir: {}
+          {{- end }}
+          {{- end }}
+          {{- with .Values.nodeSelector }}
+          nodeSelector:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.tolerations }}
+          tolerations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+{{- end }}
