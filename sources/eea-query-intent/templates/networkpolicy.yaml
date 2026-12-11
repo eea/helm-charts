@@ -4,6 +4,9 @@
   {{- $peers = append $peers . }}
 {{- end }}
 {{- if .Values.ingress.enabled }}
+{{- if not .Values.networkPolicy.ingressPeers }}
+{{- fail "ingress.enabled=true but networkPolicy.ingressPeers is empty, so the ingress controller would be blocked: set networkPolicy.ingressPeers or disable ingress" }}
+{{- end }}
 {{- range .Values.networkPolicy.ingressPeers }}
   {{- $peers = append $peers . }}
 {{- end }}
