@@ -33,6 +33,9 @@ then bumps `appVersion` and releases through `release.sh`.
 
 ## Releases
 
+### Version 0.101.0 - 11 December 2026
+- add ingress and egress NetworkPolicies. without them any pod in the cluster can open frontend-volto:3000 or frontend-varnish:3000 directly and bypass everything nginx enforces - the /_admin 404, the _vh__admin guard, header sanitising, the admin source-range. the rules are the measured chain: ingress controller -> nginx:8080 -> varnish:3000 -> volto:3000, plus volto -> rag-facts-check:8000. verified in production on 2026-12-11 with this exact render: the public site kept serving (200, varnish HIT, /_admin still 404) while a scratch pod in the namespace went from OPEN to blocked against all three. egress ships disabled on purpose - it cannot express sentry.eea.europa.eu, which resolves to this cluster's own ingress LB and is evaluated post-DNAT, and a missing egress entry hangs until timeout rather than failing cleanly. questions.yaml gains a Network policy group [Tiberiu Ichim - [`a41b60f2b`](https://github.com/eea/helm-charts/commit/a41b60f2b9a7247b56f01f07b2d718f476ad95d6)]
+
 ### Version 0.100.1 - 11 December 2026
 - questions.yaml: label the credential fields. ONYX_API_KEY and ragFactsCheck LLM_API_KEY are supplied by cca-frontend-volto-secrets / cca-frontend-rag-secrets via envFrom, and a value typed into the form emits a plain env var that beats envFrom in Kubernetes - silently overriding the Secret. The DSN and API-key fields that no Secret supplies now say so, and warn that anything typed lands in the release values and in every past revision. No chart behaviour changed [Tiberiu Ichim - [`90cab8669`](https://github.com/eea/helm-charts/commit/90cab8669e1e717dc95bd71f55b43a2a825a623c)]
 
