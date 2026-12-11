@@ -653,3 +653,24 @@ questions:
     type: "boolean"
     default: false
     group: "eTranslation"
+
+  - variable: "memcachedflush.image.tag"
+    label: "memcachedflush image tag"
+    description: "Must be 3.22. The chart pins the digest of alpine 3.22, and a digest overrides the tag - so a deployment still carrying the old 3.11 here would silently run 3.22 under a manifest that claims 3.11. The chart now refuses to render in that state instead. Production values carried 3.11 until this was changed, so set it on upgrade."
+    type: "string"
+    default: "3.22"
+    group: "Upgrade / hardening"
+
+  - variable: "detectBrokenLinks.enabled"
+    label: "Run the broken-links cron job"
+    description: "Turned off in the chart on 2026-12-11 - the job had been failing and the feature is being reimplemented. Production values still have it enabled, so set it to false on upgrade unless you are deliberately re-enabling it. The template, the token mount and the component label stay for the replacement."
+    type: "boolean"
+    default: false
+    group: "Upgrade / hardening"
+
+  - variable: "egress.enabled"
+    label: "Apply per-workload egress NetworkPolicies"
+    description: "Leave false. The policies are drafted and measured, but enforcement was rolled back: the callbacks from async and plone-translate go out over the public hostname, which cannot be expressed as an ipBlock (NetworkPolicy sees the post-DNAT address), so those workloads cannot be locked down until the callbacks use the internal service URLs. See egress-allowlist-request.md."
+    type: "boolean"
+    default: false
+    group: "Upgrade / hardening"
