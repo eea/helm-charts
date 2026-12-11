@@ -119,3 +119,18 @@ questions:
     required: true
     label: Timezone
     group: "Postfix Settings"
+
+  # Security
+  - variable: volumePermissions.enabled
+    default: true
+    description: "Before Jenkins starts, give root-owned files in JENKINS_HOME to the jenkins user and make them readable/writable by it (runs as root with CHOWN, DAC_OVERRIDE and FOWNER only). Needed once after the switch to non-root; disable after the first successful start."
+    type: boolean
+    label: Fix JENKINS_HOME ownership on start
+    group: "Security"
+
+  - variable: networkPolicy.enabled
+    default: true
+    description: "Restrict egress of the jenkins-master and postfix pods to DNS, internal networks and SSH to GitHub"
+    type: boolean
+    label: Egress NetworkPolicy
+    group: "Security"

@@ -40,3 +40,65 @@ postfix:
     MTP_RELAY: ""
     MTP_USER: ""
     TZ: Europe/Copenhagen
+
+# ---------------------------------------------------------------------------
+# Security hardening
+# ---------------------------------------------------------------------------
+
+# Dedicated service account; no API token is mounted in the jenkins-master and
+# postfix pods (Jenkins has no kubernetes cloud and does not call the API).
+serviceAccount:
+  create: true
+  name: ""
+
+# jenkins-master runs as the jenkins user of the upstream jenkins/jenkins image
+# (uid/gid 1000, HOME=/var/jenkins_home) with a read-only root filesystem;
+# /tmp is an emptyDir. fsGroup is not applied to NFS volumes, see volumePermissions.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+# exceeding it evicts the pod; /tmp normally holds a few MB
+tmpSizeLimit: 5Gi
+
+# Up to chart 0.43 the controller ran as root, so JENKINS_HOME holds ~108k
+# root-owned entries (config.xml, credentials.xml, secrets, plugins, build records;
+# 644/755, 5k files 600, a few 444) that uid 1000 cannot write or even read.
+# When enabled, an init container (root, only CHOWN, DAC_OVERRIDE and FOWNER) gives
+# every entry not owned by runAsUser to runAsUser:runAsGroup and makes sure the owner
+# can read/write files and enter directories, then fails the pod if anything is left.
+# The first run on the NFS volume takes minutes; later runs only scan.
+# Set to false after the first successful start, so that no container of the pod
+# runs as root (and the scan does not slow down every start).
+volumePermissions:
+  enabled: true
+
+# Egress NetworkPolicy for the jenkins-master and postfix pods. Allowed: DNS, the
+# internal networks below (all ports) and SSH to GitHub; all other egress is dropped.
+# Public HTTP(S) must go through the HTTP proxy (javaOpts / proxy.xml / extraEnv).
+networkPolicy:
+  enabled: true
+  egress:
+    # pods/services (10.42/10.43), HTTP proxy (10.50.4.89), EEA services (10.50.x,
+    # 192.168.x), SMTP relay ironports (10.92.27.x)
+    privateCIDRs:
+      - 10.0.0.0/8
+      - 172.16.0.0/12
+      - 192.168.0.0/16
+    # git over SSH (git@github.com, port 22): GitHub "git" ranges from
+    # https://api.github.com/meta (core ranges; use 0.0.0.0/0 if GitHub SSH breaks)
+    sshCIDRs:
+      - 140.82.112.0/20
+      - 143.55.64.0/20
+      - 185.199.108.0/22
+      - 192.30.252.0/22
+    # more NetworkPolicyEgressRule items, e.g. a public host that cannot use the proxy
+    extra: []

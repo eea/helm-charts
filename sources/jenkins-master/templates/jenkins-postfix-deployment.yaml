@@ -13,7 +13,19 @@ spec:
     metadata:
       labels:
         app: postfix
+        # lets the release NetworkPolicy select this pod too (not part of any Service selector)
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        component: postfix
     spec:
+      serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      hostNetwork: false
+      hostPID: false
+      hostIPC: false
+      # postfix's master process needs root (port 25, privilege separation), so no runAsNonRoot here
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: postfix
         image: {{ .Values.postfix.image }}
@@ -29,4 +41,4 @@ spec:
         - name: MTP_USER
           value: {{ .Values.postfix.environment.MTP_USER | quote }}
         - name: TZ
-          value: {{ .Values.postfix.environment.TZ | quote }}          
+          value: {{ .Values.postfix.environment.TZ | quote }}
