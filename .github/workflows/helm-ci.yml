@@ -1,0 +1,134 @@
+name: Helm chart validation
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'sources/**'
+      - '.github/workflows/helm-ci.yml'
+  workflow_dispatch:
+    inputs:
+      charts:
+        description: 'Space- or comma-separated chart names under sources/ to validate'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: helm-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Lint and validate charts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: 'v3.17.3'
+
+      - name: Verify toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          helm version --short
+          docker run --rm ghcr.io/yannh/kubeconform:v0.8.0 -v
+
+      - name: Detect changed charts
+        id: detect
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_CHARTS: ${{ inputs.charts }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            charts="$(printf '%s\n' "$INPUT_CHARTS" \
+              | tr ' ,' '\n' \
+              | awk 'NF && $0 !~ /\// && $0 != "." && $0 != ".." {print "sources/" $0}' \
+              | sort -u)"
+          else
+            charts="$(git diff --name-only "${BASE_SHA}...HEAD" -- 'sources/' \
+              | awk -F/ 'NF >= 3 && $1 == "sources" {print $1 "/" $2}' \
+              | sort -u)"
+          fi
+
+          valid_charts=""
+          while IFS= read -r dir; do
+            [[ -n "$dir" && -f "$dir/Chart.yaml" ]] || continue
+            valid_charts="${valid_charts}${dir}"$'\n'
+          done <<< "$charts"
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" && -z "$valid_charts" ]]; then
+            echo "::error::No valid chart directories matched input: ${INPUT_CHARTS}"
+            exit 1
+          fi
+
+          {
+            echo "charts<<EOF"
+            printf '%s' "$valid_charts"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Lint, template, and kubeconform changed charts
+        shell: bash
+        env:
+          CHARTS: ${{ steps.detect.outputs.charts }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${CHARTS//[$'\t\r\n ']/}" ]]; then
+            echo "No charts under sources/ changed in this pull request."
+            exit 0
+          fi
+
+          failed=0
+          rendered="$(mktemp)"
+          trap 'rm -f "$rendered"' EXIT
+
+          while IFS= read -r chart; do
+            [[ -n "$chart" ]] || continue
+            echo "::group::Validating ${chart}"
+
+            if grep -q '^dependencies:' "${chart}/Chart.yaml" && [[ -z "$(ls -A "${chart}/charts" 2>/dev/null)" ]]; then
+              if ! helm dependency build "${chart}"; then
+                echo "::error::helm dependency build failed for ${chart}"
+                failed=1
+                echo "::endgroup::"
+                continue
+              fi
+            fi
+
+            if ! helm lint "${chart}"; then
+              echo "::error::helm lint failed for ${chart}"
+              failed=1
+              echo "::endgroup::"
+              continue
+            fi
+
+            if ! helm template ci-release "${chart}" > "$rendered"; then
+              echo "::error::helm template failed for ${chart}"
+              failed=1
+              echo "::endgroup::"
+              continue
+            fi
+
+            if ! docker run --rm -i ghcr.io/yannh/kubeconform:v0.8.0 \
+              -strict -ignore-missing-schemas -summary < "$rendered"; then
+              echo "::error::kubeconform failed for ${chart}"
+              failed=1
+            fi
+
+            echo "::endgroup::"
+          done <<< "$CHARTS"
+
+          exit "$failed"
