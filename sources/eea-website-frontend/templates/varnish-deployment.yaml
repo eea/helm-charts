@@ -13,6 +13,11 @@ spec:
       component: varnish
   template:
     metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/varnish-configmap.yaml") . | sha256sum }}
+        {{- with .Values.varnish.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: varnish
@@ -34,9 +39,33 @@ spec:
         securityContext:
           {{- toYaml . | nindent 10 }}
         {{- end }}
+        {{- with .Values.varnish.command }}
+        command:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- if .Values.varnish.command }}
+        args:
+          - -F
+          - -f
+          - /etc/varnish/default.vcl
+          - -a
+          - http=:{{ .Values.varnish.port }},HTTP
+          - -a
+          - proxy=:{{ .Values.varnish.proxyPort | default 8443 }},PROXY
+          - -p
+          - feature=+http2
+          - -s
+          - malloc,{{ .Values.varnish.size | default ((.Values.varnish.environment).VARNISH_SIZE) | default "2G" }}
+          {{- range .Values.varnish.extraParams }}
+          - -p
+          - {{ . }}
+          {{- end }}
+        {{- end }}
         env:
         - name: TZ
           value: {{ .Values.timezone | quote }}
+        - name: TMPDIR
+          value: "/tmp"
         - name: VARNISH_BACKEND
           value: {{ .Values.varnish.backend | quote }}
         - name: VARNISH_BACKEND_PORT
@@ -61,15 +90,27 @@ spec:
           {{- toYaml .Values.varnish.startupProbe | nindent 10 }}
         {{- end }}
         volumeMounts:
-        - name: varnish-vsm
+        - name: varnish-vcl
+          mountPath: /etc/varnish/default.vcl
+          subPath: default.vcl
+          readOnly: true
+        - name: varnish-lib
           mountPath: /var/lib/varnish
+        - name: tmp
+          mountPath: /tmp
         resources:
           {{- toYaml .Values.varnish.resources | nindent 10 }}
       volumes:
-      - name: varnish-vsm
-        emptyDir:
-          medium: Memory
-          sizeLimit: 256Mi
+      - name: varnish-vcl
+        configMap:
+          name: {{ .Release.Name }}-varnish-config
+          items:
+          - key: default.vcl
+            path: default.vcl
+      - name: varnish-lib
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}
       {{- with .Values.varnish.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
