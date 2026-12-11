@@ -36,13 +36,13 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
+    {{- with .Values.networkPolicy.postgresEgressPeers }}
     - ports:
         - protocol: TCP
-          port: {{ .Values.backupCronJobs.port | default 5432 }}
-      {{- with .Values.networkPolicy.postgresEgressPeers }}
+          port: {{ $.Values.backupCronJobs.port | default 5432 | int }}
       to:
         {{- toYaml . | nindent 8 }}
-      {{- end }}
+    {{- end }}
     {{- with .Values.networkPolicy.additionalEgress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}

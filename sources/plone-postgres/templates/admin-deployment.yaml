@@ -1,5 +1,11 @@
 {{- if .Values.admin.enabled }}
 {{- $secretName := include "appl.backupSecretName" . }}
+{{- $hasManagedBackupSecret := and (not .Values.backupCronJobs.existingSecret) (not .Values.admin.existingSecret) }}
+{{- $extHost := "" }}
+{{- if .Values.postgresExternalService.enabled }}
+{{- $extHost = .Values.postgresExternalService.serviceName }}
+{{- end }}
+{{- $pgHost := $extHost | default .Values.admin.serviceName }}
 {{- $secretKeys := list "PGUSER" "PGPASSWORD" "POSTGRES_USER" "POSTGRES_PASSWORD" }}
 apiVersion: apps/v1
 kind: Deployment
@@ -16,11 +22,15 @@ spec:
       component: admin
   template:
     metadata:
+      {{- if or $hasManagedBackupSecret .Values.admin.podAnnotations }}
       annotations:
-        checksum/backup-secret: {{ include (print $.Template.BasePath "/env-secret.yaml") . | sha256sum }}
+        {{- if $hasManagedBackupSecret }}
+        checksum/backup-secret: {{ include (print $.Template.BasePath "/backup-secret.yaml") . | sha256sum }}
+        {{- end }}
         {{- with .Values.admin.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
+      {{- end }}
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: admin
@@ -44,11 +54,11 @@ spec:
         {{- end }}
         env:
         - name: POSTGRES_HOST
-          value: {{ .Values.admin.serviceName | quote }}
+          value: {{ $pgHost | quote }}
         - name: TZ
           value: {{ .Values.timezone | quote }}
         - name: PGHOST
-          value: {{ .Values.admin.serviceName | quote }}
+          value: {{ $pgHost | quote }}
         - name: PGUSER
           valueFrom:
             secretKeyRef:
@@ -59,7 +69,7 @@ spec:
             secretKeyRef:
               name: {{ $secretName }}
               key: PGPASSWORD
-        {{- if or .Values.admin.existingSecret (index (.Values.admin.environment | default dict) "POSTGRES_USER") }}
+        {{- if or .Values.backupCronJobs.existingSecret .Values.admin.existingSecret (index (.Values.admin.environment | default dict) "POSTGRES_USER") }}
         - name: POSTGRES_USER
           valueFrom:
             secretKeyRef:
@@ -67,7 +77,7 @@ spec:
               key: POSTGRES_USER
               optional: true
         {{- end }}
-        {{- if or .Values.admin.existingSecret (index (.Values.admin.environment | default dict) "POSTGRES_PASSWORD") }}
+        {{- if or .Values.backupCronJobs.existingSecret .Values.admin.existingSecret (index (.Values.admin.environment | default dict) "POSTGRES_PASSWORD") }}
         - name: POSTGRES_PASSWORD
           valueFrom:
             secretKeyRef:

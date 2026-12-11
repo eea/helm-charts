@@ -46,7 +46,7 @@ questions:
     label: "Super User password"
     default: "postgres"
     type: "password"
-    required: true
+    required: false
     group: "Database configuration"
   - variable: "postgres.env.Database.Name"
     label: "DB names"
@@ -65,7 +65,7 @@ questions:
     label: "PostgreSQL databases owner password"
     default: "zope"
     type: "password"
-    required: true
+    required: false
     group: "Database configuration"
   - variable: "datastorage.size"
     label: "Data volume size"
@@ -162,8 +162,8 @@ questions:
     group: "General"
     show_if: "postgres.exposeService.enabled=true && postgres.exposeService.type=LoadBalancer"
   - variable: "networkPolicy.enabled"
-    label: "Enable backup/admin NetworkPolicy"
-    description: "Deny ingress and restrict egress to DNS and PostgreSQL (port 5432)"
+    label: "Enable backup/admin and memcachedflush NetworkPolicies"
+    description: "Deny ingress and restrict egress for backup/admin (DNS and PostgreSQL) and memcachedflush (DNS and Memcached)"
     type: "boolean"
     required: true
     default: false

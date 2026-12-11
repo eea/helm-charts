@@ -9,17 +9,36 @@
 {{- if eq $enabledCount 0 }}
 {{- fail "backupCronJobs.enabled=true requires at least one enabled entry in backupCronJobs.jobs" }}
 {{- end }}
-{{- $pgHost := .Values.postgresExternalService.serviceName | default .Values.backupCronJobs.serviceName | default .Values.admin.serviceName | default .Values.postgres.serviceName | default "postgres" }}
+{{- $extHost := "" }}
+{{- if .Values.postgresExternalService.enabled }}
+{{- $extHost = .Values.postgresExternalService.serviceName }}
+{{- end }}
+{{- $pgHost := $extHost | default .Values.backupCronJobs.serviceName | default .Values.admin.serviceName | default .Values.postgres.serviceName | default "postgres" }}
 {{- $pgPort := .Values.backupCronJobs.port | default 5432 }}
 {{- $imageTag := .Values.backupCronJobs.tag | default .Values.admin.tag | default .Chart.AppVersion }}
 {{- $secretName := include "appl.backupSecretName" . }}
 {{- range $name, $job := .Values.backupCronJobs.jobs }}
 {{- if ne $job.enabled false }}
+{{- if not $job.schedule }}
+{{- fail (printf "backupCronJobs.jobs.%s requires a non-empty schedule" $name) }}
+{{- end }}
 {{- $db := $job.database | default $name }}
 {{- $out := $job.outputFile | default (printf "/backup/%s.gz" $db) }}
 {{- $rotate := true }}
 {{- if hasKey $job "rotate" }}
 {{- $rotate = $job.rotate }}
+{{- end }}
+{{- $successfulLimit := 1 }}
+{{- if hasKey $job "successfulJobsHistoryLimit" }}
+{{- $successfulLimit = $job.successfulJobsHistoryLimit }}
+{{- end }}
+{{- $failedLimit := 1 }}
+{{- if hasKey $job "failedJobsHistoryLimit" }}
+{{- $failedLimit = $job.failedJobsHistoryLimit }}
+{{- end }}
+{{- $backoffLimit := 1 }}
+{{- if hasKey $job "backoffLimit" }}
+{{- $backoffLimit = $job.backoffLimit }}
 {{- end }}
 ---
 apiVersion: batch/v1
@@ -33,14 +52,14 @@ metadata:
 spec:
   schedule: {{ $job.schedule | quote }}
   concurrencyPolicy: {{ $job.concurrencyPolicy | default "Forbid" }}
-  successfulJobsHistoryLimit: {{ $job.successfulJobsHistoryLimit | default 1 }}
-  failedJobsHistoryLimit: {{ $job.failedJobsHistoryLimit | default 1 }}
+  successfulJobsHistoryLimit: {{ $successfulLimit }}
+  failedJobsHistoryLimit: {{ $failedLimit }}
   jobTemplate:
     spec:
       {{- if $job.activeDeadlineSeconds }}
       activeDeadlineSeconds: {{ $job.activeDeadlineSeconds }}
       {{- end }}
-      backoffLimit: {{ default 1 $job.backoffLimit }}
+      backoffLimit: {{ $backoffLimit }}
       template:
         metadata:
           {{- with $root.Values.backupCronJobs.podAnnotations }}

@@ -16,11 +16,15 @@ spec:
       component: postgres
   template:
     metadata:
+      {{- if or (not .Values.postgres.existingSecret) .Values.postgres.podAnnotations }}
       annotations:
-        checksum/postgres-secret: {{ include (print $.Template.BasePath "/env-secret.yaml") . | sha256sum }}
+        {{- if not .Values.postgres.existingSecret }}
+        checksum/postgres-secret: {{ include (print $.Template.BasePath "/postgres-secret.yaml") . | sha256sum }}
+        {{- end }}
         {{- with .Values.postgres.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
+      {{- end }}
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: postgres
@@ -74,7 +78,7 @@ spec:
               name: {{ $secretName }}
               key: POSTGRES_DBPASS
         - name: POSTGRES_CONFIG
-          value: {{ .Values.postgres.env.Configuration | quote }}
+          value: {{ .Values.postgres.env.Configuration | default "" | quote }}
         - name: POSTGRES_CRONS
           value: {{ .Values.postgres.env.Crons | default "" | quote }}
         - name: POSTGRES_REPLICATION_NETWORK
@@ -104,15 +108,15 @@ spec:
         {{- end }}
         resources:
           {{- toYaml .Values.postgres.resources | nindent 10 }}
-      {{- with .Values.postgres.nodeSelector }}
+      {{- with (.Values.postgres.nodeSelector | default .Values.nodeSelector) }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.postgres.affinity }}
+      {{- with (.Values.postgres.affinity | default .Values.affinity) }}
       affinity:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.postgres.tolerations }}
+      {{- with (.Values.postgres.tolerations | default .Values.tolerations) }}
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -120,8 +124,6 @@ spec:
   volumeClaimTemplates:
   - metadata:
       name: psqldata
-      annotations:
-        helm.sh/resource-policy: keep
     spec:
       accessModes:
       - ReadWriteOnce
@@ -134,8 +136,6 @@ spec:
   {{- if .Values.backupstorage.enabled }}
   - metadata:
       name: psqldata-backup
-      annotations:
-        helm.sh/resource-policy: keep
     spec:
       accessModes:
       - ReadWriteOnce
@@ -149,8 +149,6 @@ spec:
   {{- if .Values.archivestorage.enabled }}
   - metadata:
       name: psqldata-archive
-      annotations:
-        helm.sh/resource-policy: keep
     spec:
       accessModes:
       - ReadWriteOnce
