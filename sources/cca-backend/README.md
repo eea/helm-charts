@@ -10,6 +10,9 @@ and the broken-links cron job.
 Sensitive values are intentionally left empty in `values.yaml`.
 ## Releases
 
+### Version 0.20.6 - 11 December 2026
+- remove the import and sources PVCs. Both created a claim that no volume or volumeMount ever referenced, so enabling them produced a volume attached to nothing - cca-backend-import sat empty in production and was recreated by every upgrade because the deployed values still enabled it. Upgrading past this version lets Helm delete the orphaned claim (no keep annotation, nothing mounted it) [Tiberiu Ichim - [`efb666b59`](https://github.com/eea/helm-charts/commit/efb666b596233164a23ecb9e70ad84ac466e1276)]
+
 ### Version 0.20.5 - 11 December 2026
 - questions.yaml: label every plaintext credential field with where the value really comes from and what happens if you type one. commonEnv.MARINE_PASS / TRANSLATION_AUTH_TOKEN / SENTRY_DSN / PLONE_REGISTRY_YAML_CONTENT are supplied by cca-backend-secrets via envFrom, and a value typed here emits a plain env var that beats envFrom in Kubernetes - silently overriding the Secret. POSTGRES_PASSWORD and detectBrokenLinks.authToken are ignored outright while their existingSecret is set. No chart behaviour changed [Tiberiu Ichim - [`01d384c88`](https://github.com/eea/helm-charts/commit/01d384c88e8bc35f13bd9718c61c11fc69f4d60b)]
 
