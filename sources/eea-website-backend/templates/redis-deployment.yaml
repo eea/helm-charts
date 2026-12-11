@@ -28,6 +28,32 @@ spec:
       securityContext:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- if and .Values.redis.persistence.enabled .Values.redis.fixDataOwnership }}
+      initContainers:
+      # Redis used to run as root, so files on an existing PVC are root-owned.
+      # Hand them to the non-root user once; only needs CAP_CHOWN, and a failure
+      # (e.g. EFS access points, which already map ownership) is not fatal.
+      - name: fix-data-ownership
+        image: "{{ .Values.redis.image.repository }}:{{ .Values.redis.image.tag }}"
+        imagePullPolicy: {{ .Values.redis.image.pullPolicy }}
+        command:
+          - sh
+          - -c
+          - find /data ! -user {{ .Values.redis.securityContext.runAsUser }} -exec chown {{ .Values.redis.securityContext.runAsUser }}:{{ .Values.redis.securityContext.runAsGroup }} {} + || echo "WARNING: could not chown /data, continuing"
+        securityContext:
+          runAsUser: 0
+          runAsNonRoot: false
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
+            add:
+              - CHOWN
+        volumeMounts:
+        - name: redis-data
+          mountPath: /data
+      {{- end }}
       containers:
       - name: redis
         image: "{{ .Values.redis.image.repository }}:{{ .Values.redis.image.tag }}"

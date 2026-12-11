@@ -17,7 +17,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/env-secret: {{ include (print $.Template.BasePath "/env-secret.yaml") . | sha256sum }}
+        checksum/env-secret: {{ include "appl.dataChecksum" (dict "root" $ "file" "/env-secret.yaml") }}
         {{- with .Values.debug.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -37,8 +37,8 @@ spec:
       {{- end }}
       containers:
       - name: debug
-        image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
-        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        image: "{{ .Values.debug.image.repository | default .Values.image.repository }}:{{ .Values.debug.image.tag | default .Values.image.tag | default .Chart.AppVersion }}"
+        imagePullPolicy: {{ .Values.debug.image.pullPolicy | default .Values.image.pullPolicy }}
         {{- with .Values.debug.securityContext }}
         securityContext:
           {{- toYaml . | nindent 10 }}
