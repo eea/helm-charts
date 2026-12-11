@@ -17,6 +17,11 @@ dockerhub:
 
 docker:
   image: "docker:28.1.1-dind-alpine3.21"
+  # Mount the node's /sys/fs/cgroup into the dind container (hostPath, Bidirectional).
+  # Not needed on cgroup v2 nodes: dind gets its own cgroup namespace and nested
+  # containers are limited inside the pod's cgroup. Kept only as a fallback for
+  # cgroup v1 nodes; the hostPath is a path to the node, leave it off.
+  hostCgroupMount: false
   resources:
     requests:
       memory: "3Gi"
@@ -39,11 +44,14 @@ timezone: "Europe/Copenhagen"
 #    (10.42.0.0/16,10.43.0.0/16 are the Rancher/RKE2 defaults, adjust to the cluster)
 #  - the short container names that test containers use to reach each other
 #    (e.g. --link ...:plone, http://backend:8080); short names cannot be wildcarded
+#  - 0.0.0.0: Volto's dev server announces API_PATH http://0.0.0.0:3000, so Cypress
+#    sends the browser's API calls to it; through the proxy they get 403 and the
+#    Cypress run hangs until the job's timeout
 # CIDR ranges are dropped from the Java/maven nonProxyHosts list (not supported there).
 proxy:
   httpProxy: ""
   httpsProxy: ""
-  noProxy: "localhost,127.0.0.1,.svc,.cluster.local,172.16.0.0/12,10.42.0.0/16,10.43.0.0/16,plone,backend,frontend"
+  noProxy: "localhost,127.0.0.1,0.0.0.0,.svc,.cluster.local,172.16.0.0/12,10.42.0.0/16,10.43.0.0/16,plone,backend,frontend"
   # Transparent proxy sidecar (jenkins-slave-dind 29.6-1258-1 or newer), on when a proxy is set:
   # TCP 80/443 from the dind docker networks (docker build RUN steps, docker run containers,
   # buildx builders) to public addresses is redirected with iptables and sent through the proxy
@@ -68,6 +76,8 @@ extraEnv: []
 #    value: bar
 
 labels: "docker docker-host"
+# Prefix for the agent names in Jenkins (default: the node name), e.g. "test-"
+agentNamePrefix: ""
 executors: "5"
 opts: ""
 retry: "100"
@@ -79,3 +89,40 @@ resources:
   limits:
     memory: "5Gi"
 storageClass: ""
+
+# Nodes the agent DaemonSet runs on (default: every schedulable node)
+nodeSelector: {}
+affinity: {}
+tolerations: []
+
+# ---------------------------------------------------------------------------
+# Security hardening
+# ---------------------------------------------------------------------------
+
+# Dedicated service account; no API token is mounted in the agent pods.
+serviceAccount:
+  create: true
+  name: ""
+
+# Egress NetworkPolicy for the agent pods (and the dind containers inside them,
+# whose traffic leaves with the pod address). Allowed: DNS, the internal networks
+# below (all ports) and SSH to GitHub; all other egress is dropped. Public HTTP(S)
+# must go through the proxy (proxy.httpProxy / proxy.httpsProxy).
+networkPolicy:
+  enabled: true
+  egress:
+    # pods/services (10.42/10.43, jenkins-master), HTTP proxy (10.50.4.89),
+    # EEA services and registry mirror (10.50.x), other internal hosts
+    privateCIDRs:
+      - 10.0.0.0/8
+      - 172.16.0.0/12
+      - 192.168.0.0/16
+    # git over SSH (git@github.com, port 22): GitHub "git" ranges from
+    # https://api.github.com/meta (core ranges; use 0.0.0.0/0 if GitHub SSH breaks)
+    sshCIDRs:
+      - 140.82.112.0/20
+      - 143.55.64.0/20
+      - 185.199.108.0/22
+      - 192.30.252.0/22
+    # more NetworkPolicyEgressRule items, e.g. a public host that cannot use the proxy
+    extra: []

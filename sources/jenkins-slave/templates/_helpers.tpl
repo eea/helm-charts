@@ -55,7 +55,7 @@ Create the name of the service account to use
 */}}
 {{- define "appl.serviceAccountName" -}}
 {{- if .Values.serviceAccount.create }}
-{{- default (include "appl.fullname" .) .Values.serviceAccount.name }}
+{{- default .Release.Name .Values.serviceAccount.name }}
 {{- else }}
 {{- default "default" .Values.serviceAccount.name }}
 {{- end }}
