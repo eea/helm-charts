@@ -601,6 +601,9 @@ Notes:
 
 ## Releases
 
+### Version 0.51.21 - 11 December 2026
+- Hotfix for 0.51.20: plugins-init init containers fail when running as uid 999 because cp -a tries to preserve timestamps on the root-owned emptyDir top dir (EPERM). The plugin children are now copied without touching the directory attributes. [Silviu Panaite - [`7c4f8e4a2`](https://github.com/eea/helm-charts/commit/7c4f8e4a231757e6f95af3cb4f678b69d72cf03d)]
+
 ### Version 0.51.20 - 11 December 2026
 - Pod-security Tier 2/3: read-only root filesystem for drawio and mysqlbackup (runtime dirs as emptyDir); pod-level identity (runAsNonRoot/runAsUser/runAsGroup) for redmine web, jobs, solidqueue and the migrate job; plugins-init init containers now run as redmine (999) instead of root; explicit 443 egress destinations instead of 0.0.0.0/0 - 10.50.7.31 (EEA LLM gateway) plus the Azure AzureActiveDirectory service-tag ranges for Entra ID (SSO login + user/group sync); jobs keep 993 (IMAPS) with the destination to pin when the mail fetcher is configured. [Silviu Panaite - [`1df0850e6`](https://github.com/eea/helm-charts/commit/1df0850e6438cae942081c49f0407cba249181ed)]
 
