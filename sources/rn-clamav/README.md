@@ -11,8 +11,10 @@ Clamav scanner for Reportek.
 - `extraClamdConf` / `extraFreshclamConf` - Extra directives appended to `clamd.conf` / `freshclam.conf`.
 - `storage` - Size of the persistent volume claim.
 - `storageName` - Name of the persistent volume claim.
-- `podSecurityContext` / `securityContext` - The image's `/init` has to start as root (it creates `/run/clamav` and chowns the signature volume), then runs freshclam and clamd as `clamav` (uid 100, gid 101; clamd via `User clamav` in `clamd.conf`). The default keeps only CHOWN, FOWNER, SETUID and SETGID, with RuntimeDefault seccomp and no privilege escalation.
-- `networkPolicy.enabled` - Enable network policy. Defaults to true: ingress on 3310 from the release namespace; egress to DNS and to public HTTPS (signature updates).
+- `podSecurityContext` / `securityContext` - freshclam and clamd run as the image's `clamav` user (uid 100, gid 101), started by the chart instead of the image's root-only `/init`. Defaults: runAsNonRoot, RuntimeDefault seccomp, no privilege escalation, all capabilities dropped, read-only root filesystem (sockets, pid and scan temp files in a `/tmp` emptyDir, signatures on the volume). fsGroup 101 makes the signature volume writable.
+- `tmpSizeLimit` - Size limit of the `/tmp` emptyDir, where clamd writes the files it scans. Defaults to "" (no limit).
+- `networkPolicy.enabled` - Enable network policy. Defaults to true: ingress on 3310 only from `networkPolicy.allowedComponents`; egress to DNS and to public HTTPS (signature updates).
+- `networkPolicy.allowedComponents` - Components (`app.kubernetes.io/component`) of the pods of the same release allowed in on 3310. Defaults to [] (no one): the parent chart sets it.
 - `networkPolicy.nodeCidr` - Extra CIDR allowed in on 3310. Defaults to empty.
 - `networkPolicy.additionalIngress` / `networkPolicy.additionalEgress` - Extra rules. Default [].
 - `networkPolicy.spec` - Other NetworkPolicy spec keys; `podSelector`, `policyTypes`, `ingress` and `egress` are rejected. Defaults to {}.
