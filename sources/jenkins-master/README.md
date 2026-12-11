@@ -1,5 +1,8 @@
 # Releases
 
+### Version 0.45.0 - 11 December 2026
+- Automated release of [eeacms/jenkins-master:2.594-1](https://github.com/eea/eea.docker.jenkins.master/releases) [EEA Jenkins - [`fafaf5554`](https://github.com/eea/helm-charts/commit/fafaf55546dced3a0a3276139ac118158771239d)]
+
 ### Version 0.44.0 - 11 December 2026
 - Add hardening [valentinab25 - [`37bc60333`](https://github.com/eea/helm-charts/commit/37bc6033358ead3cb48a33e3ab36917c03dade76)]
 
