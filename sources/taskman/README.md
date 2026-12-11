@@ -538,6 +538,9 @@ grunt
 
 ## Releases
 
+### Version 0.51.12 - 11 December 2026
+- redmine default image 6.1.7-1.2 -> 6.1.7-1.3 (multi-stage build, build toolchain purged; trivy C+H 232 -> 183, 0 regressions; pro plugins baked at build time; runtime-verified on 02pre rev 222) [Silviu Panaite - [`21cc0a177`](https://github.com/eea/helm-charts/commit/21cc0a17763d9c8a7e78d106c325b3ff8844b4d8)]
+
 ### Version 0.51.11 - 11 December 2026
 - security posture: bake desired image defaults (redmine 6.1.7-1.2), memcached 1.6.31-alpine -> 1.6.46-alpine (trivy 0C/0H, was 2C/21H), drawio switched to upstream jgraph/drawio:32.8.3 (trivy 0C/0H, was 0C/19H; identical runtime user 1001/999, verified drop-in on 02pre) [Silviu Panaite - [`0be6698c4`](https://github.com/eea/helm-charts/commit/0be6698c4c0cf33bb1c55c7c3e639b669a9282ed)]
 
