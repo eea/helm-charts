@@ -538,6 +538,9 @@ grunt
 
 ## Releases
 
+### Version 0.51.13 - 11 December 2026
+- docs: correct 0.51.12 changelog (image 6.1.7-1.3 bakes the same plugin set as 6.1.7-1.2; pro plugins are served from the plugins PVC, not from the image) [Silviu Panaite - [`0c04435e7`](https://github.com/eea/helm-charts/commit/0c04435e7e0493eaa3b920195bbe3255bc610345)]
+
 ### Version 0.51.12 - 11 December 2026
 - redmine default image 6.1.7-1.2 -> 6.1.7-1.3 (multi-stage build, build toolchain purged; trivy C+H 232 -> 183, 0 regressions; baked plugin set unchanged from 6.1.7-1.2 — pro plugins continue to be served from the plugins PVC; runtime-verified on 02pre rev 222) [Silviu Panaite - [`21cc0a177`](https://github.com/eea/helm-charts/commit/21cc0a17763d9c8a7e78d106c325b3ff8844b4d8)]
 
