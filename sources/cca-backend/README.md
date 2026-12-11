@@ -10,6 +10,9 @@ and the broken-links cron job.
 Sensitive values are intentionally left empty in `values.yaml`.
 ## Releases
 
+### Version 0.20.3 - 11 December 2026
+- postfix subchart 3.3.2 (adds an enabled gate). postfix hardened as far as it can go while staying root: drop ALL plus the seven capabilities postfix needs, allowPrivilegeEscalation false, RuntimeDefault seccomp - verified end-to-end (message goes pickup -> queue -> qmgr -> smtp). Retire the mail path with postfix.enabled=false [Tiberiu Ichim - [`be5326816`](https://github.com/eea/helm-charts/commit/be532681646db42141907062c3338dea7a3146b9)]
+
 ### Version 0.20.2 - 11 December 2026
 - memcachedflush cron disabled by default: this namespace runs two crons flushing the same cache (ours and database-memcachedflush from the plone-postgres release) and nothing in the Plone stack is configured to use memcached. questions.yaml: the duplicate broken-links question is gone, its default is now false, and an Upgrade / hardening group covers the three keys that need a decision on upgrade [Tiberiu Ichim - [`f1480b892`](https://github.com/eea/helm-charts/commit/f1480b892e4f591c6c070ea54199e66f384dc8e5)]
 
