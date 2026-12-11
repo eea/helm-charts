@@ -111,6 +111,9 @@ backupstorage:
   size: 10G
 
 memcached:
+  # the template defaults this to "memcached"; declared here so the catalog form
+  # and values.yaml agree (memcached.serviceName is a question).
+  serviceName: memcached
   enabled: true
   securityContext: {}
   resources:
