@@ -1026,6 +1026,39 @@ entrasync:
   environment: {}
 
 postfix:
+  # postfix 3.3.2 gates every template on this flag, so the mail path can be
+  # retired from values (`postfix.enabled=false`) instead of by editing the
+  # chart. Left true deliberately - deleting a workload is not the chart's
+  # decision to make - but the evidence for retiring it is: 0 connections to
+  # this service in 72 h; no SMTP setting anywhere in the stack, so Plone uses
+  # its default localhost:25 and finds nothing listening inside its own pod;
+  # relayhost empty; outbound tcp/25 blocked. Nothing can send mail through
+  # this today.
+  enabled: true
+  # Postfix's master genuinely has to stay root: it binds 25, chroots into the
+  # spool, and drops to postfix/mail for its children. What can be taken away
+  # is the capability set. Measured end-to-end against eeacms/postfix:3.5-1.2
+  # with drop ALL plus the seven below: a message still goes pickup -> queue
+  # -> qmgr -> smtp (bounced only because the test domain does not resolve)
+  # and a local delivery reports status=sent. Adding no-new-privileges - the
+  # allowPrivilegeEscalation:false equivalent - changed nothing, so the setgid
+  # postdrop path survives too.
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+      add:
+        - NET_BIND_SERVICE
+        - SETUID
+        - SETGID
+        - SYS_CHROOT
+        - CHOWN
+        - FOWNER
+        - DAC_OVERRIDE
   fullnameOverride: ""
   dryrun: false
   serverName: climate-adapt.eea.europa.eu
