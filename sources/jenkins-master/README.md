@@ -1,5 +1,8 @@
 # Releases
 
+### Version 0.44.0 - 11 December 2026
+- Add hardening [valentinab25 - [`37bc60333`](https://github.com/eea/helm-charts/commit/37bc6033358ead3cb48a33e3ab36917c03dade76)]
+
 ### Version 0.43.1 - 09 December 2026
 - add public url list, add default whitelist [valentinab25 - [`989c027e1`](https://github.com/eea/helm-charts/commit/989c027e18ee274464975f0aebf46e9a6003032d)]
 
