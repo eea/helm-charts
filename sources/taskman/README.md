@@ -601,6 +601,9 @@ Notes:
 
 ## Releases
 
+### Version 0.51.17 - 11 December 2026
+- fix: subPath file mounts fail over the image's configuration.yml symlink (runc: not a directory) - the configuration-seed init container now copies the ConfigMap file to /var/local/redmine/configuration.yml (the existing redmine-local emptyDir the symlink points to); no file mounts in the main containers [Silviu Panaite - [`bc74ba5cd`](https://github.com/eea/helm-charts/commit/bc74ba5cd7537551cc0d0f57d720f71317f8ce05)]
+
 ### Version 0.51.16 - 11 December 2026
 - fix: ConfigMap volumes are mounted read-only, so the entrypoint's in-place SMTP rewrite of configuration.yml crashed (Read-only file system) - a configuration-seed init container now copies the ConfigMap file into an emptyDir and the emptyDir file is mounted at /usr/src/redmine/config/configuration.yml in the web and jobs workloads [Silviu Panaite - [`395c46108`](https://github.com/eea/helm-charts/commit/395c461081482619a77d517dd9e0025789a07a6b)]
 
