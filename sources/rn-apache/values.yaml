@@ -89,9 +89,10 @@ networkPolicy:
   # implementations (NetworkPolicy peers, ex: a namespaceSelector for their
   # namespace). Empty: no one; the parent chart sets it.
   ingressFrom: []
-  # -- Address ranges excluded from the HTTPS egress rule: the cluster's pod
-  # and service networks (RKE2 defaults) and link-local addresses (the cloud
-  # metadata endpoint)
+  # -- Address ranges excluded from the HTTPS egress rule and from every
+  # 0.0.0.0/0 ipBlock in additionalEgress: the cluster's pod and service
+  # networks (RKE2 defaults) and link-local addresses (the cloud metadata
+  # endpoint). global.clusterCidrs, when the parent chart sets it, wins.
   clusterCidrs:
     - 10.42.0.0/16
     - 10.43.0.0/16
