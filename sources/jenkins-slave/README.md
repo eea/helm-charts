@@ -1,5 +1,8 @@
 # Releases
 
+### Version 0.10.0 - 11 December 2026
+- add hardening [valentinab25 - [`c5aab4b1c`](https://github.com/eea/helm-charts/commit/c5aab4b1c8a2d798329af1e72c43224d5df71552)]
+
 ### Version 0.9.0 - 09 December 2026
 - Add transparent proxy configuration [valentinab25 - [`746db397d`](https://github.com/eea/helm-charts/commit/746db397dec0eb71d39d78cd3147f64f73638f7c)]
 
