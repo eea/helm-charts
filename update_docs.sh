@@ -24,7 +24,8 @@ fi
 
 echo "Starting update on chart $chart"
 
-git pull
+# --autostash: keeps the script working with a dirty worktree and pull.rebase=true
+git pull --rebase --autostash
 
 
 echo "Starting release on $chart"

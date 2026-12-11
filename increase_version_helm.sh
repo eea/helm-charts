@@ -68,7 +68,10 @@ export HELM_UPGRADE_MESSAGE
 
 readme_link=""
 
-git pull
+# --autostash: the chart changes are intentionally left uncommitted at this point,
+# so a plain `git pull` fails when pull.rebase=true ("cannot pull with rebase:
+# You have unstaged changes").
+git pull --rebase --autostash
 
 helm lint .
 
