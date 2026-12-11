@@ -33,6 +33,9 @@ then bumps `appVersion` and releases through `release.sh`.
 
 ## Releases
 
+### Version 0.100.1 - 11 December 2026
+- questions.yaml: label the credential fields. ONYX_API_KEY and ragFactsCheck LLM_API_KEY are supplied by cca-frontend-volto-secrets / cca-frontend-rag-secrets via envFrom, and a value typed into the form emits a plain env var that beats envFrom in Kubernetes - silently overriding the Secret. The DSN and API-key fields that no Secret supplies now say so, and warn that anything typed lands in the release values and in every past revision. No chart behaviour changed [Tiberiu Ichim - [`90cab8669`](https://github.com/eea/helm-charts/commit/90cab8669e1e717dc95bd71f55b43a2a825a623c)]
+
 ### Version 0.100.0 - 11 December 2026
 - varnish runs non-root (uid 1000) with a read-only root: VCL rendered by the chart into a ConfigMap, varnishd started directly instead of the image entrypoint, /var/lib/varnish as disk-backed emptyDir. Rendered VCL verified byte-identical to production's effective VCL [Tiberiu Ichim - [`0ed7d64fb`](https://github.com/eea/helm-charts/commit/0ed7d64fbd6082579793c55a97880b767f1dd84d)]
 
