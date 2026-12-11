@@ -33,6 +33,9 @@ then bumps `appVersion` and releases through `release.sh`.
 
 ## Releases
 
+### Version 0.99.0 - 11 December 2026
+- pod hardening: nginx moved to containerPort 8080 with a chart-owned nginx.conf (pid/temp paths off the read-only root), non-root + read-only root for nginx (uid 101), Volto (uid 1000, image entrypoint bypassed because gosu needs root) and rag-facts-check (uid 1000), automountServiceAccountToken false everywhere, plone-varnish pinned by digest (varnishd 9.1.0), probes added to nginx [Tiberiu Ichim - [`8659e028e`](https://github.com/eea/helm-charts/commit/8659e028e9f29dc001a10bb6ca9f403ae3729a43)]
+
 ### Version 0.97.1 - 9 December 2026
 - make the nginx image tag a values field so it can be pinned without a chart release [Tiberiu Ichim - [`174a7b0a0`](https://github.com/eea/helm-charts/commit/174a7b0a07ad87fd150a5cec4cf9c4d640f21fd8)]
 
