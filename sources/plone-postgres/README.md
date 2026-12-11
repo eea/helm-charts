@@ -4,6 +4,9 @@ Postgres for plone Apps.
 
 ## Releases
 
+### Version 1.2.2 - 11 December 2026
+- questions.yaml only, no template changed. The image.tag enum did not offer 17.5-1, so an upgrade form could not represent what a live release actually runs and an empty value falls back to appVersion (14.25-3) - a silent major downgrade onto an existing data directory, which postgres refuses to open. Added 17.5-1 and 17.11-1, documented the fallback and the downgrade hazard, fixed two show_if conditions written without =true, declared memcached.serviceName in values.yaml so the form and values agree. Note: 1.2.1 was republished with this content by mistake (the shell release script did not bump); 1.2.2 is the first artifact carrying it [Tiberiu Ichim - [`009665f45`](https://github.com/eea/helm-charts/commit/009665f45a3f22991960b782cce48020a285cd9d)]
+
 ### Version 1.2.1 - 26 November 2026
 - Use correct version [valentinab25 - [`e7e973ff9`](https://github.com/eea/helm-charts/commit/e7e973ff945a5a8a84666a7643662559863d405b)]
 
@@ -79,4 +82,3 @@ Postgres for plone Apps.
 
 ### Version 1.0.0
 - First production release of sqlservice.
-
