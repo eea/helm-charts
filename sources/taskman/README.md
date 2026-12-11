@@ -601,6 +601,9 @@ Notes:
 
 ## Releases
 
+### Version 0.51.20 - 11 December 2026
+- Pod-security Tier 2/3: read-only root filesystem for drawio and mysqlbackup (runtime dirs as emptyDir); pod-level identity (runAsNonRoot/runAsUser/runAsGroup) for redmine web, jobs, solidqueue and the migrate job; plugins-init init containers now run as redmine (999) instead of root; explicit 443 egress destinations instead of 0.0.0.0/0 - 10.50.7.31 (EEA LLM gateway) plus the Azure AzureActiveDirectory service-tag ranges for Entra ID (SSO login + user/group sync); jobs keep 993 (IMAPS) with the destination to pin when the mail fetcher is configured. [Silviu Panaite - [`1df0850e6`](https://github.com/eea/helm-charts/commit/1df0850e6438cae942081c49f0407cba249181ed)]
+
 ### Version 0.51.19 - 11 December 2026
 - postfix subchart 3.2.0 -> 3.3.2 (3.3.1: automountServiceAccountToken=false on the postfix pod - the 0.51.18 attempt at this was clobbered by 'helm dependencies update' in the release script; 3.3.2: mailtrap service split + enabled gate, defaults keep current behavior) [Silviu Panaite - [`f7b5d2615`](https://github.com/eea/helm-charts/commit/f7b5d26153929201c1ba66b9cca1ba9ae4c86f2e)]
 
