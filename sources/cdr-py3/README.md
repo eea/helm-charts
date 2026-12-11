@@ -167,6 +167,9 @@ between the two files.
 
 ## Releases
 
+### Version 1.1.1 - 11 December 2026
+- Automated release of [eeacms/reportek-cdr:6.3-15](https://github.com/eea/eea.docker.reportek.cdr-instance/releases) [EEA Jenkins - [`7e25563b9`](https://github.com/eea/helm-charts/commit/7e25563b999db86ae4b0ba6c3440a429b67f14d3)]
+
 ### Version 1.1.0 - 11 December 2026
 - Hardening: ingress only from the pods that need it (subcharts get allowedComponents/ingressFrom), egress limited with global.clusterCidrs excluded, DNS to any kube-system pod, RabbitMQ by namespace (instance.networkPolicy.rabbitmq.namespace), zeopack cron with its own policy and read-only root, runAsNonRoot and read-only root for memcached/valkey/webforms (nginx 1.31.11, uid 101), no root init container, instance.env.sessionSecret required, Graylog and defaultNetworkPolicyDeny removed, subcharts rn-zeoserver 0.3.3, rn-varnish 0.10.3, rn-local-converters 0.1.17, rn-clamav 1.0.3 [Olimpiu Rob - [`eda90849b`](https://github.com/eea/helm-charts/commit/eda90849bd6f07f1e369afc603e1041e071600ea)]
 
