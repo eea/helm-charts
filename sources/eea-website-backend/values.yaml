@@ -1,11 +1,15 @@
-
-
 image:
   repository: eeacms/eea-website-backend
   pullPolicy: Always
   tag: ""
 
 imagePullSecrets: []
+
+existingSecret: ""
+secretEnvKeys:
+  - SENTRY_DSN
+  - PLONE_REGISTRY_YAML_CONTENT
+  - LLM_API_KEY
 
 nameOverride: ""
 fullnameOverride: ""
@@ -16,6 +20,16 @@ serviceAccount:
   name: ""
 
 timezone: Europe/Copenhagen
+
+networkPolicy:
+  enabled: false
+  ingressPeers: []
+  varnishAllowedPeers: []
+  postgresPort: 5432
+  graylogPort: 12201
+  externalPorts:
+    - 443
+  additionalEgress: []
 
 links:
   database: postgres-postgres.database
@@ -43,15 +57,28 @@ plone:
     maxReplicas: 9
     targetMemoryUtilizationPercentage: 60
   replicaCount: 1
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   resources:
     limits:
       memory: 2Gi
     requests:
       memory: 1Gi
-  # Spread Plone replicas evenly across Kubernetes nodes so that a single
-  # node failure cannot take down all backend pods. ScheduleAnyway is
-  # best-effort: replicas are spread when possible but pods are never left
-  # Pending, even on single-node or non-EKS clusters.
   topologySpreadConstraints:
     enabled: true
     maxSkew: 1
@@ -107,6 +134,38 @@ varnish:
   serviceName: backend-varnish
   backend: "backend-plone"
   port: 8080
+  podAnnotations: {}
+  command:
+    - /usr/sbin/varnishd
+  proxyPort: 8443
+  size: ""
+  extraParams:
+    - ban_any_variant=100
+    - thread_pools=8
+    - thread_pool_timeout=120
+    - thread_pool_add_delay=0.002
+    - ban_lurker_sleep=0.1
+    - send_timeout=3600
+    - connect_timeout=2s
+    - first_byte_timeout=300s
+    - between_bytes_timeout=60s
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   resources:
     limits:
       memory: 3Gi
@@ -143,12 +202,17 @@ varnish:
     failureThreshold: 12
     successThreshold: 1
 
-
 debug:
   serviceType: ClusterIP
   serviceName: backend-debug
   port: 8080
-  enabled: true
+  enabled: false
+  # Defaults to the application image. Set e.g. repository:
+  # eeacms/eea-website-backend-devel (with a pinned tag) for a dev toolbox.
+  image:
+    repository: ""
+    tag: ""
+    pullPolicy: ""
   resources:
     limits:
       memory: 4Gi
@@ -158,10 +222,25 @@ debug:
   tolerations: []
   affinity: {}
   podAnnotations: {}
-  podSecurityContext: {}
-  securityContext: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    allowPrivilegeEscalation: false
+    # Writable so the debug pod can install packages and edit code.
+    readOnlyRootFilesystem: false
+    capabilities:
+      drop:
+        - ALL
   environment: {}
-
 
 postfix:
   fullnameOverride: ''
@@ -172,17 +251,19 @@ postfix:
   mtpRelay: ''
   mtpUser: ''
   serviceName: 'postfix'
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
   mailtrap:
     httpenabled: true
     serviceType: ClusterIP
     ingress:
-      enabled: true
+      enabled: false
       hostname: mailtrap-demo-www.01dev.eea.europa.eu
       annotations:
         cert-manager.io/cluster-issuer: 01dev-eea-letsencrypt
       certificate: mailtrap-demo-www.01dev.eea.europa.eu-tls
 
-# Cron jobs configuration
 cronjobs:
   zodbpack:
     enabled: true
@@ -215,13 +296,11 @@ cronjobs:
         cpu: 1
         memory: 2Gi
 
-# Memcached configuration (external dependency)
 memcached:
   external: true
   host: memcached
   port: 11211
 
-# Redis configuration
 redis:
   enabled: true
   serviceType: ClusterIP
@@ -232,6 +311,44 @@ redis:
     repository: redis
     tag: "7.4.7-alpine"
     pullPolicy: IfNotPresent
+  # Chown existing /data files (written by the old root Redis) to the non-root
+  # user before start. Safe to turn off once all environments have migrated.
+  fixDataOwnership: true
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 1000
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  livenessProbe:
+    exec:
+      command:
+        - redis-cli
+        - ping
+    initialDelaySeconds: 15
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 5
+  readinessProbe:
+    exec:
+      command:
+        - redis-cli
+        - ping
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 5
   resources:
     limits:
       memory: 1Gi
@@ -248,40 +365,81 @@ redis:
   environment: {}
 
 nginx:
+  podAnnotations: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 101
+    runAsGroup: 101
+    fsGroup: 101
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 101
+    runAsGroup: 101
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  livenessProbe:
+    tcpSocket:
+      port: 8080
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    timeoutSeconds: 3
+    failureThreshold: 5
+  readinessProbe:
+    tcpSocket:
+      port: 8080
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
   conf: |-
-    # Trust only your VPC/ELB subnets (example 10.120.0.0/16). Avoid 0.0.0.0/0 in prod.
     set_real_ip_from 10.140.0.0/16;
     real_ip_header X-Forwarded-For;
     real_ip_recursive on;
 
-    # Logs: show both LB IP and real client IP
     log_format realip '$remote_addr (lb) $http_x_forwarded_for (client) - $remote_user '
                       '[$time_local] "$request" $status $body_bytes_sent '
                       '"$http_referer" "$http_user_agent" '
                       'rt=$request_time ua="$upstream_addr" uat="$upstream_response_time"';
 
     map $request_uri $rewritten_uri {
-      # Handle ++api++
       ~^/(\+\+api\+\+)(.*)$ /VirtualHostBase/https/$host:443/www/$1/VirtualHostRoot$2;
-
-      # Handle /admin
       ~^/admin(.*)$ /VirtualHostBase/https/$host:443/www/VirtualHostRoot/_vh_admin$1;
-
-      # Default: no rewrite
       default $request_uri;
     }
 
     server {
-      listen 80;
+      listen 8080;
       server_name _;
 
-      # Direct logs to stdout/stderr
+      server_tokens off;
+      add_header X-Content-Type-Options "nosniff" always;
+      add_header X-Frame-Options "SAMEORIGIN" always;
+      add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
       access_log /dev/stdout realip;
       error_log /dev/stderr;
 
-      # Special redirect for microsoft handler
       location ~ ^/admin/.*/@@authomatic-handler/microsoft$ {
         return 301 https://$host/admin/authomatic-handler/microsoft;
+      }
+
+      location ~ ^/admin/.*portal_modifier {
+        return 403;
       }
 
       location = /++api++/@email-send {
@@ -293,7 +451,7 @@ nginx:
       }
 
       location /admin {
-        {{- if and .Values.nginx.basicAuth.username .Values.nginx.basicAuth.password }}
+        {{- if include "appl.hasBasicAuth" . }}
         auth_basic "Restricted Area";
         auth_basic_user_file /etc/nginx/auth/.htpasswd;
         {{- end }}
@@ -310,10 +468,10 @@ nginx:
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
-        # proxy_redirect http:// https://;
         proxy_pass http://varnish_backend$rewritten_uri;
       }
     }
   basicAuth:
+    existingSecret: ""
     username: eeaploneadmin
     password: ""

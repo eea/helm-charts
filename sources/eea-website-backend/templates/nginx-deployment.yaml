@@ -13,31 +13,100 @@ spec:
       {{- include "appl.selectorLabels" . | nindent 6 }}
   template:
     metadata:
+      annotations:
+        checksum/config: {{ include "appl.dataChecksum" (dict "root" $ "file" "/nginx-configmap.yaml") }}
+        checksum/basic-auth: {{ .Values.nginx.basicAuth | toJson | sha256sum }}
+        {{- with .Values.nginx.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       labels:
         app: nginx
         component: nginx
         {{- include "appl.selectorLabels" . | nindent 8 }}
     spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.nginx.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: nginx
           image: nginx:1.31.10
+          {{- with .Values.nginx.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           ports:
-            - containerPort: 80
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          {{- if .Values.nginx.livenessProbe }}
+          livenessProbe:
+            {{- toYaml .Values.nginx.livenessProbe | nindent 12 }}
+          {{- end }}
+          {{- if .Values.nginx.readinessProbe }}
+          readinessProbe:
+            {{- toYaml .Values.nginx.readinessProbe | nindent 12 }}
+          {{- end }}
+          {{- with .Values.nginx.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           volumeMounts:
+            - name: nginx-main-config
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+              readOnly: true
             - name: nginx-config
               mountPath: /etc/nginx/conf.d
-{{- if and .Values.nginx.basicAuth.username .Values.nginx.basicAuth.password }}
+              readOnly: true
+            - name: nginx-cache
+              mountPath: /var/cache/nginx
+            - name: tmp
+              mountPath: /tmp
+            {{- if include "appl.hasBasicAuth" . }}
             - name: nginx-auth
               mountPath: /etc/nginx/auth
               readOnly: true
-{{- end }}
+            {{- end }}
       volumes:
+        - name: nginx-main-config
+          configMap:
+            name: {{ include "appl.fullname" . }}-nginx-config
+            items:
+              - key: nginx.conf
+                path: nginx.conf
         - name: nginx-config
           configMap:
             name: {{ include "appl.fullname" . }}-nginx-config
-{{- if and .Values.nginx.basicAuth.username .Values.nginx.basicAuth.password }}
+            items:
+              - key: upstream.conf
+                path: upstream.conf
+              - key: default.conf
+                path: default.conf
+        - name: nginx-cache
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        {{- if include "appl.hasBasicAuth" . }}
         - name: nginx-auth
           secret:
-            secretName: {{ include "appl.fullname" . }}-basic-auth
-{{- end }}
-
+            secretName: {{ include "appl.basicAuthSecretName" . }}
+        {{- end }}
+      {{- with .Values.nginx.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nginx.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nginx.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
