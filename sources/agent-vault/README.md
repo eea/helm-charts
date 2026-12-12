@@ -264,6 +264,9 @@ by someone with cluster access) rather than an on-machine `agent-vault auth logi
   `nginx.conf` / `default.conf.template` without needing a custom-built image.
 ## Releases
 
+### Version 0.1.3 - 12 December 2026
+- Automated release of nginx:1.31.11 [EEA Jenkins - [`0183d512f`](https://github.com/eea/helm-charts/commit/0183d512f1f93bbd3654ac671f4374e645954a17)]
+
 ### Version 0.1.2 - 26 November 2026
 - Automated release of nginx:1.31.10 [Valentina Balan - [`129eb83a2`](https://github.com/eea/helm-charts/commit/129eb83a2c738c6db71db514815424de68b80268)]
 
