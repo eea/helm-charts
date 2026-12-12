@@ -601,6 +601,9 @@ Notes:
 
 ## Releases
 
+### Version 0.51.23 - 12 December 2026
+- addons-sync job hardening: full pod security (999, RO rootfs, caps drop ALL, seccomp), /tmp emptyDir + TMPDIR, PVC pre-migrated to uid 999 [Silviu Panaite - [`d065fc8e9`](https://github.com/eea/helm-charts/commit/d065fc8e9672771d91090f8944d5d0d97ebae57f)]
+
 ### Version 0.51.22 - 11 December 2026
 - Fix git "could not lock config file /home/redmine/.gitconfig: Read-only file system" on redmine web/jobs/migrate/solidqueue: the image ships /home/redmine empty, so an emptyDir is mounted at /home/redmine, giving git (SCM plugin, recurring tasks) a writable home for its global config. [Silviu Panaite - [`321a3a2fb`](https://github.com/eea/helm-charts/commit/321a3a2fb07f254e803ea3dbce667a7268f6d8f0)]
 
