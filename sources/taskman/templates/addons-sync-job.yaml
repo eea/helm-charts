@@ -28,11 +28,18 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ .Values.redmine.runAsUser }}
+        runAsGroup: {{ .Values.redmine.runAsGroup }}
+        fsGroup: {{ .Values.redmine.fsGroup }}
       automountServiceAccountToken: false
       containers:
       - name: {{ .Release.Name }}-addons-sync
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
         imagePullPolicy: {{ .Values.image.pullPolicy }}
+        securityContext:
+          {{- toYaml .Values.redmine.securityContext | nindent 10 }}
         command: ["/bin/bash", "-lc"]
         args:
         - |
@@ -241,6 +248,10 @@ spec:
 
           echo "addons sync completed, updated volumes: ${synced}"
         env:
+        # The image ships TMPDIR=/var/local/redmine/tmp (RO rootfs); point
+        # mktemp & co at the writable /tmp emptyDir below.
+        - name: TMPDIR
+          value: "/tmp"
         - name: ADDONS_SYNC_SOURCE
           value: {{ $addonsSync.source | default "share" | quote }}
         - name: ADDONS_SYNC_SKIP_IF_PRESENT
@@ -266,6 +277,8 @@ spec:
         volumeMounts:
         - name: plugins
           mountPath: /addons-0
+        - name: tmp
+          mountPath: /tmp
         {{- if eq .Values.addonsSync.syncMode "additive" }}
         - name: sync-addons-script
           mountPath: /usr/local/bin/sync_addons_from_share.sh
@@ -277,6 +290,8 @@ spec:
       - name: plugins
         persistentVolumeClaim:
           claimName: {{ $pluginsClaim }}
+      - name: tmp
+        emptyDir: {}
       {{- if eq .Values.addonsSync.syncMode "additive" }}
       - name: sync-addons-script
         configMap:
