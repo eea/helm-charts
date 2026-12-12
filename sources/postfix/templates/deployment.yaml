@@ -21,9 +21,15 @@ spec:
     metadata:
       labels:
         {{- include "postfix.selectorLabels" . | nindent 8 }}
-      {{- with .Values.podAnnotations }}
+      {{- $hasSecret := include "postfix.hasChartSecret" . }}
+      {{- if or .Values.podAnnotations $hasSecret }}
       annotations:
+        {{- if $hasSecret }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- end }}
+        {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
+        {{- end }}
       {{- end }}
     spec:
       {{- with .Values.imagePullSecrets }}
@@ -31,8 +37,6 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "postfix.serviceAccountName" . }}
-      # Nothing here talks to the Kubernetes API; the mounted namespace token is
-      # just a credential sitting on the filesystem of a pod that can send mail.
       automountServiceAccountToken: false
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
@@ -40,51 +44,79 @@ spec:
       containers:
       - name: postfix
         {{- if .Values.dryrun }}
-        image: eaudeweb/mailtrap:2.6
+        image: "{{ .Values.mailtrap.image.repository }}:{{ .Values.mailtrap.image.tag }}"
+        imagePullPolicy: {{ .Values.mailtrap.image.pullPolicy }}
         {{- else }}
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
         {{- end }}
 
         ports:
-        - containerPort: 25
+        - containerPort: {{ .Values.containerPort }}
           protocol: TCP
           name: smtp
         {{- if .Values.dryrun }}
-        - containerPort: 80
+        - containerPort: {{ .Values.mailtrap.httpPort }}
           protocol: TCP
           name: http
         {{- end }}
         env:
         - name: TZ
-          value: "{{ .Values.timezone }}"
+          value: {{ .Values.timezone | quote }}
+        - name: HOME
+          value: "/tmp"
+        - name: TMPDIR
+          value: "/tmp"
         {{- if .Values.dryrun }}
-        - name: MT_USER
-          value: {{ .Values.mailtrap.mtUser }}
-        - name: MT_PASSWD
-          value: {{ .Values.mailtrap.mtPasswd | squote }}
-        - name: MT_MAILBOX_LIMIT
-          value: "{{ .Values.mailtrap.mtMailboxLimit }}"
-        - name: MT_MESSAGE_LIMIT
-          value: "{{ .Values.mailtrap.mtMessageLimit }}"
+        - name: MP_SMTP_BIND_ADDR
+          value: {{ printf "0.0.0.0:%v" .Values.containerPort | quote }}
+        - name: MP_UI_BIND_ADDR
+          value: {{ printf "0.0.0.0:%v" .Values.mailtrap.httpPort | quote }}
+        - name: MP_MAX_MESSAGES
+          value: {{ .Values.mailtrap.mtMaxMessages | toString | quote }}
+        - name: MP_SMTP_AUTH_ACCEPT_ANY
+          value: "1"
+        - name: MP_SMTP_AUTH_ALLOW_INSECURE
+          value: "1"
+        - name: MP_SMTP_DISABLE_RDNS
+          value: "true"
+        {{- if .Values.mailtrap.existingSecret }}
+        - name: MP_UI_AUTH
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.mailtrap.existingSecret }}
+              key: {{ default "MP_UI_AUTH" .Values.mailtrap.existingSecretKey }}
+        {{- else if and .Values.mailtrap.mtUser .Values.mailtrap.mtPasswd }}
+        - name: MP_UI_AUTH
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "postfix.secretName" . }}
+              key: MP_UI_AUTH
+        {{- end }}
         {{- else }}
+        - name: MTP_LISTEN_PORT
+          value: {{ .Values.containerPort | toString | quote }}
         - name: MTP_HOST
-          value: {{ .Values.serverName }}
+          value: {{ .Values.serverName | quote }}
         {{- if .Values.mtpPassExistingSecret }}
         - name: MTP_PASS
           valueFrom:
             secretKeyRef:
               name: {{ .Values.mtpPassExistingSecret }}
               key: {{ default "MTP_PASS" .Values.mtpPassSecretKey }}
-        {{- else }}
+        {{- else if .Values.mtpPass }}
         - name: MTP_PASS
-          value: {{ .Values.mtpPass | squote }}
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "postfix.secretName" . }}
+              key: MTP_PASS
         {{- end }}
         - name: MTP_PORT
-          value: "{{ .Values.mtpPort }}"
+          value: {{ .Values.mtpPort | toString | quote }}
         - name: MTP_RELAY
-          value: {{ .Values.mtpRelay }}
+          value: {{ .Values.mtpRelay | quote }}
         - name: MTP_USER
-          value: {{ .Values.mtpUser }}
+          value: {{ .Values.mtpUser | quote }}
         {{- end }}
         {{- range $key, $value := .Values.environment }}
         {{- if ($value) }}
@@ -92,6 +124,9 @@ spec:
           value: {{ $value | quote }}
         {{- end }}
         {{- end }}
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
         resources:
           {{- toYaml .Values.resources | nindent 10 }}
         securityContext:
@@ -99,12 +134,16 @@ spec:
 
         {{- if (.Values.livenessProbe) }}
         livenessProbe:
-          {{- toYaml .Values.livenessProbe | nindent 10 }}
+          {{- include "postfix.normalizeProbe" .Values.livenessProbe | nindent 10 }}
         {{- end }}
         {{- if (.Values.startupProbe) }}
         startupProbe:
-          {{- toYaml .Values.startupProbe | nindent 10 }}
+          {{- include "postfix.normalizeProbe" .Values.startupProbe | nindent 10 }}
         {{- end }}
+
+      volumes:
+      - name: tmp
+        emptyDir: {}
 
       {{- with .Values.nodeSelector }}
       nodeSelector:

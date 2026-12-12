@@ -1,7 +1,5 @@
 {{- if .Values.enabled }}
 {{- if .Values.mailtrap.httpenabled }}
-
-
 apiVersion: v1
 kind: Service
 metadata:
@@ -11,16 +9,14 @@ metadata:
 
 spec:
   type: {{ .Values.mailtrap.serviceType }}
-  
-  ports:
 
+  ports:
     - port: 80
-      targetPort: 80
+      targetPort: http
       protocol: TCP
       name: http
 
   selector:
     {{- include "postfix.selectorLabels" . | nindent 4 }}
-
-{{- end }}    
+{{- end }}
 {{- end }}
