@@ -5,6 +5,11 @@ image:
 
 imagePullSecrets: []
 
+existingSecret: ""
+secretEnvKeys:
+  - SENTRY_DSN
+  - PLONE_REGISTRY_YAML_CONTENT
+
 nameOverride: ""
 fullnameOverride: ""
 
@@ -14,6 +19,17 @@ serviceAccount:
   name: ""
 
 timezone: Europe/Copenhagen
+
+networkPolicy:
+  enabled: false
+  ingressPeers: []
+  varnishAllowedPeers: []
+  postgresPort: 5432
+  memcachedPort: 11211
+  graylogPort: 12201
+  externalPorts:
+    - 443
+  additionalEgress: []
 
 links:
   database: plone-postgres.namespace
@@ -42,6 +58,23 @@ plone:
     maxReplicas: 10
     targetMemoryUtilizationPercentage: 50
   replicaCount: 1
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   resources:
     limits:
       memory: 6Gi
@@ -100,6 +133,38 @@ varnish:
   serviceName: backend-varnish
   backend: "backend-plone"
   port: 8080
+  podAnnotations: {}
+  command:
+    - /usr/sbin/varnishd
+  proxyPort: 8443
+  size: ""
+  extraParams:
+    - ban_any_variant=100
+    - thread_pools=8
+    - thread_pool_timeout=120
+    - thread_pool_add_delay=0.002
+    - ban_lurker_sleep=0.1
+    - send_timeout=3600
+    - connect_timeout=2s
+    - first_byte_timeout=300s
+    - between_bytes_timeout=60s
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   resources:
     limits:
       memory: 5Gi
@@ -140,7 +205,7 @@ debug:
   serviceType: ClusterIP
   serviceName: backend-debug
   port: 8080
-  enabled: true
+  enabled: false
   resources:
     limits:
       memory: 4Gi
@@ -150,8 +215,23 @@ debug:
   tolerations: []
   affinity: {}
   podAnnotations: {}
-  podSecurityContext: {}
-  securityContext: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   environment: {}
 
 entrasync:
@@ -171,8 +251,23 @@ entrasync:
   tolerations: []
   affinity: {}
   podAnnotations: {}
-  podSecurityContext: {}
-  securityContext: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
 
 zodbpack:
   enabled: false
@@ -190,8 +285,23 @@ zodbpack:
   tolerations: []
   affinity: {}
   podAnnotations: {}
-  podSecurityContext: {}
-  securityContext: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
 
 postfix:
   fullnameOverride: ""
@@ -202,9 +312,12 @@ postfix:
   mtpRelay: ""
   mtpUser: ""
   serviceName: "postfix"
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
   mailtrap:
     httpenabled: false
-    serviceType: NodePort
+    serviceType: ClusterIP
     ingress:
       enabled: false
       hostname: mailtrap-bise.eea.europa.eu
