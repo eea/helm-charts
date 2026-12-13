@@ -44,6 +44,21 @@ questions:
     type: "string"
     group: "General"
 
+  - variable: "networkPolicy.enabled"
+    label: "Enable NetworkPolicy"
+    description: "Apply strict ingress and egress NetworkPolicies (requires networkPolicy.ingressPeers)"
+    type: "boolean"
+    default: false
+    required: true
+    group: "General"
+
+  - variable: "existingSecret"
+    label: "Existing Secret for frontend credentials"
+    description: "Optional Secret holding SENTRY_AUTH_TOKEN, RAZZLE_SENTRY_DSN and ONYX_API_KEY"
+    type: "string"
+    default: ""
+    group: "General"
+
   - variable: "speciesFilter.enabled"
     label: "Enable EUNIS object ID allow-list filter"
     description: "Block species/habitats/sites requests whose id is not in discodata (403)"
@@ -90,6 +105,15 @@ questions:
       - "NodePort"
       - "ClusterIP"
     default: "ClusterIP"
+    required: true
+    group: "General"
+    show_if: "debug.enabled=true"
+
+  - variable: "debug.mountAddonsPvc"
+    label: "Mount addons PVC"
+    description: "Mount a ReadWriteMany PVC at the addons path for live addon development. Leave off unless you need it."
+    type: "boolean"
+    default: false
     required: true
     group: "General"
     show_if: "debug.enabled=true"
