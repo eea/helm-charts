@@ -107,7 +107,9 @@ externalEgress:
   # pod's own NetworkPolicy (not the helm test pods, which have none);
   # ownPolicy is the values path of that policy's switch: while it is off, no
   # policy is rendered here (it would cut the pod off from DNS and the
-  # cluster). [] or no destinations: no policy.
+  # cluster). [] or no destinations: no policy. ingressControllers: true adds
+  # the rules of instance.networkPolicy.egress.ingressControllers (sites served
+  # by this cluster's own ingress).
   pods:
     zope:
       # The Zope instances and the cron jobs that run Zope code
@@ -121,6 +123,10 @@ externalEgress:
     webforms-proxy:
       # The webforms proxies: their upstream host (webforms[].upstream.host)
       ownPolicy: webformsNetworkPolicy.enabled
+      # also to the ingress controllers (instance.networkPolicy.egress.ingressControllers):
+      # an upstream behind this cluster's own load balancer (webq2test on the
+      # production cluster)
+      ingressControllers: true
       podSelector:
         matchLabels:
           app.kubernetes.io/component: webforms-proxy
@@ -172,15 +178,22 @@ instance:
       namespace: ""
     egress:
       # Zope calling a site served by this cluster's ingress (its own public
-      # hostname): HTTP(S) to any pod of these namespaces, where the ingress
-      # controllers run. [] to disallow.
+      # hostname, Sentry, and EEA sites whose front address is this cluster's
+      # own load balancer, e.g. webq2test on the production cluster): any pod of these
+      # namespaces, where the ingress controllers run, on the ports of each
+      # entry (default 80, 443). The policy is checked after the load
+      # balancer's DNAT: the ports are the controllers' container ports, not
+      # 80/443 (Traefik: 8000 web, 8443 websecure). Also used by the pods with
+      # externalEgress.pods.<pod>.ingressControllers. [] to disallow.
       ingressControllers:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: kube-system      # RKE2 ingress-nginx
+          ports: [80, 443]
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: traefik-system   # Traefik (Gateway API)
+              kubernetes.io/metadata.name: traefik-system   # Traefik
+          ports: [8000, 8443]
       # Outside the cluster: externalEgress (pods.zope) names the destinations.
       # Extra ipBlock rules here, for what is not there yet; the
       # global.clusterCidrs inside each cidr are added to its "except" list
@@ -496,7 +509,7 @@ webforms:
 # The webforms proxies: in on their port only, from the ingress controllers'
 # namespaces (kube-system for RKE2's ingress-nginx, traefik-system for the
 # Traefik gateway); out to DNS, and to their upstream host through
-# externalEgress (pods.webforms-proxy).
+# externalEgress (pods.webforms-proxy, with the ingress controllers).
 webformsNetworkPolicy:
   enabled: true
   # Peers allowed in on the proxy port: namespaces, not label selectors (the
