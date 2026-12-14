@@ -1,5 +1,6 @@
 {{- if .Values.cis2import.enabled }}
-
+{{- $secretName := include "appl.envSecretName" . }}
+{{- $secretKeys := .Values.secretEnvKeys | default list }}
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -7,9 +8,8 @@ metadata:
   labels:
     {{- include "appl.labels" . | nindent 4 }}
     component: cis2import
-
 spec:
-  schedule: "{{ .Values.cis2import.schedule }}"
+  schedule: {{ .Values.cis2import.schedule | quote }}
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: {{ .Values.cis2import.keepSuccessfulPods }}
   failedJobsHistoryLimit: {{ .Values.cis2import.keepFailedPods }}
@@ -21,45 +21,77 @@ spec:
           annotations:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+          labels:
+            {{- include "appl.selectorLabels" . | nindent 12 }}
+            component: cis2import
         spec:
           {{- with .Values.imagePullSecrets }}
           imagePullSecrets:
-            {{- toYaml . | nindent 8 }}
+            {{- toYaml . | nindent 12 }}
           {{- end }}
           serviceAccountName: {{ include "appl.serviceAccountName" . }}
+          automountServiceAccountToken: false
+          {{- with .Values.cis2import.podSecurityContext }}
           securityContext:
-            {{- toYaml .Values.cis2import.podSecurityContext | nindent 12 }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           containers:
           - name: cis2import
-            image: curlimages/curl:8.8.0
+            image: {{ .Values.cis2import.image | default "curlimages/curl:8.8.0" | quote }}
+            {{- with .Values.cis2import.securityContext }}
+            securityContext:
+              {{- toYaml . | nindent 14 }}
+            {{- end }}
+            # Call Plone inside the cluster (not the public /admin Ingress) and
+            # send the token in the POST body, so it never appears in a URL or
+            # in the Ingress access logs. The view answers "ok" on success.
             command:
             - /bin/sh
             - -c
-            - curl -v "https://{{ .Values.plone.hostname }}/admin/cis2_import_data?token=${CIS2_IMPORT_VIEW_TOKEN}"
+            - |
+              set -eu
+              out=$(printf '%s' "$CIS2_IMPORT_VIEW_TOKEN" | curl -sS --fail --max-time {{ .Values.cis2import.timeout | default 1800 }} --data-urlencode "token@-" "http://backend-plone:8080/{{ .Values.plone.site }}/cis2_import_data")
+              echo "CIS2 import: $out"
+              [ "$out" = "ok" ]
             env:
-            - name: CIS2_IMPORT_VIEW_TOKEN
-              value: "{{ .Values.plone.environment.CIS2_IMPORT_VIEW_TOKEN }}"
-            - name: CIS2_IMPORT_TOKEN
-              value: "{{ .Values.plone.environment.CIS2_IMPORT_TOKEN }}"
-            - name: CIS2_IMPORT_URL
-              value: "{{ .Values.plone.environment.CIS2_IMPORT_URL }}"
+            - name: HOME
+              value: "/tmp"
+            {{- range $key := list "CIS2_IMPORT_VIEW_TOKEN" }}
+            {{- if has $key $secretKeys }}
+            {{- if or $.Values.existingSecret (index ($.Values.plone.environment | default dict) $key) }}
+            - name: {{ $key }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: {{ $key }}
+                  {{- if $.Values.existingSecret }}
+                  optional: true
+                  {{- end }}
+            {{- end }}
+            {{- else if (index ($.Values.plone.environment | default dict) $key) }}
+            - name: {{ $key }}
+              value: {{ index $.Values.plone.environment $key | quote }}
+            {{- end }}
+            {{- end }}
+            volumeMounts:
+            - name: tmp
+              mountPath: /tmp
             resources:
               {{- toYaml .Values.cis2import.resources | nindent 14 }}
-            securityContext:
-              {{- toYaml .Values.cis2import.securityContext | nindent 14 }}
-            
+          volumes:
+          - name: tmp
+            emptyDir: {}
           {{- with .Values.cis2import.nodeSelector }}
           nodeSelector:
-            {{- toYaml . | nindent 8 }}
+            {{- toYaml . | nindent 12 }}
           {{- end }}
           {{- with .Values.cis2import.affinity }}
           affinity:
-            {{- toYaml . | nindent 8 }}
+            {{- toYaml . | nindent 12 }}
           {{- end }}
           {{- with .Values.cis2import.tolerations }}
           tolerations:
-            {{- toYaml . | nindent 8 }}
+            {{- toYaml . | nindent 12 }}
           {{- end }}
           restartPolicy: Never
-
 {{- end }}

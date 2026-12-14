@@ -9,20 +9,21 @@ metadata:
     nginx.ingress.kubernetes.io/rewrite-target: /VirtualHostBase/https/{{ .Values.plone.hostname }}:443/{{ .Values.plone.site }}/VirtualHostRoot/_vh_admin/$1
     nginx.ingress.kubernetes.io/use-regex: "true"
     nginx.ingress.kubernetes.io/proxy-body-size: 100m
-    # Blocked at server level so that it also covers the paths of this host that
-    # are served by other ingresses (e.g. the site root).
     nginx.ingress.kubernetes.io/server-snippet: |
 {{ include "appl.blockSnippet" . | indent 6 }}
     nginx.ingress.kubernetes.io/configuration-snippet: |
 {{ include "appl.blockSnippet" . | indent 6 }}
+{{ include "appl.securityHeadersSnippet" . | indent 6 }}
+  {{- with .Values.nginx.adminWhitelistSourceRange }}
+    nginx.ingress.kubernetes.io/whitelist-source-range: {{ . | quote }}
+  {{- end }}
   {{- with .Values.ingress.annotations }}
     {{- toYaml . | nindent 4 }}
   {{- end }}
-  {{- if and .Values.nginx.basicAuth.username .Values.nginx.basicAuth.password }}
+  {{- /* Always require basic auth: without a password or existingSecret the auth Secret is missing and nginx denies /admin (fail closed). */}}
     nginx.ingress.kubernetes.io/auth-type: basic
-    nginx.ingress.kubernetes.io/auth-secret: {{ include "appl.fullname" . }}-basic-auth
+    nginx.ingress.kubernetes.io/auth-secret: {{ include "appl.basicAuthSecretName" . }}
     nginx.ingress.kubernetes.io/auth-realm: "Restricted Area"
-  {{- end }}
 
 spec:
   ingressClassName: nginx
@@ -43,6 +44,5 @@ spec:
     - {{ .Values.plone.hostname }}
     {{- if .Values.ingress.certificate }}
     secretName: {{ .Values.ingress.certificate }}
-    {{- end  }}
-  {{- end  }}
-   
+    {{- end }}
+  {{- end }}
