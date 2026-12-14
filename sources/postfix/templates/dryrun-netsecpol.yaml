@@ -1,5 +1,5 @@
 {{/*
-Allow same-namespace SMTP ingress (and optional HTTP UI ingress when enabled) with all egress denied.
+Allow same-namespace SMTP ingress (and optional HTTP UI ingress when enabled) and restrict egress to cluster DNS only.
 */}}
 {{- if and .Values.enabled .Values.dryrun .Values.networkPolicy.enabled }}
 apiVersion: networking.k8s.io/v1
@@ -17,7 +17,16 @@ spec:
   - Ingress
   - Egress
 
-  egress: []
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - port: 53
+      protocol: UDP
+    - port: 53
+      protocol: TCP
 
   ingress:
   {{- if .Values.mailtrap.httpenabled }}
