@@ -1,11 +1,25 @@
-
-
 image:
   repository: eeacms/eea-website-frontend
   pullPolicy: Always
   tag: ""
 
 imagePullSecrets: []
+
+existingSecret: ""
+secretEnvKeys:
+  - ONYX_API_KEY
+  - LLMGW_TOKEN
+  - DANSWER_API_KEY
+  - SENTRY_AUTH_TOKEN
+  - RAZZLE_SENTRY_DSN
+  - PROXY_ES_DSN_datahub
+  - PROXY_ES_DSN_globalsearch
+  - PROXY_QA_DSN_datahub
+  - PROXY_QA_DSN_globalsearch
+  - RAZZLE_PROXY_ES_DSN_datahub
+  - RAZZLE_PROXY_ES_DSN_globalsearch
+  - RAZZLE_PROXY_QA_DSN_datahub
+  - RAZZLE_PROXY_QA_DSN_globalsearch
 
 nameOverride: ""
 fullnameOverride: ""
@@ -17,6 +31,20 @@ serviceAccount:
 
 timezone: Europe/Copenhagen
 
+networkPolicy:
+  enabled: false
+  ingressPeers: []
+  backendVarnishPort: 8080
+  internalServices:
+    - component: eea-query
+      port: 8100
+  externalPorts:
+    - 80
+    - 443
+    - 9200
+  ragExternalPorts:
+    - 443
+  additionalEgress: []
 
 ingress:
   enabled: true
@@ -26,22 +54,13 @@ ingress:
     proxy-body-size: "100m"
     proxy-read-timeout: "120s"
     proxy-send-timeout: "60s"
-    configuration-snippet: |-
-      add_header Server "HTTPS" always;
-      add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
-      add_header Expect-CT "max-age=604800, report-uri='https://sentry.eea.europa.eu/api/45/security/?sentry_key=0343e20fc4e0469790b6016561f032e3'" always;
-      add_header X-Content-Type-Options "nosniff" always;
-      add_header X-XSS-Protection "1; mode=block" always;
-      add_header X-Frame-Options "SAMEORIGIN" always;
-      add_header Referrer-Policy "origin" always;
-      add_header Permissions-Policy "accelerometer=(), autoplay=(), camera=(), encrypted-media=(), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), sync-xhr=(self), usb=()" always; 
-
+    configuration-snippet: ""
   tls: true
   certificate: "demo-www.01dev.eea.europa.eu-tls"
   ingressClassName: "nginx"
   backend: false
   backendService: backend-nginx
-  pathType: Prefix  # Options: Prefix, ImplementationSpecific
+  pathType: Prefix
 
 links:
   backend:
@@ -53,18 +72,30 @@ volto:
     enabled: false
     minReplicas: 1
     maxReplicas: 6
-    # targetCPUUtilizationPercentage: 80
     targetMemoryUtilizationPercentage: 60
   replicaCount: 1
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   resources:
     limits:
       memory: 2Gi
     requests:
       memory: 2Gi
-  # Spread Volto replicas evenly across Kubernetes nodes so that a single
-  # node failure cannot take down all frontend pods. ScheduleAnyway is
-  # best-effort: replicas are spread when possible but pods are never left
-  # Pending, even on single-node or non-EKS clusters.
   topologySpreadConstraints:
     enabled: true
     maxSkew: 1
@@ -78,12 +109,6 @@ volto:
     DANSWER_API_KEY:
     ONYX_URL:
     ONYX_API_KEY:
-    # rag-facts-check (claim verification). Bare origin, no trailing path - the Volto
-    # add-on appends /halloumi/generate. With ragFactsCheck.enabled below, the
-    # in-cluster value is http://rag-facts-check:8000. Cluster-internal only: the
-    # proxy sends no credential and the service has no auth. Left empty, the add-on
-    # falls back to http://localhost:8000 and fact-checks fail with
-    # "Fact-checker unavailable".
     RAG_FACT_CHECKER_URL:
     QUERY_INTENT_SERVICE_URL:
     SENTRY_URL:
@@ -139,54 +164,54 @@ volto:
     failureThreshold: 4
     successThreshold: 2
 
-# Release notes committed into this chart by the release-notes agent
-# (eea/release-notes-agent) under release-notes/. When release-notes/MANIFEST.json
-# exists, MANIFEST.json and RELEASE_NOTES.md are mounted read-only into the
-# Volto container and shown to logged-in users by the release banner
-# (@eeacms/volto-banner). Without the files nothing changes.
 releaseNotes:
   enabled: true
   mountPath: /app/release-notes
 
 ragFactsCheck:
   enabled: false
+  existingSecret: ""
+  secretEnvKeys:
+    - LLM_API_KEY
   image:
     repository: eeacms/rag-facts-check
-    pullPolicy: Always
-    tag: "latest"
+    pullPolicy: IfNotPresent
+    tag: "v1.2"
   replicaCount: 1
+  podAnnotations: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   resources:
     limits:
       memory: 1Gi
     requests:
       memory: 512Mi
   environment:
-    # OpenAI-compatible base URL of the LLM gateway (llm-toolkit / LiteLLM). The
-    # checker appends no path of its own, so include /v1.
     LLM_API_BASE: "https://llmgw.eea.europa.eu/v1"
-    # Never commit a key. Empty here, supplied per environment (Rancher form or
-    # --set); the deployment template skips empty values, so nothing is rendered.
     LLM_API_KEY: ""
-    # Model alias served by the gateway, not the upstream model id - see
-    # llm-toolkit's edenai deployment (model: edenai/openai/gpt-mini-latest).
     LLM_MODEL: "edenai"
     LLM_TEMPERATURE: "0.1"
-    LLM_MAX_TOKENS: "1024" # betterleaks:allow (token limit, not a secret)
-    # Seconds per judge call. Keep it under the probe timeouts below.
+    LLM_MAX_TOKENS: "1024" # betterleaks:allow
     LLM_TIMEOUT: "120"
-    # 1 turns chain-of-thought off, roughly halving judge latency on reasoning
-    # models. Endpoint-specific variants go in LLM_EXTRA_BODY.
     LLM_DISABLE_REASONING: "1"
-    # Raw JSON merged into every request; wins over LLM_DISABLE_REASONING on
-    # conflicting keys. Empty = unused.
     LLM_EXTRA_BODY: ""
-    # Evidence budget in characters. A document that fits inside MAX_DOCS_CHARS is
-    # passed whole; MAX_CHARS_PER_DOC only applies when the corpus overflows the
-    # total, so one huge source cannot starve the others. Matches the code defaults.
     CHECKER_MAX_DOCS_CHARS: "100000"
     CHECKER_MAX_CHARS_PER_DOC: "10000"
-    # Only the Volto SSR proxy calls this service, server-side, so no browser origin
-    # is required. Empty keeps the server's own default (allow all).
     CORS_ORIGINS: ""
   livenessProbe:
     httpGet:
@@ -220,7 +245,8 @@ ragFactsCheck:
   affinity: {}
 
 debug:
-  enabled: true
+  enabled: false
+  mountAddonsPvc: false
   serviceName: frontend-debug
   port: 3000
   addonsPath: /app/src/addons
@@ -228,13 +254,28 @@ debug:
   environment: {}
   nodeSelector: {}
   podAnnotations: {}
-  podSecurityContext: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
   resources:
     limits:
       memory: 3Gi
     requests:
       memory: 3Gi
-  securityContext: {}
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   serviceType: ClusterIP
   tolerations: []
   storage:
@@ -247,6 +288,38 @@ varnish:
   serviceName: frontend-varnish
   port: 3000
   backend: "frontend-volto"
+  podAnnotations: {}
+  command:
+    - /usr/sbin/varnishd
+  proxyPort: 8443
+  size: ""
+  extraParams:
+    - ban_any_variant=100
+    - thread_pools=8
+    - thread_pool_timeout=120
+    - thread_pool_add_delay=0.002
+    - ban_lurker_sleep=0.1
+    - send_timeout=3600
+    - connect_timeout=2s
+    - first_byte_timeout=300s
+    - between_bytes_timeout=60s
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   resources:
     limits:
       memory: 3Gi
@@ -284,22 +357,60 @@ varnish:
     successThreshold: 1
 
 nginx:
+  podAnnotations: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 101
+    runAsGroup: 101
+    fsGroup: 101
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 101
+    runAsGroup: 101
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  livenessProbe:
+    tcpSocket:
+      port: 8080
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    timeoutSeconds: 3
+    failureThreshold: 5
+  readinessProbe:
+    tcpSocket:
+      port: 8080
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
   basicAuth:
+    existingSecret: ""
     username: eeaploneadmin
     password: ""
   conf: |-
-    # Trust only your VPC/ELB subnets
-    # set_real_ip_from 10.140.0.0/16;
     real_ip_header X-Forwarded-For;
     real_ip_recursive on;
 
-    # Logs: show both LB IP and real client IP
     log_format realip '$remote_addr (lb) $http_x_forwarded_for (client) - $remote_user '
                       '[$time_local] "$request" $status $body_bytes_sent '
                       '"$http_referer" "$http_user_agent" '
-                      'rt=$request_time ua="$upstream_addr" uat="$upstream_response_time"';  
+                      'rt=$request_time ua="$upstream_addr" uat="$upstream_response_time"';
 
-    # --- CORS allowlist for eea.europa.eu origins ---
     map $http_origin $cors_origin {
       default                        "";
       ~^https?://([a-z0-9.-]+\.)?eea\.europa\.eu$  $http_origin;
@@ -307,15 +418,19 @@ nginx:
     map $cors_origin $cors_allow_methods     { default ""; "~." "GET"; }
     map $cors_origin $cors_allow_credentials { default ""; "~." "true"; }
     map $cors_origin $cors_max_age           { default ""; "~." "1728000"; }
-      
-    server {
-      listen 80;
-      server_name _;
-    
-      # Direct logs to stdout/stderr
-      access_log /dev/stdout realip;
-      error_log /dev/stderr;  
 
+    server {
+      listen 8080;
+      server_name _;
+
+      server_tokens off;
+      access_log /dev/stdout realip;
+      error_log /dev/stderr;
+
+      add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
+      add_header X-Content-Type-Options "nosniff" always;
+      add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+      add_header Permissions-Policy "accelerometer=(), autoplay=(), camera=(), encrypted-media=(), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), usb=()" always;
 
       add_header Access-Control-Allow-Origin      $cors_origin always;
       add_header Access-Control-Allow-Methods     $cors_allow_methods always;
@@ -323,8 +438,44 @@ nginx:
       add_header Access-Control-Max-Age           $cors_max_age always;
       add_header Vary                             "Origin" always;
 
+      location /ims {
+        rewrite ^/ims(/.*)?$ /en/analysis/indicators$1 permanent;
+      }
 
-      location ~ ^/(cors-proxy|login-authomatic|controlpanel|static|_es|_da|_ha|ok|personal-information|fallback_login|en|voltoCustom.css) {
+      location = / {
+        return 301 https://$host/en;
+      }
+      location = /view {
+        return 301 https://$host/en;
+      }
+      location = /view/ {
+        return 301 https://$host/en;
+      }
+      location = /frontpage_view {
+        return 301 https://$host/en;
+      }
+      location = /frontpage_view/ {
+        return 301 https://$host/en;
+      }
+
+      location = /login {
+        return 301 https://$host/en/login;
+      }
+      location = /login_form {
+        return 301 https://$host/en/login;
+      }
+      location = /azure_login {
+        return 301 https://$host/en/login;
+      }
+      location = /en/azure_login {
+        return 301 https://$host/en/login;
+      }
+
+      location ~* \.map$ {
+        return 404;
+      }
+
+      location / {
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -333,51 +484,5 @@ nginx:
         proxy_set_header X-Forwarded-Port 443;
         proxy_redirect http:// https://;
         proxy_pass http://varnish_frontend$request_uri;
-      }
-
-      # Redirect old /ims paths
-      location /ims {
-        rewrite ^/ims(/.*)?$ /en/analysis/indicators$1 permanent;
-      }
-
-      # Redirect root and specific paths to /en
-      location = / {
-          return 301 https://$host/en;
-      }
-      location = /view {
-          return 301 https://$host/en;
-      }
-      location = /view/ {
-          return 301 https://$host/en;
-      }
-      location = /frontpage_view {
-          return 301 https://$host/en;
-      }
-      location = /frontpage_view/ {
-          return 301 https://$host/en;
-      }
-
-      # Redirect login paths to /en/login
-      location = /login {
-          return 301 https://$host/en/login;
-      }
-      location = /login_form {
-          return 301 https://$host/en/login;
-      }
-
-      # Redirect azure login paths to /en/login
-      location = /azure_login {
-          return 301 https://$host/en/login;
-      }
-      location = /en/azure_login {
-          return 301 https://$host/en/login;
-      }
-
-      # Fallback: proxy everything else to old deployment
-      location / {
-        proxy_pass https://34.246.63.148$request_uri;
-        proxy_set_header Host www.eea.europa.eu;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
       }
     }

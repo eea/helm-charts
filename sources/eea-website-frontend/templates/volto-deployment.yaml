@@ -1,3 +1,5 @@
+{{- $secretName := include "appl.envSecretName" . }}
+{{- $secretKeys := .Values.secretEnvKeys | default list }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -5,21 +7,22 @@ metadata:
   labels:
     {{- include "appl.labels" . | nindent 4 }}
     component: volto
-
 spec:
   replicas: {{ .Values.volto.replicaCount }}
   selector:
     matchLabels:
       {{- include "appl.selectorLabels" . | nindent 6 }}
       component: volto
-
   template:
     metadata:
-      {{- if include "appl.releaseNotesEnabled" . }}
       annotations:
-        # Roll the pods together when a new release ships new notes.
+        checksum/env-secret: {{ include (print $.Template.BasePath "/env-secret.yaml") . | sha256sum }}
+        {{- if include "appl.releaseNotesEnabled" . }}
         checksum/release-notes: {{ (.Files.Glob "release-notes/{MANIFEST.json,RELEASE_NOTES.md}").AsConfig | sha256sum }}
-      {{- end }}
+        {{- end }}
+        {{- with .Values.volto.annotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: volto
@@ -29,23 +32,37 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.volto.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
       - name: volto
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        {{- with .Values.volto.securityContext }}
+        securityContext:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
         env:
         - name: PORT
           value: "3000"
         - name: RAZZLE_SENTRY_RELEASE
-          value: "{{ .Values.image.tag | default .Chart.AppVersion }}"
+          value: {{ .Values.image.tag | default .Chart.AppVersion | quote }}
         - name: RAZZLE_FRONTEND_VERSION
-          value: "{{ .Values.volto.environment.RAZZLE_FRONTEND_VERSION | default (.Values.image.tag | default .Chart.AppVersion) }}"
+          value: {{ .Values.volto.environment.RAZZLE_FRONTEND_VERSION | default (.Values.image.tag | default .Chart.AppVersion) | quote }}
         - name: RAZZLE_FRONTEND_NAME
-          value: "{{ .Values.volto.environment.RAZZLE_FRONTEND_NAME | default .Chart.Name }}"
+          value: {{ .Values.volto.environment.RAZZLE_FRONTEND_NAME | default .Chart.Name | quote }}
         - name: SENTRY_RELEASE
-          value: "{{ .Values.image.tag | default .Chart.AppVersion }}"
+          value: {{ .Values.image.tag | default .Chart.AppVersion | quote }}
         - name: TZ
-          value: "{{ .Values.timezone }}"
-        {{- if .Values.ragFactsCheck.enabled }}
+          value: {{ .Values.timezone | quote }}
+        - name: HOME
+          value: "/tmp"
+        - name: TMPDIR
+          value: "/tmp"
+        {{- if and .Values.ragFactsCheck.enabled (not (index (.Values.volto.environment | default dict) "RAG_FACT_CHECKER_URL")) }}
         - name: RAG_FACT_CHECKER_URL
           value: "http://rag-facts-check:8000"
         {{- end }}
@@ -53,43 +70,49 @@ spec:
         - name: RELEASE_NOTES_DIR
           value: {{ .Values.releaseNotes.mountPath | quote }}
         {{- end }}
+        {{- range $key := $secretKeys }}
+        {{- if or $.Values.existingSecret (index ($.Values.volto.environment | default dict) $key) }}
+        - name: {{ $key }}
+          valueFrom:
+            secretKeyRef:
+              name: {{ $secretName }}
+              key: {{ $key }}
+              {{- if $.Values.existingSecret }}
+              optional: true
+              {{- end }}
+        {{- end }}
+        {{- end }}
         {{- range $key, $value := .Values.volto.environment }}
-        {{- if and ($value) (ne $key "RAZZLE_FRONTEND_VERSION") (ne $key "RAZZLE_FRONTEND_NAME") }}
+        {{- if and ($value) (ne $key "RAZZLE_FRONTEND_VERSION") (ne $key "RAZZLE_FRONTEND_NAME") (not (has $key $secretKeys)) }}
         - name: {{ $key }}
           value: {{ $value | quote }}
         {{- end }}
         {{- end }}
-
         ports:
         - containerPort: 3000
           name: http
-
-        {{- if (.Values.volto.livenessProbe) }}
+        {{- if .Values.volto.livenessProbe }}
         livenessProbe:
           {{- toYaml .Values.volto.livenessProbe | nindent 10 }}
         {{- end }}
-
-        {{- if (.Values.volto.startupProbe) }}
+        {{- if .Values.volto.startupProbe }}
         startupProbe:
           {{- toYaml .Values.volto.startupProbe | nindent 10 }}
         {{- end }}
-
-        {{- if (.Values.volto.readinessProbe) }}
+        {{- if .Values.volto.readinessProbe }}
         readinessProbe:
           {{- toYaml .Values.volto.readinessProbe | nindent 10 }}
         {{- end }}
-
         resources:
           {{- toYaml .Values.volto.resources | nindent 10 }}
-
-        {{- if include "appl.releaseNotesEnabled" . }}
         volumeMounts:
-        # Whole directory (no subPath) so updates of the ConfigMap reach the pod.
+        - name: tmp
+          mountPath: /tmp
+        {{- if include "appl.releaseNotesEnabled" . }}
         - name: release-notes
           mountPath: {{ .Values.releaseNotes.mountPath }}
           readOnly: true
         {{- end }}
-
       {{- with .Values.volto.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -114,8 +137,10 @@ spec:
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- if include "appl.releaseNotesEnabled" . }}
       volumes:
+      - name: tmp
+        emptyDir: {}
+      {{- if include "appl.releaseNotesEnabled" . }}
       - name: release-notes
         configMap:
           name: {{ include "appl.fullname" . }}-release-notes
