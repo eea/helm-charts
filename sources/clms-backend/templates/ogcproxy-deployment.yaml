@@ -27,10 +27,22 @@ spec:
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
       automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: ogcproxy
         image: eeacms/clms-ogcproxy:1.0.3
         imagePullPolicy: {{ .Values.ogcproxy.image.pullPolicy }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
         env:
         - name: TZ
           value: "{{ .Values.timezone }}"
@@ -62,7 +74,14 @@ spec:
 
         resources:
           {{- toYaml .Values.ogcproxy.resources | nindent 10 }}
+        volumeMounts:
+        # Gunicorn uses temporary files for worker heartbeats.
+        - name: tmp
+          mountPath: /tmp
 
+      volumes:
+      - name: tmp
+        emptyDir: {}
       {{- with .Values.ogcproxy.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
