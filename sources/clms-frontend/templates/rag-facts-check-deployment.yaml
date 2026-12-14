@@ -26,15 +26,31 @@ spec:
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
       automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: rag-facts-check
         image: "{{ .Values.ragFactsCheck.image.repository }}:{{ .Values.ragFactsCheck.image.tag }}"
         imagePullPolicy: {{ .Values.ragFactsCheck.image.pullPolicy }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
         env:
         - name: TZ
           value: "{{ .Values.timezone }}"
+        - name: HOME
+          value: /tmp
+        - name: TMPDIR
+          value: /tmp
         {{- range $key, $value := .Values.ragFactsCheck.environment }}
-        {{- if $value }}
+        {{- if and $value (ne $key "HOME") (ne $key "TMPDIR") }}
         - name: {{ $key }}
           value: {{ $value | quote }}
         {{- end }}
@@ -61,7 +77,13 @@ spec:
 
         resources:
           {{- toYaml .Values.ragFactsCheck.resources | nindent 10 }}
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
 
+      volumes:
+      - name: tmp
+        emptyDir: {}
       {{- with .Values.ragFactsCheck.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
