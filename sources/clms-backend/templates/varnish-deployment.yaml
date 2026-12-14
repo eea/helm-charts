@@ -1,3 +1,7 @@
+{{- $env := .Values.varnish.environment | default dict -}}
+{{- if or $env.AUTOKILL_CRON $env.VARNISH_CFG_CONTENT $env.VARNISH_VCL_FILE -}}
+{{- fail "backend Varnish starts directly with a chart-rendered VCL; remove AUTOKILL_CRON, VARNISH_CFG_CONTENT, and VARNISH_VCL_FILE overrides" -}}
+{{- end -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -17,6 +21,8 @@ spec:
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: varnish
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/varnish-configmap.yaml") . | sha256sum }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -24,24 +30,41 @@ spec:
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
       automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: varnish
         image: eeacms/plone-varnish:9.1-1.0
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        command: ["/usr/sbin/varnishd"]
+        args:
+        - -F
+        - -f
+        - /etc/varnish/default.vcl
+        - -a
+        - {{ printf "http=:%v,HTTP" (default .Values.varnish.port $env.VARNISH_HTTP_PORT) | quote }}
+        - -a
+        - {{ printf "proxy=:%v,PROXY" (default 8443 $env.VARNISH_PROXY_PORT) | quote }}
+        - -p
+        - feature=+http2
+        - -s
+        - {{ printf "malloc,%v" (default "2G" $env.VARNISH_SIZE) | quote }}
+        {{- range list "ban_any_variant=100" "thread_pools=8" "thread_pool_timeout=120" "thread_pool_add_delay=0.002" "ban_lurker_sleep=0.1" "send_timeout=3600" "connect_timeout=2s" "first_byte_timeout=300s" "between_bytes_timeout=60s" }}
+        - -p
+        - {{ . | quote }}
+        {{- end }}
         env:
         - name: TZ
           value: "{{ .Values.timezone }}"
-        - name: VARNISH_BACKEND
-          value: "{{ .Values.varnish.backend }}"
-        - name: VARNISH_BACKEND_PORT
-          value: "{{ .Values.varnish.port }}"
-        - name: VARNISH_HTTP_PORT
-          value: "{{ .Values.varnish.port }}"
-        {{- range $key, $value := .Values.varnish.environment }}
-        {{- if ($value) }}
-        - name: {{ $key }}
-          value: {{ $value | quote }}
-        {{- end }}
-        {{- end }}
 
         ports:
         - name: http
@@ -58,7 +81,21 @@ spec:
 
         resources:
           {{- toYaml .Values.varnish.resources | nindent 10 }}
+        volumeMounts:
+        - name: varnish-vcl
+          mountPath: /etc/varnish/default.vcl
+          subPath: default.vcl
+          readOnly: true
+        - name: varnish-lib
+          mountPath: /var/lib/varnish
 
+      volumes:
+      - name: varnish-vcl
+        configMap:
+          name: {{ .Release.Name }}-varnish-config
+      - name: varnish-lib
+        # varnishd loads compiled VCL from here, so use a disk-backed volume.
+        emptyDir: {}
       {{- with .Values.varnish.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
