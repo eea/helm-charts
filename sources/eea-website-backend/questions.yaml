@@ -62,6 +62,19 @@
     default: "ClusterIP"
     required: true
     group: "General"
+  - variable: "networkPolicy.enabled"
+    label: "Enable NetworkPolicy"
+    description: "Apply strict ingress and egress NetworkPolicies to all backend workloads"
+    type: "boolean"
+    default: false
+    required: true
+    group: "General"
+  - variable: "existingSecret"
+    label: "Existing Secret for backend credentials"
+    description: "Optional Secret holding POSTGRES_PASSWORD and sensitive environment keys"
+    type: "string"
+    default: ""
+    group: "General"
   - variable: "debug.enabled"
     label: "Debug"
     description: "Add backend debugging"
@@ -109,7 +122,7 @@
     group: "Plone configuration"
   - variable: "plone.database.POSTGRES_PASSWORD"
     label: "PostgreSQL password"
-    type: "string"
+    type: "password"
     required: true
     group: "Plone configuration"
   - variable: "plone.environment.DEFAULT_PUBLISHER"
@@ -284,9 +297,14 @@
       required: true
     - variable: "postfix.mtpPass"
       label: "Postfix password"
-      description: "Without authentication, emails will not be sent"
+      description: "Without authentication, emails will not be sent. Leave empty when using postfix.mtpPassExistingSecret. Anything typed here stays in the Helm release values, readable by anyone with Secret read access in the namespace."
+      type: "password"
+      required: false
+    - variable: "postfix.mtpPassExistingSecret"
+      label: "Existing Secret for Postfix password"
+      description: "Name of a pre-created Secret holding MTP_PASS (preferred over the inline postfix.mtpPass)"
       type: "string"
-      required: true
+      default: ""
     - variable: "postfix.serverName"
       label: "Application url"
       type: "string"
@@ -314,7 +332,7 @@
       required: true
     - variable: "postfix.mailtrap.ingress.enabled"
       label: "Add mailtrap url in ingress"
-      default: true
+      default: false
       type: "boolean"
       required: true
 
@@ -331,6 +349,21 @@
     description: "If empty, https will not be enabled"
     default: "mailtrap-demo-www.01dev.eea.europa.eu-tls"
     group: "Mail"
+
+  - variable: "postfix.networkPolicy.enabled"
+    label: "Enable Postfix NetworkPolicies"
+    description: "Restrict SMTP ingress to the same namespace and egress to cluster DNS plus the relay port"
+    type: "boolean"
+    default: true
+    required: true
+    group: "Mail"
+    show_subquestion_if: true
+    subquestions:
+    - variable: "postfix.networkPolicy.relayEgressCidr"
+      label: "SMTP relay egress CIDR"
+      description: "Destination allowed on postfix.mtpPort, or on TCP 25 when mtpPort is empty. Default 0.0.0.0/0 excluding 169.254.169.254/32; set the gateway CIDR to restrict outbound SMTP further. Must not cover 169.254.169.254/32."
+      type: "string"
+      default: "0.0.0.0/0"
 
   - variable: "cronjobs.zodbpack.enabled"
     label: "Enable ZODB pack cron job"
@@ -368,21 +401,29 @@
 
   - variable: "nginx.conf"
     label: "Nginx Config"
-    description: "redirects for nginx config"
+    description: "Nginx server config (nginx runs as non-root uid 101 on port 8080; plain 'listen 80;' is rewritten to 8080)"
     type: "multiline"
     required: true
     group: "Nginx"
   
+  - variable: "nginx.basicAuth.existingSecret"
+    label: "Existing Secret for /admin basic auth"
+    description: "Optional Secret holding .htpasswd for /admin"
+    type: "string"
+    default: ""
+    group: "Nginx"
+
   - variable: "nginx.basicAuth.username"
     label: "Username for /admin"
     description: "Set username for /admin endpoint"
     type: "string"
     required: true
     group: "Nginx"
-  
+
   - variable: "nginx.basicAuth.password"
     label: "Password for /admin"
     description: "Set password for /admin endpoint"
-    type: "string"
-    required: true
+    type: "password"
+    required: false
     group: "Nginx"
+
