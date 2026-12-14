@@ -1,5 +1,8 @@
 ## Releases
 
+### Version 0.2.5 - 14 December 2026
+- Fix the `airflow-init` job's `wait-for-postgres` init container: pass `-U airflow` to `pg_isready`. The 0.2.4 pod securityContext runs the job as `runAsUser: 50000`, which has no entry in the postgres image's `/etc/passwd`; without an explicit user, libpq's `pg_fe_getauthname()` fails to resolve the local username and `pg_isready` reports `no attempt` forever, so the init job (and therefore the Airflow 2→3 DB migration) never runs. Found during the 01prod 0.2.4 rollout. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198)
+
 ### Version 0.2.4 - 11 December 2026
 - Pod Security strict-matrix hardening, second wave. (1) Airflow workloads (scheduler, worker, webserver, dag-processor, flower) get `readOnlyRootFilesystem: true` + `/tmp` emptyDir. (2) Pod securityContext now carries the full non-zero `runAsNonRoot`/`runAsUser`/`runAsGroup`/`fsGroup` on postgres (999) and rabbitmq (999), and headless-chrome-api and ide move to pod-level `runAsUser`/`runAsGroup`/`fsGroup` 1000 (ide drops `fsGroup: 0` + `supplementalGroups: [0]`). (3) The root chown init containers (postgres, rabbitmq, ide) are now opt-in via `postgres.chownInit.enabled` / `rabbitmq.chownInit.enabled` / `ide.chownInit.enabled` (default `true`): disable them once the PVC data is already owned by the workload user, e.g. on 01dev. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198)
 
