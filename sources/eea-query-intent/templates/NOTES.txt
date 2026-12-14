@@ -1,14 +1,9 @@
-Enjoy you Alma Linux development image ({{ .Chart.AppVersion }})
+eea-query-intent ({{ .Chart.AppVersion }}) has been deployed.
 
-{{- if .Values.securityEnabled -}}
-This pod has network security enabled. This means you can not
-connect to anything outside the namespace - including the Internet.
+Service endpoint: http://{{ .Release.Name }}:8100
 
-This is to prevent lateral migration. If you need Internet access,
-then redeploy with:
-
-    securityEnabled: false
-
-But don't keep it as default - just like you would use `sudo` temporarily
-for root access on a Linux VM.
+{{- if or .Values.networkPolicy.enabled .Values.securityEnabled }}
+NetworkPolicy is enabled:
+- Ingress is restricted to port 8100 from configured allowedPeers.
+- Egress is denied by default because the model runs offline.
 {{- end }}
