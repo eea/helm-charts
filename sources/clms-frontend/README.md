@@ -1,6 +1,6 @@
 # Copernicus Land Monitoring Service (CLMS) frontend - Plone 6
 
-This chart deploys the Copernicus Land Monitoring Service (CLMS) frontend application using Volto.
+This chart deploys the Copernicus Land Monitoring Service (CLMS) frontend application using Volto
 
 ## Architecture
 
@@ -483,4 +483,4 @@ an unrelated destination is blocked before enabling the same policy in productio
 - Adding nginx configuration [Dobricean Ioan Dorian - [`dc8e63c1`](https://github.com/eea/helm-charts/commit/dc8e63c15d323b60c8bce1423f576348ce24b9cc)]
 
 ### Version 3.493.0
-- Initial CLMS frontend Helm chart release based on insitu-frontend structure 
+- Initial CLMS frontend Helm chart release based on insitu-frontend structure
