@@ -1,0 +1,88 @@
+{{- if .Values.egress.enabled }}
+{{- $dns := .Values.egress.dns }}
+{{- if empty $dns }}
+{{- fail "egress.dns must list the DNS peers for this cluster" }}
+{{- end }}
+{{- range $component, $config := .Values.egress.components }}
+{{- if $config.enabled }}
+{{- if not (has $component (list "apache" "varnish" "volto" "rag-facts-check")) }}
+{{- fail (printf "egress.components has unknown workload %q" $component) }}
+{{- end }}
+{{- if or (and (eq $component "apache") (not $.Values.apache.enabled)) (and (eq $component "rag-facts-check") (not $.Values.ragFactsCheck.enabled)) }}
+{{- fail (printf "cannot enable egress for disabled workload %q" $component) }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "appl.fullname" $ }}-egress-{{ $component }}
+  labels:
+    {{- include "appl.labels" $ | nindent 4 }}
+    component: {{ $component }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "appl.selectorLabels" $ | nindent 6 }}
+      component: {{ $component }}
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+      {{- toYaml $dns | nindent 6 }}
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  {{- if or (eq $component "apache") (eq $component "varnish") }}
+  - to:
+    - podSelector:
+        matchLabels:
+          {{- include "appl.selectorLabels" $ | nindent 10 }}
+          {{- if eq $component "apache" }}
+          component: varnish
+          {{- else }}
+          component: volto
+          {{- end }}
+    ports:
+    - protocol: TCP
+      port: {{ if eq $component "apache" }}{{ $.Values.varnish.port }}{{ else }}3000{{ end }}
+  {{- end }}
+  {{- if eq $component "volto" }}
+  {{- $backendLink := splitList "." $.Values.links.backend }}
+  {{- $backendNamespace := $.Values.egress.backend.namespace }}
+  {{- if and (not $backendNamespace) (ge (len $backendLink) 2) }}
+  {{- $backendNamespace = index $backendLink 1 }}
+  {{- end }}
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ required "set egress.backend.namespace or use service.namespace in links.backend" $backendNamespace | quote }}
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: {{ required "set egress.backend.chartName for the backend pod selector" $.Values.egress.backend.chartName | quote }}
+          app.kubernetes.io/instance: {{ required "set egress.backend.releaseName for the backend pod selector" $.Values.egress.backend.releaseName | quote }}
+          component: varnish
+    ports:
+    - protocol: TCP
+      port: {{ $.Values.egress.backend.port }}
+  {{- if $.Values.ragFactsCheck.enabled }}
+  - to:
+    - podSelector:
+        matchLabels:
+          {{- include "appl.selectorLabels" $ | nindent 10 }}
+          component: rag-facts-check
+    ports:
+    - protocol: TCP
+      port: 8000
+  {{- end }}
+  {{- end }}
+  {{- range $rule := $config.additionalRules }}
+  {{- if or (empty $rule.to) (empty $rule.ports) }}
+  {{- fail (printf "egress.components.%s.additionalRules requires both to and ports" $component) }}
+  {{- end }}
+  {{- toYaml (list $rule) | nindent 2 }}
+  {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

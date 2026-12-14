@@ -18,6 +18,41 @@ timezone: Europe/Copenhagen
 links:
   backend: backend-varnish.clms
 
+# Enable one workload at a time after verifying its destinations in staging.
+# additionalRules accepts NetworkPolicy egress rules with explicit peers and ports.
+# Use the cluster's approved egress gateway or verified CIDRs for external endpoints.
+egress:
+  enabled: false
+  dns:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+  backend:
+    # Defaults to the namespace in links.backend.
+    namespace: ""
+    chartName: clms-backend
+    releaseName: clms-backend
+    port: 8080
+  components:
+    apache:
+      enabled: false
+      # Saved CLMS Apache configs also proxy to sh.dataspace.copernicus.eu.
+      additionalRules: []
+    varnish:
+      enabled: false
+      additionalRules: []
+    volto:
+      enabled: false
+      # Check configured chatbot, search, analytics, and Sentry destinations.
+      additionalRules: []
+    rag-facts-check:
+      enabled: false
+      # Allow the configured LLM_API_BASE via the approved egress path.
+      additionalRules: []
+
 ingress:
   annotations:
     cert-manager.io/cluster-issuer: 01dev-eea-letsencrypt

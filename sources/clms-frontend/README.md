@@ -22,6 +22,24 @@ The chart deploys a three-tier architecture:
 | volto.environment.DANSWER_URL | string | "" | Danswer service URL |
 | volto.environment.LLMGW_URL | string | "" | LLM Gateway URL |
 
+## Frontend egress
+
+Set `egress.enabled=true` and enable one policy at a time under
+`egress.components` in staging. Every enabled policy allows DNS through the
+peers in `egress.dns`. Verify those peers against the cluster's DNS setup.
+The built-in rules allow Apache to reach frontend Varnish, frontend Varnish to
+reach Volto, and Volto to reach backend Varnish and the bundled RAG service when
+enabled. If a release uses a different backend, set the backend namespace,
+release labels, and port under `egress.backend`.
+
+Add rules with explicit destination peers and ports under each workload's
+`additionalRules`. Check the CDSE proxy route for Apache, the configured
+server-side integrations and Sentry for Volto, and the LLM gateway for RAG.
+Use approved egress gateway peers or verified destination CIDRs. For Sentry
+through a cluster ingress, verify which destination the network plugin sees
+before adding a rule. In staging, confirm that required connections work and
+an unrelated destination is blocked before enabling the same policy in production.
+
 ## Releases
 
 ### Version 7.87.0 - 11 December 2026
