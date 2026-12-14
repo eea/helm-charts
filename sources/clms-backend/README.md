@@ -67,6 +67,9 @@ in staging before enabling the same policy in production.
 
 ## Releases
 
+### Version 2.52.4 - 14 December 2026
+- api whitelist [GhitaB - [`3f4caa224`](https://github.com/eea/helm-charts/commit/3f4caa2249124b699dbdf746700058300931f9d3)]
+
 ### Version 2.52.2 - 14 December 2026
 - security updates [GhitaB - [`98a7c6a5a`](https://github.com/eea/helm-charts/commit/98a7c6a5a3db10ce1abd5b63331033abfa564121)]
 
