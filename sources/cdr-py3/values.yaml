@@ -462,11 +462,12 @@ serviceAccount:
 podAnnotations: {}
 
 # The Zope instances and the cron jobs (not the subcharts). The images already
-# run as uid 1000; this makes Kubernetes enforce it. The root filesystem stays
-# writable for the Zope image: its entrypoint edits /opt/zope/etc and
-# zope.i18n compiles missing .mo files into site-packages (the zeopack cron
-# job's is read-only). No fsGroup: it would make the kubelet chown the tmpdir
-# and zip cache PVCs; the blob cache emptyDir is world-writable already.
+# run as uid 1000; this makes Kubernetes enforce it. Read-only root
+# filesystem: what Zope writes goes to emptyDirs on /opt/zope/etc (filled by
+# the zope-etc init container) and /opt/zope/var, /tmp and the data volumes
+# (see appl.zopeEtcInitContainer in _helpers.tpl). No fsGroup: it would make
+# the kubelet chown the tmpdir and zip cache PVCs; the blob cache emptyDir is
+# world-writable already.
 podSecurityContext:
   runAsNonRoot: true
   seccompProfile:
@@ -476,6 +477,7 @@ securityContext:
   runAsNonRoot: true
   runAsUser: 1000
   runAsGroup: 1000
+  readOnlyRootFilesystem: true
   privileged: false
   allowPrivilegeEscalation: false
   capabilities:

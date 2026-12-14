@@ -29,6 +29,8 @@ spec:
             {{- toYaml . | nindent 12 }}
           {{- end }}
 
+          initContainers:
+            {{- include "appl.zopeEtcInitContainer" . | nindent 12 }}
           containers:
           - name: {{ include "appl.fullname" . }}
             image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
@@ -39,12 +41,13 @@ spec:
             imagePullPolicy: {{ .Values.image.pullPolicy }}
             resources:
               {{- toYaml .Values.cronautocleanup.resources | nindent 14 }}
-            command:
-            - /bin/bash
+            # Pass via args so the image entrypoint runs first and generates
+            # /opt/zope/etc/zodb.conf before zconsole tries to read it.
+            args:
+            - bash
             - -c
             - |
-              /zope-setup.sh && \
-              /opt/zope/bin/instance run /opt/zope/bin/auto_cleanup \
+              /opt/zope/bin/zconsole run /opt/zope/etc/zope.conf /opt/zope/bin/auto_cleanup \
                 --container /xmlexports/prefills/designation_types \
                 --recursive true \
                 --c_type File \
@@ -61,5 +64,14 @@ spec:
               {{- . | nindent 14 }}
             {{- end }}
 
+            volumeMounts:
+              {{- include "appl.zopeWritableMounts" . | nindent 14 }}
+              - mountPath: /tmp
+                name: tmp
+
           restartPolicy: Never
+          volumes:
+            {{- include "appl.zopeWritableVolumes" . | nindent 12 }}
+            - name: tmp
+              emptyDir: {}
 {{- end }}

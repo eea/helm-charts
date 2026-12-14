@@ -4,6 +4,25 @@ The Central Data Repository is part of the Reportnet architecture. The Central D
 
 This chart is almost configured for production use.
 
+## Pod security
+
+- `podSecurityContext` / `securityContext` apply to the Zope instances and the
+  cron jobs: RuntimeDefault seccomp, non-root 1000:1000 (the image user
+  `zope-www`), no privilege escalation, all capabilities dropped, no service
+  account token. No fsGroup (the kubelet would chown the tmpdir and zip cache
+  PVCs); the blob cache emptyDir is writable by every user.
+- Read-only root filesystem: the entrypoint's generated configuration and
+  Zope's clienthome go to emptyDirs on `/opt/zope/etc` (the image's files copied
+  in first by the `zope-etc` init container, as the Zope user) and
+  `/opt/zope/var`, in the instances and in the cron jobs that run Zope code.
+  Measured with the 6.3-16 images, read-only, in the paths tested (startup,
+  ZEO with shared and cached blobs, the zip cache, Beaker sessions in Valkey,
+  ZMI uploads, `zconsole run`): nothing else is written outside these, `/tmp`
+  and the data volumes. An image that does not compile its translations
+  at build only logs a warning per missing `.mo` file. The entrypoint's
+  `inituser` (with `ZOPE_ADMIN_PASSWORD`, which the chart does not set) needs a
+  base image that skips it on a read-only filesystem.
+
 ## Network Security Policies
 
 This Helm chart deploys Kubernetes Network Policies to enhance the security of the CDR application. Every workload has its own policy, on by default, restricting both its ingress and its egress: network traffic is only allowed if explicitly permitted.

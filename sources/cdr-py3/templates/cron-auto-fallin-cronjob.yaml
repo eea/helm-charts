@@ -29,6 +29,8 @@ spec:
             {{- toYaml . | nindent 12 }}
           {{- end }}
 
+          initContainers:
+            {{- include "appl.zopeEtcInitContainer" . | nindent 12 }}
           containers:
           - name: {{ include "appl.fullname" . }}
             image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
@@ -66,6 +68,7 @@ spec:
             - name: SCHEDULE_PERIOD
               value: '{{ .Values.cronautofallin.env.schedulePeriod }}'
             volumeMounts:
+              {{- include "appl.zopeWritableMounts" . | nindent 14 }}
               {{- if .Values.instance.env.zipCacheEnabled }}
               - mountPath: /opt/zope/var/zip_cache
                 name: {{ include "appl.fullname" . }}-zipcache-storage
@@ -75,6 +78,7 @@ spec:
 
           restartPolicy: Never
           volumes:
+            {{- include "appl.zopeWritableVolumes" . | nindent 12 }}
             {{- if .Values.instance.env.zipCacheEnabled }}
             - name: {{ include "appl.fullname" . }}-zipcache-storage
               persistentVolumeClaim:

@@ -29,6 +29,8 @@ spec:
             {{- toYaml . | nindent 12 }}
           {{- end }}
 
+          initContainers:
+            {{- include "appl.zopeEtcInitContainer" . | nindent 12 }}
           containers:
           - name: {{ include "appl.fullname" . }}
             image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
@@ -58,5 +60,14 @@ spec:
             env:
               {{- . | nindent 14 }}
             {{- end }}
+            volumeMounts:
+              {{- include "appl.zopeWritableMounts" . | nindent 14 }}
+              - mountPath: /tmp
+                name: tmp
+
           restartPolicy: Never
+          volumes:
+            {{- include "appl.zopeWritableVolumes" . | nindent 12 }}
+            - name: tmp
+              emptyDir: {}
 {{- end }}
