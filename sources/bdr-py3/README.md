@@ -445,6 +445,9 @@ schedule deadlines prevent a hung job from blocking future executions under
 
 ## Releases
 
+### Version 1.1.6 - 14 December 2026
+- Updated appVersion to 6.3-17 [Olimpiu Rob - [`b63b8992a`](https://github.com/eea/helm-charts/commit/b63b8992a98c4929ca217650df4eb2f2b711e379)]
+
 ### Version 1.1.5 - 14 December 2026
 - Read-only root filesystem for Zope: emptyDirs on /opt/zope/etc (filled by a zope-etc init container) and /opt/zope/var; remove the sessions volume, its cleanup cron job, BEAKER_PATH and BEAKER_SECRET [Olimpiu Rob - [`a27ee960b`](https://github.com/eea/helm-charts/commit/a27ee960b45ecc33bebff9d58df4f5067dce1c4c)]
 
