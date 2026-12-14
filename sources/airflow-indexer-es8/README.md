@@ -1,5 +1,8 @@
 ## Releases
 
+### Version 0.2.8 - 14 December 2026
+- Allow logstash egress to rabbitmq 5672 in the per-workload egress NetworkPolicies: the 0.2.7 logstash 8.19.26 rollout started `search_pipeline`, whose rabbitmq `search_queue` input then failed with `Connection timed out` (rabbitmq 5672 was only allowed for airflow-worker and flower). The consumer path had never run under the 0.2.3+ policies, so the gap was invisible before. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198)
+
 ### Version 0.2.7 - 14 December 2026
 - Upgrade Logstash from 7.16.1 (`eeacms/logstash:v0.0.3`) to 8.19.26 with a read-only-rootfs-safe entrypoint (`eeacms/logstash:8.19.26-ro`, built from eea/eea.docker.logstash branch `8.19.26-ro`, [PR #2](https://github.com/eea/eea.docker.logstash/pull/2)). The old entrypoint linked the PVC config into `/usr/share/logstash` with `rm`/`ln -s`, which fails under `readOnlyRootFilesystem: true` (0.2.0+), so logstash ran with the image-default config (pipeline `main`, `elasticsearch:9200`): 924 licensereader errors in ~4h on 01prod and the rabbitmq `search_queue` consumer down. The new entrypoint assembles the runtime config in `/tmp` (emptyDir) and passes it via `--path.settings`, never writing the image filesystem. Verified in-cluster with the chart's exact securityContext before deployment. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198)
 
