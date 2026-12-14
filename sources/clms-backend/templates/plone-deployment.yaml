@@ -1,3 +1,9 @@
+{{- $needsWritableConfig := false -}}
+{{- range $key, $value := .Values.plone.environment -}}
+{{- if and $value (or (hasPrefix "CORS_" $key) (eq $key "LISTEN_PORT")) -}}
+{{- $needsWritableConfig = true -}}
+{{- end -}}
+{{- end -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -25,9 +31,38 @@ spec:
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
       automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 500
+        runAsGroup: 500
+        fsGroup: 500
+        seccompProfile:
+          type: RuntimeDefault
+      {{- if $needsWritableConfig }}
+      # The image entrypoint writes CORS and listener overrides into /app/etc.
+      initContainers:
+      - name: prepare-plone-config
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+        command: ["/bin/sh", "-ec", "cp -R /app/etc/. /config/"]
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: config
+          mountPath: /config
+      {{- end }}
       containers:
       - name: plone
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
         env:
         - name: SERVER_NAME
           value: "{{ .Values.plone.hostname }}"
@@ -85,7 +120,25 @@ spec:
                    
         resources:
           {{- toYaml .Values.plone.resources | nindent 10 }}
+        volumeMounts:
+        - name: data
+          mountPath: /data
+        - name: tmp
+          mountPath: /tmp
+        {{- if $needsWritableConfig }}
+        - name: config
+          mountPath: /app/etc
+        {{- end }}
 
+      volumes:
+      - name: data
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}
+      {{- if $needsWritableConfig }}
+      - name: config
+        emptyDir: {}
+      {{- end }}
       {{- with .Values.plone.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
