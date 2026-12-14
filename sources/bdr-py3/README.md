@@ -428,6 +428,9 @@ schedule deadlines prevent a hung job from blocking future executions under
 
 ## Releases
 
+### Version 1.1.4 - 14 December 2026
+- Egress to the ingress controllers on their container ports (Traefik 8000/8443, per-entry ports), also for the webforms proxy / Apache (externalEgress.pods.<pod>.ingressControllers): sites behind this cluster's own load balancer timed out. scripts/check-egress.py resolves with Zope's own Python in the pod (sh + getent as fallback) [Olimpiu Rob - [`39ea421b5`](https://github.com/eea/helm-charts/commit/39ea421b54fcbb194c037335945562ef9957367f)]
+
 ### Version 1.1.3 - 14 December 2026
 - Fixed comment [Olimpiu Rob - [`b512f5cc9`](https://github.com/eea/helm-charts/commit/b512f5cc91882d0ae2f4b1c8969eb19743e892b9)]
 
