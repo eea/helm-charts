@@ -51,6 +51,11 @@ spec:
                 name: {{ include "appl.fullname" . }}-instance-env
             - secretRef:
                 name: {{ include "appl.instanceSecretName" . }}
+            {{- with (include "appl.valkeyPasswordEnv" .) }}
+            # Valkey's password (REDIS_URL comes from the ConfigMap)
+            env:
+              {{- . | nindent 14 }}
+            {{- end }}
             volumeMounts:
               {{- if .Values.instance.env.zipCacheEnabled }}
               - mountPath: /opt/zope/var/zip_cache

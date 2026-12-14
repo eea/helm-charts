@@ -124,3 +124,18 @@ renders from valkey.auth.password. Key: valkey.auth.existingSecretKey (password)
 {{- define "appl.valkeyAuthEnabled" -}}
 {{- if and .Values.valkey.enabled (.Values.valkey.auth | default dict).enabled }}true{{ end }}
 {{- end }}
+
+{{/*
+REDIS_PASSWORD for the pods that run Zope code (the instances and the cron
+jobs), while Valkey requires a password: one env entry, else nothing.
+Products.Reportek adds it to REDIS_URL.
+*/}}
+{{- define "appl.valkeyPasswordEnv" -}}
+{{- if include "appl.valkeyAuthEnabled" . }}
+- name: REDIS_PASSWORD
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "appl.valkeyAuthSecretName" . }}
+      key: {{ .Values.valkey.auth.existingSecretKey | default "password" }}
+{{- end }}
+{{- end }}
