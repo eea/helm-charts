@@ -23,9 +23,21 @@ spec:
           {{- end }}
           serviceAccountName: {{ include "appl.serviceAccountName" . }}
           automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 100
+            runAsGroup: 101
+            seccompProfile:
+              type: RuntimeDefault
           containers:
           - name: techlibimporter
             image: "{{ .Values.techlibimporter.image.repository }}:{{ .Values.techlibimporter.image.tag }}"
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                - ALL
             command:
             - /bin/sh
             - -c
