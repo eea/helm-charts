@@ -23,6 +23,9 @@ Network Policy:
 
 ## Releases
 
+### Version 0.1.7 - 14 December 2026
+- networkPolicy.ldapsEgress, to drop the LDAPS-to-anywhere rule [Olimpiu Rob - [`b4f2f3dc2`](https://github.com/eea/helm-charts/commit/b4f2f3dc2120e59098b73dbb75a17620379088a8)]
+
 ### Version 0.1.6 - 11 December 2026
 - Docs: ingress from allowedComponents, egress only DNS and LDAPS [Olimpiu Rob - [`c2078f09b`](https://github.com/eea/helm-charts/commit/c2078f09b036d9bb815f1c4ff6e37c5c88731070)]
 
