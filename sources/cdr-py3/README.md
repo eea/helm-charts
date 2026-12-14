@@ -312,6 +312,9 @@ between the two files.
 
 ## Releases
 
+### Version 1.1.7 - 14 December 2026
+- Automated release of [eeacms/reportek-cdr:6.3-17](https://github.com/eea/eea.docker.reportek.cdr-instance/releases) [EEA Jenkins - [`870cbf9f0`](https://github.com/eea/helm-charts/commit/870cbf9f07d449df778fe3aa8fb0aedf6a08b584)]
+
 ### Version 1.1.6 - 14 December 2026
 - Read-only root filesystem for Zope: emptyDirs on /opt/zope/etc (filled by a zope-etc init container) and /opt/zope/var, in the instances and the cron jobs that run Zope code; cron-auto-cleanup uses zconsole run [Olimpiu Rob - [`f110f1460`](https://github.com/eea/helm-charts/commit/f110f14603430fca3b69bf2f4e2d40dcef7e9233)]
 
