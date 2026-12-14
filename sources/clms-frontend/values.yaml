@@ -73,6 +73,9 @@ ingress:
   tls: enabled
 
 volto:
+  # List the environment variable names to read from this Secret.
+  existingSecret: ""
+  secretKeys: []
   serviceType: ClusterIP
   hostname: dev-clms.copernicus.01dev.eea.europa.eu
   replicaCount: 1
@@ -151,6 +154,9 @@ volto:
     successThreshold: 2
 
 ragFactsCheck:
+  # Use a separate Secret for the checker's LLM_API_KEY.
+  existingSecret: ""
+  secretKeys: []
   # Claim verification for the chatbot. The Volto add-on (volto-eea-chatbot) posts
   # /_ha/generate to the Volto SSR proxy, which forwards it here. One instance per
   # release; the service is cluster-internal and has no auth.

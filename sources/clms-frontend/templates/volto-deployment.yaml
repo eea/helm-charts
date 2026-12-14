@@ -67,8 +67,11 @@ spec:
         - name: RAG_FACT_CHECKER_URL
           value: "http://rag-facts-check:8000"
         {{- end }}
+        {{- with (include "clms-frontend.secretEnvironment" (dict "workload" .Values.volto "reserved" (list "PORT" "HOME" "TMPDIR" "RAZZLE_SENTRY_RELEASE" "RAZZLE_FRONTEND_VERSION" "RAZZLE_FRONTEND_NAME" "SENTRY_RELEASE" "TZ" "RAG_FACT_CHECKER_URL")) | trim) }}
+        {{- . | nindent 8 }}
+        {{- end }}
         {{- range $key, $value := .Values.volto.environment }}
-        {{- if and $value (not (has $key (list "RAZZLE_FRONTEND_VERSION" "RAZZLE_FRONTEND_NAME" "HOME" "TMPDIR"))) }}
+        {{- if and (and $value (not (has $key (list "RAZZLE_FRONTEND_VERSION" "RAZZLE_FRONTEND_NAME" "HOME" "TMPDIR")))) (not (has $key ($.Values.volto.secretKeys | default list))) }}
         - name: {{ $key }}
           value: {{ $value | quote }}
         {{- end }}

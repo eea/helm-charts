@@ -22,6 +22,20 @@ The chart deploys a three-tier architecture:
 | volto.environment.DANSWER_URL | string | "" | Danswer service URL |
 | volto.environment.LLMGW_URL | string | "" | LLM Gateway URL |
 
+## Existing Secrets
+
+Create separate Volto and RAG Secrets in the release namespace. Set
+`volto.existingSecret` or `ragFactsCheck.existingSecret`, then list the
+environment variable names to read under that workload's `secretKeys`.
+Unlisted variables continue to use their existing Helm values.
+
+Volto keys can include `LLM_API_KEY`, `ONYX_API_KEY`, `LLMGW_TOKEN`,
+`SENTRY_AUTH_TOKEN`, and search DSNs that contain credentials. The frontend
+debug Deployment shares the Volto configuration. The RAG Secret can supply its
+own `LLM_API_KEY`. In Rancher, set the Secret references and clear the
+corresponding plaintext overrides in the same release update. Historical Helm
+revisions may still contain previous values.
+
 ## Frontend egress
 
 Set `egress.enabled=true` and enable one policy at a time under

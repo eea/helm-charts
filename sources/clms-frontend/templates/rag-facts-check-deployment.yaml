@@ -49,8 +49,11 @@ spec:
           value: /tmp
         - name: TMPDIR
           value: /tmp
+        {{- with (include "clms-frontend.secretEnvironment" (dict "workload" .Values.ragFactsCheck "reserved" (list "HOME" "TMPDIR" "TZ")) | trim) }}
+        {{- . | nindent 8 }}
+        {{- end }}
         {{- range $key, $value := .Values.ragFactsCheck.environment }}
-        {{- if and $value (ne $key "HOME") (ne $key "TMPDIR") }}
+        {{- if and (and $value (ne $key "HOME") (ne $key "TMPDIR")) (not (has $key ($.Values.ragFactsCheck.secretKeys | default list))) }}
         - name: {{ $key }}
           value: {{ $value | quote }}
         {{- end }}

@@ -45,17 +45,15 @@ spec:
           value: "{{ .Values.image.tag | default .Chart.AppVersion }}"
         - name: TZ
           value: "{{ .Values.timezone }}"
-        - name: RELSTORAGE_DSN
-          value: "host='postgres' dbname='{{ .Values.plone.database.POSTGRES_DB }}' user='{{ .Values.plone.database.POSTGRES_USER }}' password='{{ .Values.plone.database.POSTGRES_PASSWORD }}'"
-        {{- if .Values.postgresDownloadtool.enabled }}
-        - name: DOWNLOADTOOL_DB_DSN
-          value: "dbname={{ .Values.postgresDownloadtool.dbName }} user={{ .Values.postgresDownloadtool.dbUser }} password={{ .Values.postgresDownloadtool.dbPassword }} host=postgres"
+        {{- include "clms-backend.relstorageEnv" . | nindent 8 }}
+        {{- with (include "clms-backend.downloadtoolEnv" . | trim) }}
+        {{- . | nindent 8 }}
         {{- end }}
-        {{- range $key, $value := .Values.plone.environment }}
-        {{- if ($value) }}
-        - name: {{ $key }}
-          value: {{ $value | quote }}
+        {{- if .Values.ploneAuthTokenExistingSecret }}
+        {{- include "clms-backend.ploneAuthEnv" . | nindent 8 }}
         {{- end }}
+        {{- with (include "clms-backend.ploneEnvironment" (dict "root" . "secretKeys" .Values.plone.secretKeys) | trim) }}
+        {{- . | nindent 8 }}
         {{- end }}
 
         ports:

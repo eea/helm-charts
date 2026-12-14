@@ -45,7 +45,15 @@ spec:
             command:
             - /bin/sh
             - -c
+            {{- if has "CDSE_MONITOR_VIEW_TOKEN" (.Values.plone.secretKeys | default list) }}
+            - curl --silent --show-error --get --data-urlencode "token=$CDSE_MONITOR_VIEW_TOKEN" -- "$TECH_LIB_IMPORT_URL"
+            env:
+            - name: TECH_LIB_IMPORT_URL
+              value: {{ .Values.plone.environment.TECH_LIB_IMPORT_URL | quote }}
+            {{- include "clms-backend.secretEnv" (dict "name" "CDSE_MONITOR_VIEW_TOKEN" "secret" .Values.plone.existingSecret) | nindent 12 }}
+            {{- else }}
             - 'curl -v "{{ .Values.plone.environment.TECH_LIB_IMPORT_URL }}?token={{ .Values.plone.environment.CDSE_MONITOR_VIEW_TOKEN }}"'
+            {{- end }}
             resources:
               {{- toYaml .Values.techlibimporter.resources | nindent 14 }}
 

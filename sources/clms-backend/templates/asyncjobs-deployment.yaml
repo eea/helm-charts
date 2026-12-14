@@ -55,9 +55,8 @@ spec:
           value: "redis"
         - name: REDIS_PORT
           value: "6379"
-        {{- if .Values.ploneAuthToken }}
-        - name: PLONE_AUTH_TOKEN
-          value: {{ .Values.ploneAuthToken | quote }}
+        {{- with (include "clms-backend.ploneAuthEnv" . | trim) }}
+        {{- . | nindent 8 }}
         {{- end }}
 
         ports:

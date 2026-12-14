@@ -88,3 +88,16 @@ Create the name of the service account to use
 {{- end }}
 {{- $vcl -}}
 {{- end }}
+
+{{- define "clms-frontend.secretEnvironment" -}}
+{{- range $key := .workload.secretKeys | default list | uniq -}}
+{{- if has $key $.reserved -}}
+{{- fail (printf "cannot configure chart-managed environment variable %s as a secret key" $key) -}}
+{{- end }}
+- name: {{ $key }}
+  valueFrom:
+    secretKeyRef:
+      name: {{ required "existingSecret is required when secretKeys are set" $.workload.existingSecret | quote }}
+      key: {{ $key | quote }}
+{{- end }}
+{{- end }}

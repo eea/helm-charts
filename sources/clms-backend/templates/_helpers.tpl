@@ -158,3 +158,70 @@ volumes:
   emptyDir: {}
 {{- end }}
 {{- end }}
+
+{{- define "clms-backend.secretEnv" -}}
+- name: {{ .name }}
+  valueFrom:
+    secretKeyRef:
+      name: {{ required (printf "existing Secret name is required for %s" .name) .secret | quote }}
+      key: {{ .name | quote }}
+{{- end }}
+
+{{- define "clms-backend.relstorageEnv" -}}
+{{- $database := .Values.plone.database -}}
+{{- if $database.existingSecret -}}
+{{ include "clms-backend.secretEnv" (dict "name" "RELSTORAGE_DSN" "secret" $database.existingSecret) }}
+{{- else -}}
+- name: RELSTORAGE_DSN
+  value: {{ printf "host='postgres' dbname='%v' user='%v' password='%v'" $database.POSTGRES_DB $database.POSTGRES_USER $database.POSTGRES_PASSWORD | quote }}
+{{- end -}}
+{{- end }}
+
+{{- define "clms-backend.downloadtoolEnv" -}}
+{{- $downloadtool := .Values.postgresDownloadtool -}}
+{{- if $downloadtool.enabled -}}
+{{- if $downloadtool.existingSecret -}}
+{{ include "clms-backend.secretEnv" (dict "name" "DOWNLOADTOOL_DB_DSN" "secret" $downloadtool.existingSecret) }}
+{{- else -}}
+- name: DOWNLOADTOOL_DB_DSN
+  value: {{ printf "dbname=%v user=%v password=%v host=postgres" $downloadtool.dbName $downloadtool.dbUser $downloadtool.dbPassword | quote }}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{- define "clms-backend.ploneAuthEnv" -}}
+{{- if .Values.ploneAuthTokenExistingSecret -}}
+{{ include "clms-backend.secretEnv" (dict "name" "PLONE_AUTH_TOKEN" "secret" .Values.ploneAuthTokenExistingSecret) }}
+{{- else if .Values.ploneAuthToken -}}
+- name: PLONE_AUTH_TOKEN
+  value: {{ .Values.ploneAuthToken | quote }}
+{{- end -}}
+{{- end }}
+
+{{- define "clms-backend.ploneEnvironment" -}}
+{{- $values := .root.Values -}}
+{{- $managed := list "RELSTORAGE_DSN" "DOWNLOADTOOL_DB_DSN" "PLONE_AUTH_TOKEN" -}}
+{{- $reserved := concat $managed (list "SERVER_NAME" "SENTRY_SITE" "GRAYLOG_FACILITY" "BACKEND_VERSION" "SENTRY_RELEASE" "TZ" "REDIS_HOST" "REDIS_PORT") -}}
+{{- range $key := .secretKeys | default list | uniq -}}
+{{- if or (has $key $reserved) (hasPrefix "CORS_" $key) (eq $key "LISTEN_PORT") -}}
+{{- fail (printf "cannot configure chart-managed environment variable %s in secretKeys" $key) -}}
+{{- end }}
+{{ include "clms-backend.secretEnv" (dict "name" $key "secret" $values.plone.existingSecret) }}
+{{- end }}
+{{- $overrides := concat ($values.plone.secretKeys | default list) (.secretKeys | default list) -}}
+{{- if $values.plone.database.existingSecret -}}
+{{- $overrides = append $overrides "RELSTORAGE_DSN" -}}
+{{- end -}}
+{{- if and $values.postgresDownloadtool.enabled $values.postgresDownloadtool.existingSecret -}}
+{{- $overrides = append $overrides "DOWNLOADTOOL_DB_DSN" -}}
+{{- end -}}
+{{- if $values.ploneAuthTokenExistingSecret -}}
+{{- $overrides = append $overrides "PLONE_AUTH_TOKEN" -}}
+{{- end -}}
+{{- range $key, $value := $values.plone.environment -}}
+{{- if and $value (not (has $key $overrides)) }}
+- name: {{ $key }}
+  value: {{ $value | quote }}
+{{- end }}
+{{- end }}
+{{- end }}

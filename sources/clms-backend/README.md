@@ -8,6 +8,26 @@ This chart deployes the CLMS backend app
 | ------------- | ---- | ------- | --------------------------------- |
 | debug.enabled | bool | false   | Activate the Plone debug instance |
 
+## Existing Secrets
+
+Create Secrets in the release namespace before configuring these values. The
+chart reads the named keys from those Secrets. Release values keep their
+current behavior until a reference or key is configured.
+
+| Helm value | Key in the existing Secret | Consumers |
+|---|---|---|
+| `plone.database.existingSecret` | `RELSTORAGE_DSN`, the complete connection string | Plone, ZODB pack, Entra sync, and backend debug |
+| `postgresDownloadtool.existingSecret` | `DOWNLOADTOOL_DB_DSN`, the complete connection string | Plone and backend debug when the download-tool database is enabled |
+| `ploneAuthTokenExistingSecret` | `PLONE_AUTH_TOKEN` | Plone, async jobs, and backend debug |
+| `plone.existingSecret` with `plone.secretKeys` | Environment variable names such as `CDSE_MONITOR_VIEW_TOKEN`, `CDSE_USAGE_VIEW_TOKEN`, `SENTRY_DSN`, and `PLONE_REGISTRY_YAML_CONTENT` | Plone and backend debug. The technical library importer reads `CDSE_MONITOR_VIEW_TOKEN` from the same Secret when selected. |
+| `plone.existingSecret` with `entrasync.secretKeys` or `zodbpack.secretKeys` | Select the environment keys required by each job | Entra sync or ZODB pack |
+| `postfix.mtpPassExistingSecret` | `MTP_PASS` by default, configurable with `postfix.mtpPassSecretKey` | Postfix |
+
+When moving a shared Plone environment variable to a Secret, add the key to
+each CronJob's `secretKeys` if that job also needs it. In Rancher, set the
+Secret references and clear the corresponding plaintext overrides in the same
+release update. Historical Helm revisions may still contain previous values.
+
 ## Backend egress
 
 Set `egress.enabled=true` and enable one policy at a time under

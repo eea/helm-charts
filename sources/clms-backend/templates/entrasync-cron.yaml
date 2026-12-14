@@ -51,13 +51,9 @@ spec:
               value: "{{ .Values.image.tag | default .Chart.AppVersion }}"
             - name: TZ
               value: "{{ .Values.timezone }}"
-            - name: RELSTORAGE_DSN
-              value: "host='postgres' dbname='{{ .Values.plone.database.POSTGRES_DB }}' user='{{ .Values.plone.database.POSTGRES_USER }}' password='{{ .Values.plone.database.POSTGRES_PASSWORD }}'"
-            {{- range $key, $value := .Values.plone.environment }}
-            {{- if ($value) }}
-            - name: {{ $key }}
-              value: {{ $value | quote }}
-            {{- end }}
+            {{- include "clms-backend.relstorageEnv" . | nindent 12 }}
+            {{- with (include "clms-backend.ploneEnvironment" (dict "root" . "secretKeys" .Values.entrasync.secretKeys) | trim) }}
+            {{- . | nindent 12 }}
             {{- end }}
             resources:
               {{- toYaml .Values.entrasync.resources | nindent 14 }}

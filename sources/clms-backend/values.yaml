@@ -16,6 +16,8 @@ serviceAccount:
 timezone: Europe/Copenhagen
 
 ploneAuthToken: ""
+# Existing Secret containing PLONE_AUTH_TOKEN for Plone and async jobs.
+ploneAuthTokenExistingSecret: ""
 
 links:
   createServices: true
@@ -118,9 +120,14 @@ plone:
     requests:
       memory: 2Gi
   database:
+    # Existing Secret containing the complete RELSTORAGE_DSN.
+    existingSecret: ""
     POSTGRES_DB: database
     POSTGRES_USER: databaseuser
     POSTGRES_PASSWORD: databasepassword
+  # List the environment variable names to read from this Secret.
+  existingSecret: ""
+  secretKeys: []
   environment:
     GRAYLOG: "logcentral.eea.europa.eu:12201"
     SENTRY_DSN: ""
@@ -229,6 +236,8 @@ debug:
 
 entrasync:
   enabled: false
+  # Optional environment keys from plone.existingSecret for this job.
+  secretKeys: []
   schedule: "0 0 3 * *"
   keepSuccessfulPods: 3
   keepFailedPods: 5
@@ -248,6 +257,8 @@ entrasync:
 
 zodbpack:
   enabled: false
+  # Optional environment keys from plone.existingSecret for this job.
+  secretKeys: []
   schedule: "0 0 3 * *"
   keepSuccessfulPods: 3
   keepFailedPods: 5
@@ -342,6 +353,8 @@ ogcproxy:
 
 postgresDownloadtool:
   enabled: false
+  # Existing Secret containing the complete DOWNLOADTOOL_DB_DSN.
+  existingSecret: ""
   dbName: downloadtool
   dbUser: zope
   dbPassword: zope
@@ -386,6 +399,8 @@ postfix:
   dryrun: false
   serverName: dev-land.copernicus.01dev.eea.europa.eu
   mtpPass: ""
+  mtpPassExistingSecret: ""
+  mtpPassSecretKey: MTP_PASS
   mtpPort: ""
   mtpRelay: ""
   mtpUser: ""
