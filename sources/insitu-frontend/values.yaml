@@ -5,6 +5,11 @@ image:
 
 imagePullSecrets: []
 
+existingSecret: ""
+secretEnvKeys:
+  - SENTRY_AUTH_TOKEN
+  - RAZZLE_SENTRY_DSN
+
 nameOverride: ""
 fullnameOverride: ""
 
@@ -15,36 +20,70 @@ serviceAccount:
 
 timezone: Europe/Copenhagen
 
-links:
-  backend: backend-varnish.insitu
+networkPolicy:
+  enabled: false
+  ingressPeers: []
+  backendVarnishPort: 8080
+  externalPorts:
+    - 80
+    - 443
+  additionalEgress: []
 
 ingress:
+  certificate: dev-insitu.copernicus.01dev.eea.europa.eu-tls
+  tls: enabled
   annotations:
     cert-manager.io/cluster-issuer: 01dev-eea-letsencrypt
     nginx.ingress.kubernetes.io/configuration-snippet: |-
-      more_set_headers 'Server HTTPS'
-        'Strict-Transport-Security max-age=31536000; includeSubDomains; preload'
-        "Expect-CT max-age=604800, report-uri='https://sentry.eea.europa.eu/api/45/security/?sentry_key=0343e20fc4e0469790b6016561f032e3'"
-        'X-Content-Type-Options nosniff'
-        'X-XSS-Protection "1; mode=block"'
-        "X-Frame-Options 'SAMEORIGIN'"
-        "Referrer-Policy origin"
-        'Permissions-Policy accelerometer=(), autoplay=(), camera=(), encrypted-media=(), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), sync-xhr=(self), usb=()';
+      if ($uri ~* "\.map$") { return 404; }
+      more_clear_headers 'Server' 'X-Powered-By' 'X-Backend-Name' 'X-Backend' 'Via' 'X-Varnish' 'X-Varnish-Caching-Rule-Id' 'X-Varnish-Header-Set-Id' 'X-Cacheable' 'X-Cache-Stream' 'x-url' 'grace';
+      more_set_headers
+        'Strict-Transport-Security: max-age=31536000; includeSubDomains; preload'
+        'X-Content-Type-Options: nosniff'
+        'X-Frame-Options: SAMEORIGIN'
+        'Referrer-Policy: strict-origin-when-cross-origin'
+        'Permissions-Policy: accelerometer=(), autoplay=(), camera=(), encrypted-media=(), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), usb=()';
     nginx.ingress.kubernetes.io/proxy-body-size: 1024m
     nginx.ingress.kubernetes.io/proxy-read-timeout: '480'
     nginx.ingress.kubernetes.io/proxy-send-timeout: '120'
-  certificate: dev-insitu.copernicus.01dev.eea.europa.eu-tls
-  tls: enabled
+
+ingressredirects:
+- enabled: false
+  certificate: www.plone.eea.europa.eu-tls
+  tls: true
+  annotations:
+    cert-manager.io/cluster-issuer: 01dev-eea-letsencrypt
+  hostname: www.plone.eea.europa.eu
+
+links:
+  backend: backend-varnish.insitu
 
 volto:
   serviceType: ClusterIP
   hostname: dev-insitu.copernicus.01dev.eea.europa.eu
-  replicaCount: 1
   autoscaling:
     enabled: false
     minReplicas: 1
     maxReplicas: 4
     targetCPUUtilizationPercentage: 80
+  replicaCount: 1
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   resources:
     limits:
       memory: 2Gi
@@ -66,11 +105,11 @@ volto:
       manifest-src 'self'
       media-src https://insitu.copernicus.eu/;
       connect-src 'self' https://webanalytics.europa.eu https://*.eea.europa.eu https://europa.eu https://geocode.arcgis.com https://api.openaire.eu https://api.zotero.org;
-      font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com https://*.eea.europa.eu;
+      font-src 'self' data: https://cdnjs.cloudflare.com https://*.eea.europa.eu;
       frame-src 'self' https://europa.eu https://*.europa.eu https://*.eea.europa.eu https://eea.maps.arcgis.com;
       img-src https: blob: data:;
-      script-src 'self' {nonce} blob: https://webanalytics.europa.eu https://matomo.eea.europa.eu https://europa.eu https://www.google.com https://www.gstatic.com https://spreadsheets.google.com https://docs.google.com https://*.eea.europa.eu https://d3js.org https://cdnjs.cloudflare.com https://code.jquery.com https://services.arcgis.com https://public.tableau.com;
-      style-src 'self' 'unsafe-inline'  https://www.google.com https://europa.eu https://fonts.googleapis.com https://ajax.googleapis.com https://www.gstatic.com https://*.eea.europa.eu https://cdnjs.cloudflare.com https://code.jquery.com;
+      script-src 'self' {nonce} blob: https://webanalytics.europa.eu https://matomo.eea.europa.eu https://europa.eu https://www.google.com https://www.gstatic.com https://spreadsheets.google.com https://docs.google.com https://*.eea.europa.eu https://d3js.org https://cdnjs.cloudflare.com https://services.arcgis.com https://public.tableau.com;
+      style-src 'self' 'unsafe-inline'  https://www.google.com https://europa.eu https://www.gstatic.com https://*.eea.europa.eu https://cdnjs.cloudflare.com;
       frame-ancestors 'self' https://*.eea.europa.eu;
       report-to csp-endpoint;
       report-uri https://sentry.eea.europa.eu/api/30/security/?sentry_key=323bc0de89df46f8aa3938312cad09e5;
@@ -93,49 +132,94 @@ volto:
     initialDelaySeconds: 10
     failureThreshold: 12
     successThreshold: 1
+  readinessProbe: {}
 
-service:
-  type: ClusterIP
-  port: 3000
+debug:
+  addonsPath: /app/src/addons
+  mountAddonsPvc: false
+  affinity: {}
+  enabled: false
+  environment: {}
+  nodeSelector: {}
+  podAnnotations: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  resources:
+    limits:
+      memory: 4Gi
+    requests:
+      memory: 4Gi
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  serviceType: ClusterIP
+  tolerations: []
 
 varnish:
   serviceType: ClusterIP
   serviceName: frontend-varnish
   port: 3000
   backend: "frontend-volto"
+  podAnnotations: {}
+  command:
+    - /usr/sbin/varnishd
+  proxyPort: 8443
+  size: ""
+  extraParams:
+    - ban_any_variant=100
+    - thread_pools=8
+    - thread_pool_timeout=120
+    - thread_pool_add_delay=0.002
+    - ban_lurker_sleep=0.1
+    - send_timeout=3600
+    - connect_timeout=2s
+    - first_byte_timeout=300s
+    - between_bytes_timeout=60s
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   resources:
     limits:
       memory: 2Gi
     requests:
       memory: 2Gi
-  nodeSelector: {}
-  tolerations: []
-
-affinity: {}
-
-debug:
-  serviceType: ClusterIP
-  enabled: false
-  resources:
-    limits:
-      memory: 4Gi
-    requests:
-      memory: 4Gi
   nodeSelector: {}
   tolerations: []
   affinity: {}
-  podAnnotations: {}
-  podSecurityContext: {}
-  securityContext: {}
-  environment: {}
   environment:
     VARNISH_SIZE: '2G'
     VARNISH_DNS_TTL: '20s'
-    VARNISH_BERESP_TTL: '60s' 
+    VARNISH_BERESP_TTL: '60s'
     VARNISH_BERESP_GRACE: '120s'
     VARNISH_BERESP_KEEP: '120s'
     VARNISH_GZIP_ENABLED: 'false'
-    VARNISH_GZIP_JSON_ENABLED: 'false' 
+    VARNISH_GZIP_JSON_ENABLED: 'false'
     AUTOKILL_CRON: ''
   livenessProbe:
     httpGet:
@@ -155,11 +239,3 @@ debug:
     initialDelaySeconds: 10
     failureThreshold: 12
     successThreshold: 1
-
-resources: {}
-
-nodeSelector: {}
-
-tolerations: []
-
-affinity: {}
