@@ -445,6 +445,9 @@ schedule deadlines prevent a hung job from blocking future executions under
 
 ## Releases
 
+### Version 1.1.5 - 14 December 2026
+- Read-only root filesystem for Zope: emptyDirs on /opt/zope/etc (filled by a zope-etc init container) and /opt/zope/var; remove the sessions volume, its cleanup cron job, BEAKER_PATH and BEAKER_SECRET [Olimpiu Rob - [`a27ee960b`](https://github.com/eea/helm-charts/commit/a27ee960b45ecc33bebff9d58df4f5067dce1c4c)]
+
 ### Version 1.1.4 - 14 December 2026
 - Egress to the ingress controllers on their container ports (Traefik 8000/8443, per-entry ports), also for the webforms proxy / Apache (externalEgress.pods.<pod>.ingressControllers): sites behind this cluster's own load balancer timed out. scripts/check-egress.py resolves with Zope's own Python in the pod (sh + getent as fallback) [Olimpiu Rob - [`39ea421b5`](https://github.com/eea/helm-charts/commit/39ea421b54fcbb194c037335945562ef9957367f)]
 
