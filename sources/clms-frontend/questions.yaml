@@ -14,9 +14,22 @@ questions:
     required: true
     group: "General"
 
+  - variable: "volto.existingSecret"
+    label: "Volto credentials Secret"
+    description: "Name of an existing Secret in this namespace. Select the corresponding environment keys below."
+    type: "string"
+    default: ""
+    group: "Volto configuration"
+  - variable: "volto.secretKeys"
+    label: "Volto Secret keys"
+    description: "Add one environment variable name per entry, such as ONYX_API_KEY, LLM_API_KEY, or SENTRY_AUTH_TOKEN. Clear the corresponding values fields below."
+    type: "array[string]"
+    default: []
+    group: "Volto configuration"
+
   - variable: "volto.environment.RAZZLE_PROXY_ES_DSN_clmsSearchTechnicalLibrary"
     label: "RAZZLE_PROXY_ES_DSN_clmsSearchTechnicalLibrary"
-    description: "Elastic Search DSN for Technical Library"
+    description: "Elastic Search DSN for Technical Library Legacy Helm value. Clear this field after adding RAZZLE_PROXY_ES_DSN_clmsSearchTechnicalLibrary to the Volto Secret and key list."
     default: ""
     required: false
     type: "string"
@@ -24,7 +37,7 @@ questions:
 
   - variable: "volto.environment.RAZZLE_PROXY_QA_DSN_clmsSearchTechnicalLibrary"
     label: "RAZZLE_PROXY_QA_DSN_clmsSearchTechnicalLibrary"
-    description: "NLP Service DSN for Technical Library"
+    description: "NLP Service DSN for Technical Library Legacy Helm value. Clear this field after adding RAZZLE_PROXY_QA_DSN_clmsSearchTechnicalLibrary to the Volto Secret and key list."
     default: ""
     required: false
     type: "string"
@@ -235,7 +248,7 @@ questions:
     group: "Volto configuration"
   - variable: "volto.environment.SENTRY_AUTH_TOKEN"
     label: "Sentry AUTH token"
-    description: "Authentication token for sentry"
+    description: "Authentication token for sentry Legacy Helm value. Clear this field after adding SENTRY_AUTH_TOKEN to the Volto Secret and key list."
     type: "password"
     required: false
     group: "Volto configuration"
@@ -256,7 +269,7 @@ questions:
 
   - variable: "volto.environment.RAZZLE_SENTRY_DSN"
     label: "Sentry DSN"
-    description: "Sentry client key. If set, Sentry error reporting and User feedback will be enabled. Default is plone-saas DSN."
+    description: "Sentry client key. If set, Sentry error reporting and User feedback will be enabled. Default is plone-saas DSN. Legacy Helm value. Clear this field after adding RAZZLE_SENTRY_DSN to the Volto Secret and key list."
     type: "string"
     required: false
     group: "Volto configuration"
@@ -276,21 +289,21 @@ questions:
     group: "Volto configuration"
   - variable: "volto.environment.DANSWER_API_KEY"
     label: "DANSWER_API_KEY"
-    description: "Danswer API key"
+    description: "Danswer API key Legacy Helm value. Clear this field after adding DANSWER_API_KEY to the Volto Secret and key list."
     default: ""
     required: false
     type: "password"
     group: "Volto configuration"
   - variable: "volto.environment.DANSWER_USERNAME"
     label: "DANSWER_USERNAME"
-    description: "Danswer username"
+    description: "Danswer username Legacy Helm value. Clear this field after adding DANSWER_USERNAME to the Volto Secret and key list."
     default: ""
     required: false
     type: "string"
     group: "Volto configuration"
   - variable: "volto.environment.DANSWER_PASSWORD"
     label: "DANSWER_PASSWORD"
-    description: "Danswer password"
+    description: "Danswer password Legacy Helm value. Clear this field after adding DANSWER_PASSWORD to the Volto Secret and key list."
     default: ""
     required: false
     type: "password"
@@ -304,7 +317,7 @@ questions:
     group: "Volto configuration"
   - variable: "volto.environment.LLMGW_TOKEN"
     label: "LLMGW_TOKEN"
-    description: "LLM Gateway token"
+    description: "LLM Gateway token Legacy Helm value. Clear this field after adding LLMGW_TOKEN to the Volto Secret and key list."
     default: ""
     required: false
     type: "password"
@@ -319,7 +332,7 @@ questions:
     group: "Volto configuration"
   - variable: "volto.environment.ONYX_API_KEY"
     label: "ONYX_API_KEY for chatbot"
-    description: ""
+    description: "Legacy Helm value. Clear this field after adding ONYX_API_KEY to the Volto Secret and key list."
     default: ""
     required: false
     type: "string"
@@ -482,6 +495,21 @@ questions:
     description: "Base URL the Volto SSR proxy posts to - http://rag-facts-check:8000 when the option above is on. Bare origin, no trailing path. Cluster-internal only: no credential is sent and the service has no auth."
     type: "string"
     group: "Fact-check configuration"
+  - variable: "ragFactsCheck.existingSecret"
+    label: "Fact-check credentials Secret"
+    description: "Name of an existing Secret in this namespace for the fact-check workload. Use a separate Secret from Volto."
+    type: "string"
+    default: ""
+    group: "Fact-check configuration"
+    show_if: "ragFactsCheck.enabled=true"
+  - variable: "ragFactsCheck.secretKeys"
+    label: "Fact-check Secret keys"
+    description: "Add the environment variable name LLM_API_KEY to read it from the named Secret. Then clear the API key field below."
+    type: "array[string]"
+    default: []
+    group: "Fact-check configuration"
+    show_if: "ragFactsCheck.enabled=true"
+
   - variable: "ragFactsCheck.image.tag"
     label: "Fact-check image tag"
     description: "Tag of eeacms/rag-facts-check. Pin a release (e.g. v1.2) rather than latest."
@@ -494,7 +522,7 @@ questions:
     group: "Fact-check configuration"
   - variable: "ragFactsCheck.environment.LLM_API_KEY"
     label: "LLM gateway API key"
-    description: "Bearer token for the gateway. Never stored in git - set it per environment. Without it every fact-check fails with a gateway auth error."
+    description: "Bearer token for the gateway. Never stored in git - set it per environment. Without it every fact-check fails with a gateway auth error. Legacy Helm value. Clear this field after adding LLM_API_KEY to the fact-check Secret and key list."
     type: "password"
     group: "Fact-check configuration"
   - variable: "ragFactsCheck.environment.LLM_MODEL"
