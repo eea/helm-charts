@@ -27,6 +27,9 @@ Network Policy:
 
 ## Releases
 
+### Version 0.4.0 - 14 December 2026
+- networkPolicy.httpsEgress, to drop the HTTPS-to-anywhere rule [Olimpiu Rob - [`6bc53e288`](https://github.com/eea/helm-charts/commit/6bc53e2881736870287c1ce51ef42cee94206403)]
+
 ### Version 0.3.4 - 11 December 2026
 - Read global.clusterCidrs (else networkPolicy.clusterCidrs) and also exclude it from every 0.0.0.0/0 ipBlock in additionalEgress [Olimpiu Rob - [`b9bf58ba8`](https://github.com/eea/helm-charts/commit/b9bf58ba8033106c2175d4abbf7e6bbd1986b91c)]
 
