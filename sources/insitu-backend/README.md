@@ -11,7 +11,7 @@ This chart deployes the COPERNICUS IN-SITU COMPONENT website backend app
 ## Releases
 
 ### Version 6.76.0 - 14 December 2026
-- chore(insitu-backend): harden pods (non-root, read-only root, no SA token), move credentials to a Secret (optional existingSecret), non-root Varnish with chart VCL, Ingress security headers, opt-in NetworkPolicy and /admin whitelist, /admin basic auth always on (fail closed), block anonymous @email-send and @email-notification, postfix 3.3.2, harden cis2import cron, fix HPA target
+- chore(insitu-backend): harden pods (non-root, read-only root, no SA token), move credentials to a Secret (optional existingSecret), non-root Varnish with chart VCL, Ingress security headers, opt-in NetworkPolicy and /admin whitelist, /admin basic auth always on (fail closed), block anonymous @email-send and @email-notification, postfix 3.3.2, harden cis2import cron (calls Plone inside the cluster, token in the POST body, not in the URL), fix HPA target
 
 ### Version 6.75.0 - 14 December 2026
 - Automated release of [eeacms/insitu-backend:6.1.6-3](https://github.com/eea/insitu-backend/releases) [EEA Jenkins - [`4ea78b755`](https://github.com/eea/helm-charts/commit/4ea78b755362902d3efae0e55977b3f9f7c5100b)]

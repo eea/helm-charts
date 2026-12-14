@@ -42,14 +42,21 @@ spec:
             securityContext:
               {{- toYaml . | nindent 14 }}
             {{- end }}
+            # Call Plone inside the cluster (not the public /admin Ingress) and
+            # send the token in the POST body, so it never appears in a URL or
+            # in the Ingress access logs. The view answers "ok" on success.
             command:
             - /bin/sh
             - -c
-            - curl -sS --fail -o /dev/null -w "%{http_code}\n" "https://{{ .Values.plone.hostname }}/admin/cis2_import_data?token=${CIS2_IMPORT_VIEW_TOKEN}"
+            - |
+              set -eu
+              out=$(printf '%s' "$CIS2_IMPORT_VIEW_TOKEN" | curl -sS --fail --max-time {{ .Values.cis2import.timeout | default 1800 }} --data-urlencode "token@-" "http://backend-plone:8080/{{ .Values.plone.site }}/cis2_import_data")
+              echo "CIS2 import: $out"
+              [ "$out" = "ok" ]
             env:
             - name: HOME
               value: "/tmp"
-            {{- range $key := list "CIS2_IMPORT_VIEW_TOKEN" "CIS2_IMPORT_TOKEN" "CIS2_IMPORT_URL" }}
+            {{- range $key := list "CIS2_IMPORT_VIEW_TOKEN" }}
             {{- if has $key $secretKeys }}
             {{- if or $.Values.existingSecret (index ($.Values.plone.environment | default dict) $key) }}
             - name: {{ $key }}

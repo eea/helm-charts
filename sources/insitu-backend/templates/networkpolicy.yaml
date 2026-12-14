@@ -87,6 +87,12 @@ spec:
             matchLabels:
               {{- include "appl.selectorLabels" . | nindent 14 }}
               component: varnish
+        {{- if .Values.cis2import.enabled }}
+        - podSelector:
+            matchLabels:
+              {{- include "appl.selectorLabels" . | nindent 14 }}
+              component: cis2import
+        {{- end }}
   egress:
     - to:
         - namespaceSelector:
@@ -295,13 +301,13 @@ spec:
         - protocol: TCP
           port: 53
     - to:
-        - ipBlock:
-            cidr: 0.0.0.0/0
-            except:
-              - 169.254.169.254/32
+        - podSelector:
+            matchLabels:
+              {{- include "appl.selectorLabels" . | nindent 14 }}
+              component: plone
       ports:
         - protocol: TCP
-          port: 443
+          port: 8080
 {{- end }}
 {{- if .Values.debug.enabled }}
 ---
