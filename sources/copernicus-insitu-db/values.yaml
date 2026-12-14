@@ -19,14 +19,15 @@ commonEnv:
   API_TOKEN: ""
   DEFAULT_FROM_EMAIL: ""
   DJANGO_COLLECT_STATIC: ""
-  DJANGO_INDEX_CONTENT: ""
   DJANGO_MIGRATE: ""
   EMAIL_BACKEND: ""
   EMAIL_PORT: ""
   MATOMO: ""
   POSTGRES_DB: ""
+  # always a number: Kubernetes sets POSTGRES_PORT=tcp://... when the
+  # namespace has a service named "postgres"
+  POSTGRES_PORT: "5432"
   POSTGRES_PASSWORD: ""
-  PGPASSWORD: ""
   POSTGRES_USER: ""
   SENTRY_DSN: ""
   SENTRY_TAG_ENVIRONMENT: ""
@@ -34,12 +35,33 @@ commonEnv:
   SENTRY_TAG_SITE: ""
   SITE_URL: ""
   SUPPORT_EMAIL: ""
-  TIMEOUT: ""
-  UWSGI_PORT: ""
+  UWSGI_PORT: "8000"  # gunicorn port, must match web.service.port
   POSTGRES_EXPLORER_PASSWORD: ""
   POSTGRES_EXPLORER_USER: ""
   EXCLUDE_REPORTS_IDS: ""
   PUBLIC_REPORTS_IDS: ""
+
+# Security settings of the web and cron pods (the same image). The image runs
+# as uid 1000 and writes only to /tmp (an emptyDir), the static files volume
+# and the logging volume. Jenkins' smoke test runs it the same way.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  # volumes are made writable for group 1000 (replaces the manual chown);
+  # OnRootMismatch: only when the top directory is not already right
+  fsGroup: 1000
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+# The pods do not use the Kubernetes API: no service account token in them.
+automountServiceAccountToken: false
 
 image:
   repository: eeacms/copernicus-insitu-db

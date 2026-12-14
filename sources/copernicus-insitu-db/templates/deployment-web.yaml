@@ -13,6 +13,9 @@ spec:
       component: web
   template:
     metadata:
+      annotations:
+        # a changed ConfigMap restarts the pods on helm upgrade
+        checksum/config: {{ include (print $.Template.BasePath "/configmap-common-env.yaml") . | sha256sum }}
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: web
@@ -22,6 +25,11 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.automountServiceAccountToken }}
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: web
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
@@ -45,14 +53,22 @@ spec:
             - name: {{ $key }}
               value: {{ index $env $key | quote }}
             {{- end }}
+          {{- with .Values.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           resources:
             {{- toYaml .Values.web.resources | nindent 12 }}
           volumeMounts:
+            - name: tmp
+              mountPath: /tmp
             - name: staticfiles
               mountPath: /var/local/static
             - name: logging
               mountPath: /var/local/copernicus/logging
       volumes:
+        - name: tmp
+          emptyDir: {}
         - name: staticfiles
           {{- if or .Values.persistence.staticfiles.enabled .Values.persistence.staticfiles.existingClaim }}
           persistentVolumeClaim:
