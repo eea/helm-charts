@@ -55,7 +55,7 @@ spec:
             - configMapRef:
                 name: {{ include "appl.fullname" . }}-instance-env
             - secretRef:
-                name: {{ include "appl.fullname" . }}-instance-env
+                name: {{ include "appl.instanceSecretName" . }}
             env:
             - name: SCHEDULE_START
               value: '{{ .Values.cronautofallin.env.scheduleStart }}'

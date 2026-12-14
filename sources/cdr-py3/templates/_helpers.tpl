@@ -104,3 +104,23 @@ Usage: include "appl.ipBlockExcept" (dict "cidr" "0.0.0.0/0" "except" list "clus
 {{- end -}}
 {{- $result | uniq | toJson -}}
 {{- end }}
+
+{{/*
+The instance Secret: instance.existingSecret (created out-of-band, with the keys
+SESSION_SECRET, RABBITMQ_PASS and SENTRY_DSN), else the one this chart renders
+from instance.env.
+*/}}
+{{- define "appl.instanceSecretName" -}}
+{{- default (printf "%s-instance-env" (include "appl.fullname" .)) .Values.instance.existingSecret }}
+{{- end }}
+
+{{/*
+Valkey's password Secret: valkey.auth.existingSecret, else the one this chart
+renders from valkey.auth.password. Key: valkey.auth.existingSecretKey (password).
+*/}}
+{{- define "appl.valkeyAuthSecretName" -}}
+{{- default (printf "%s-valkey-auth" (include "appl.fullname" .)) .Values.valkey.auth.existingSecret }}
+{{- end }}
+{{- define "appl.valkeyAuthEnabled" -}}
+{{- if and .Values.valkey.enabled (.Values.valkey.auth | default dict).enabled }}true{{ end }}
+{{- end }}
