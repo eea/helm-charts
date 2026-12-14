@@ -22,6 +22,59 @@ links:
   database: plone-postgres.namespace
   memcached: plone-postgres-memcached.namespace
 
+# Enable one workload at a time after verifying its destinations in staging.
+egress:
+  enabled: false
+  dns:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+  servicePeers:
+    # Set these to the destination pods or IP ranges in the target environment.
+    # The postgres and memcached Services can point to a separate Helm release.
+    postgres: []
+    memcached: []
+  components:
+    varnish:
+      enabled: false
+      services: [plone]
+      additionalRules: []
+    plone:
+      enabled: false
+      services: [postgres, memcached, redis, postfix]
+      # Check configured logging, Sentry, and CDSE callbacks.
+      additionalRules: []
+    redis:
+      enabled: false
+      services: []
+      additionalRules: []
+    asyncjobs:
+      enabled: false
+      services: [redis, plone]
+      additionalRules: []
+    ogcproxy:
+      enabled: false
+      services: [redis]
+      # Allow the approved egress path for OGC upstreams.
+      additionalRules: []
+    zodbpack:
+      enabled: false
+      services: [postgres]
+      additionalRules: []
+    entrasync:
+      enabled: false
+      services: [postgres]
+      # Allow the approved egress path for Microsoft identity and Graph.
+      additionalRules: []
+    techlibimporter:
+      enabled: false
+      services: []
+      # Check the ingress or egress path for TECH_LIB_IMPORT_URL.
+      additionalRules: []
+
 ingress:
   annotations:
     cert-manager.io/cluster-issuer: 01dev-eea-letsencrypt

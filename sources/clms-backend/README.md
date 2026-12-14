@@ -8,6 +8,27 @@ This chart deployes the CLMS backend app
 | ------------- | ---- | ------- | --------------------------------- |
 | debug.enabled | bool | false   | Activate the Plone debug instance |
 
+## Backend egress
+
+Set `egress.enabled=true` and enable one policy at a time under
+`egress.components` in staging. Verify the DNS peers in `egress.dns`.
+For PostgreSQL and memcached, set `egress.servicePeers.postgres` and
+`egress.servicePeers.memcached` to the actual destination pods or approved
+CIDRs. For an in-cluster database, use both a namespace selector and the
+database pod labels in the same peer. An ExternalName Service resolves to
+another destination and has no pods of its own to select.
+
+The chart selects Plone, bundled Redis, and bundled Postfix by release labels.
+Set `egress.servicePeers.redis` if async jobs use Redis outside this release.
+Adjust each workload's `services` list to match its dependencies. Use
+`additionalRules` with explicit peers and ports for endpoints such as
+logging, Sentry, CDSE, Microsoft identity and Graph, the technical library
+import URL, and OGC upstreams. For public URLs that resolve back to the
+cluster's ingress, verify which destination the network plugin sees.
+
+Check that required traffic succeeds and an unrelated destination is blocked
+in staging before enabling the same policy in production.
+
 ## Releases
 
 ### Version 2.52.0 - 18 November 2026
