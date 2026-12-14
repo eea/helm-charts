@@ -57,7 +57,7 @@ This Helm chart deploys Kubernetes Network Policies to enhance the security of t
 
 *   **Zeopack Cron Job Policy (`cron-zeopack-netsecpol.yaml`):** The zeopack cron job (pods labelled `app.kubernetes.io/component: cron-zeopack`) runs no Zope code: no ingress; egress to DNS and to the ZEO pods on 8100 only. Rendered under the same condition as the instance policy, whether or not the cron job is enabled.
 
-*   **Webforms Proxy Policy (`webforms-proxy.yaml`, `webformsNetworkPolicy`):** In on 8080 only from `webformsNetworkPolicy.ingressFrom` (default: the `kube-system` and `traefik-system` namespaces, i.e. RKE2's ingress-nginx and the Traefik gateway); out to DNS, and to their upstream host's address (`externalEgress.pods.webforms-proxy`).
+*   **Webforms Proxy Policy (`webforms-proxy.yaml`, `webformsNetworkPolicy`):** In on 8080 only from `webformsNetworkPolicy.ingressFrom` (default: the `kube-system` and `traefik-system` namespaces, i.e. RKE2's ingress-nginx and the Traefik gateway); out to DNS, to their upstream host's address (`externalEgress.pods.webforms-proxy`) and to the ingress controllers, for an upstream served by this cluster (`instance.networkPolicy.egress.ingressControllers`).
 
 *   **memcached and Valkey Policies:** In only from the Zope instances and the cron jobs that run Zope code (plus `memcached.networkPolicy.extraFrom` / `valkey.networkPolicy.extraFrom`); no egress.
 
@@ -224,13 +224,20 @@ resolved to. Two things make it go stale:
 ### Calling a site served by this cluster (`instance.networkPolicy.egress.ingressControllers`)
 
 Zope may call public hostnames that this cluster's own ingress serves: Sentry
-(`sentry.eea.europa.eu`), and on the dev cluster possibly the site itself. Such a connection is forwarded
+(`sentry.eea.europa.eu`), the site itself, and on the production cluster the
+EEA sites behind the front address that is its own load balancer (converters,
+CR, webq2test; measured on cdrtest, 2026-12-14). Such a connection is forwarded
 to an ingress-controller pod before the NetworkPolicy is checked, so neither an
-ipBlock for that address nor the `global.clusterCidrs` exclusion would let it
-through. This rule allows HTTP(S) to the controllers' namespaces instead
-(default `kube-system` and `traefik-system`); set it to `[]` to disallow. The
-production sites themselves resolve to the EEA front proxies, outside the
-cluster: `externalEgress` covers them.
+ipBlock for that address (restricted) nor `0.0.0.0/0` with the
+`global.clusterCidrs` exclusion (relaxed) lets it through: it times out. This
+rule allows the controllers' namespaces instead, each entry on its own `ports`
+(default 80, 443). Because the policy sees the connection after the DNAT, these
+are the controllers' **container** ports: `kube-system` (RKE2 ingress-nginx) 80,
+443; `traefik-system` (Traefik) 8000, 8443, its `web` and `websecure`
+entrypoints, not 80/443. Set it to `[]` to disallow.
+
+Other pods that call such sites get the same rules with
+`externalEgress.pods.<pod>.ingressControllers: true`: on by default for the webforms proxies (their upstream, webq2test on the production cluster).
 
 ### Valkey password (`valkey.auth`)
 
@@ -285,6 +292,9 @@ replaces lists, so a list (with a credential inside or not) cannot be split
 between the two files.
 
 ## Releases
+
+### Version 1.1.5 - 14 December 2026
+- Egress to the ingress controllers on their container ports (Traefik 8000/8443, per-entry ports), also for the webforms proxy / Apache (externalEgress.pods.<pod>.ingressControllers): sites behind this cluster's own load balancer timed out. scripts/check-egress.py resolves with Zope's own Python in the pod (sh + getent as fallback) [Olimpiu Rob - [`e34a1e927`](https://github.com/eea/helm-charts/commit/e34a1e9275ceeef24ff1b3d84f40f3003d13e8a0)]
 
 ### Version 1.1.4 - 14 December 2026
 - Added missing valkey auth support to cron jobs [Olimpiu Rob - [`1ea66d6ee`](https://github.com/eea/helm-charts/commit/1ea66d6eeaacdf8ff9c3d84598c4f1c688dd9f7a)]

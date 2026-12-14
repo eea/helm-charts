@@ -13,6 +13,9 @@ This chart deployes the COPERNICUS IN-SITU COMPONENT frontend app
 ### Version 2.48.0 - 14 December 2026
 - chore(insitu-frontend): harden pods (non-root, read-only root, no SA token), move Sentry secrets to a Secret (optional existingSecret), non-root Varnish with chart VCL, Ingress security headers, hide internal headers, block *.map, drop unused ajax.googleapis.com, code.jquery.com, fonts.googleapis.com and fonts.gstatic.com from the default CSP, opt-in NetworkPolicy; requires eeacms/insitu-frontend:2.48.2
 
+### Version 2.47.0 - 14 December 2026
+- Automated release of [eeacms/insitu-frontend:2.48.2](https://github.com/eea/insitu-frontend/releases) [EEA Jenkins - [`aa9916c9d`](https://github.com/eea/helm-charts/commit/aa9916c9d56329b670e1b266eb6e0bff28f811df)]
+
 ### Version 2.46.0 - 02 December 2026
 - upgrade to eeacms/insitu-frontend:2.48.0 [valentinab25 - [`59bfc328b`](https://github.com/eea/helm-charts/commit/59bfc328b22cd07b3cb24423fa9c041db70329dc)]
 

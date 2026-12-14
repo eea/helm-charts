@@ -52,9 +52,10 @@ spec:
         - name: AIRFLOW__CORE__EXECUTOR
           value: "{{ .Values.airflowInit.env.AIRFLOW__CORE__EXECUTOR }}"
         - name: AIRFLOW__CORE__FERNET_KEY
-          secretKeyRef:
-            name: {{ include "airflow.secrets.name" . }}
-            key: fernet-key
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "airflow.secrets.name" . }}
+              key: fernet-key
         - name: AIRFLOW__CORE__LOAD_EXAMPLES
           value: "{{ .Values.airflowInit.env.AIRFLOW__CORE__LOAD_EXAMPLES }}"
         - name: AIRFLOW__CORE__PARALLELISM
@@ -70,9 +71,10 @@ spec:
         - name: _AIRFLOW_WWW_USER_CREATE
           value: "{{ .Values.airflowInit.env._AIRFLOW_WWW_USER_CREATE }}"
         - name: _AIRFLOW_WWW_USER_PASSWORD
-          secretKeyRef:
-            name: {{ include "airflow.secrets.name" . }}
-            key: www-password
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "airflow.secrets.name" . }}
+              key: www-password
         - name: _AIRFLOW_WWW_USER_USERNAME
           value: "{{ .Values.airflowInit.env._AIRFLOW_WWW_USER_USERNAME }}"
         volumeMounts:

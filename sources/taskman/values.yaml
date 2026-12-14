@@ -657,9 +657,12 @@ httpd:
       memory: 512Mi
     limits:
       memory: 512Mi
+  # /robots.txt (static, 200, no auth): "/" 302s to an absolute /login URL when
+  # the login_required setting is on, and the kubelet probe client follows that
+  # redirect to port 80 (nothing listens) -> probe crash-loop. See #311607.
   livenessProbe:
     httpGet:
-      path: /
+      path: /robots.txt
       port: 8080
     periodSeconds: 60
     timeoutSeconds: 15
@@ -667,7 +670,7 @@ httpd:
     successThreshold: 1
   startupProbe:
     httpGet:
-      path: /
+      path: /robots.txt
       port: 8080
     periodSeconds: 15
     timeoutSeconds: 15

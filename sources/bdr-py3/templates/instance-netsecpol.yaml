@@ -172,14 +172,9 @@ spec:
     # cluster's ingress): the ingress load balancer is a Service of this cluster,
     # so a connection to its address is forwarded to an ingress-controller pod
     # BEFORE the policy is checked, and the global.clusterCidrs exclusion would
-    # drop it. Allowed by the controllers' namespaces instead, on HTTP(S) only.
-    - to:
-        {{- toYaml . | nindent 8 }}
-      ports:
-        - protocol: TCP
-          port: 80
-        - protocol: TCP
-          port: 443
+    # drop it. Allowed by the controllers' namespaces instead, on the
+    # controllers' container ports.
+    {{- include "appl.ingressControllerEgress" . | trim | nindent 4 }}
     {{- end }}
 
     {{- if and $np.egress $np.egress.ipBlockRules }}

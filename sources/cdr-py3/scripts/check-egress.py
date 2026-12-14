@@ -17,8 +17,8 @@ internal hosts) of the deployment's destinations.
 
 The values files are the ones you deploy with (the secrets file too: the chart
 does not render without it; nothing of it is printed). The hosts are resolved
-inside a running Zope pod of the release (kubectl exec ... getent), with the
-cluster's DNS; --pod picks another pod, --local resolves on this machine
+inside a running Zope pod of the release (kubectl exec, with Zope's own
+Python, else sh + getent), with the cluster's DNS; --pod picks another pod, --local resolves on this machine
 instead (only from the EEA network, and its DNS may differ from the cluster's).
 
 Reported, per pod of externalEgress.pods and destination:
@@ -86,6 +86,19 @@ def rendered_destinations(out):
     return policies
 
 
+PY_RESOLVE = """
+import socket, sys
+for h in sys.argv[1:]:
+    print("@@ " + h)
+    try:
+        for a in sorted({i[4][0] for i in socket.getaddrinfo(h, None, socket.AF_INET)}):
+            print(a)
+    except OSError:
+        pass
+"""
+SH_RESOLVE = 'for h in "$@"; do echo "@@ $h"; getent ahostsv4 "$h"; done'
+
+
 def resolve_in_pod(args, hosts):
     pod = args.pod
     if not pod and not args.exec_prefix:
@@ -95,10 +108,25 @@ def resolve_in_pod(args, hosts):
         if not pods:
             fail(f"no Zope pod of release {args.release} in {args.namespace}; use --pod or --local")
         pod = pods[0]
-    script = 'for h in "$@"; do echo "@@ $h"; getent ahostsv4 "$h"; done'
     prefix = args.exec_prefix.split() if args.exec_prefix else ["kubectl", "-n", args.namespace, "exec", pod, "--"]
-    out = run(prefix + ["sh", "-c", script, "sh"] + sorted(hosts))
-    print(f"# resolved in {pod if not args.exec_prefix else args.exec_prefix}", file=sys.stderr)
+    # Zope's own Python first: some clusters block starting a shell in the
+    # container (exec /usr/bin/sh: operation not permitted), not the process
+    # the container already runs. The shell with getent is the fallback.
+    attempts = [
+        (f"{args.python}", [args.python, "-c", PY_RESOLVE] + sorted(hosts)),
+        ("sh + getent", ["sh", "-c", SH_RESOLVE, "sh"] + sorted(hosts)),
+    ]
+    errors = []
+    for how, cmd in attempts:
+        p = subprocess.run(prefix + cmd, capture_output=True, text=True)
+        if p.returncode == 0:
+            out = p.stdout
+            break
+        errors.append(f"{how}: {p.stderr.strip() or f'exit {p.returncode}'}")
+    else:
+        fail("could not resolve in the pod:\n  " + "\n  ".join(errors)
+             + "\n(--python PATH for another interpreter, or --local)")
+    print(f"# resolved in {pod if not args.exec_prefix else args.exec_prefix}, with {how}", file=sys.stderr)
     found, host = {}, None
     for line in out.splitlines():
         if line.startswith("@@ "):
@@ -127,6 +155,8 @@ def main():
     ap.add_argument("-f", "--values", action="append", default=[], help="values file (repeat, in deploy order)")
     ap.add_argument("--pod", help="pod to resolve in (default: a Zope pod of the release)")
     ap.add_argument("--local", action="store_true", help="resolve on this machine, not in the cluster")
+    ap.add_argument("--python", default="/opt/zope/bin/python",
+                    help="Python to resolve with in the pod (default: Zope's, %(default)s)")
     ap.add_argument("--exec-prefix", help=argparse.SUPPRESS)  # tests: e.g. "docker exec <container>"
     args = ap.parse_args()
 

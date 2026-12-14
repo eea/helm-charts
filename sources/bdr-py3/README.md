@@ -270,13 +270,20 @@ resolved to. Two things make it go stale:
 ### Calling a site served by this cluster (`instance.networkPolicy.egress.ingressControllers`)
 
 Zope may call public hostnames that this cluster's own ingress serves: Sentry
-(`sentry.eea.europa.eu`), and on the dev cluster possibly the site itself. Such a connection is forwarded
+(`sentry.eea.europa.eu`), the site itself, and on the production cluster the
+EEA sites behind the front address that is its own load balancer (converters,
+CR, webq2test; measured on cdrtest, 2026-12-14). Such a connection is forwarded
 to an ingress-controller pod before the NetworkPolicy is checked, so neither an
-ipBlock for that address nor the `global.clusterCidrs` exclusion would let it
-through. This rule allows HTTP(S) to the controllers' namespaces instead
-(default `kube-system` and `traefik-system`); set it to `[]` to disallow. The
-production sites themselves resolve to the EEA front proxies, outside the
-cluster: `externalEgress` covers them.
+ipBlock for that address (restricted) nor `0.0.0.0/0` with the
+`global.clusterCidrs` exclusion (relaxed) lets it through: it times out. This
+rule allows the controllers' namespaces instead, each entry on its own `ports`
+(default 80, 443). Because the policy sees the connection after the DNAT, these
+are the controllers' **container** ports: `kube-system` (RKE2 ingress-nginx) 80,
+443; `traefik-system` (Traefik) 8000, 8443, its `web` and `websecure`
+entrypoints, not 80/443. Set it to `[]` to disallow.
+
+Other pods that call such sites get the same rules with
+`externalEgress.pods.<pod>.ingressControllers: true`: on by default for Apache (it proxies the webforms, webq2test on the production cluster).
 
 ### Valkey password (`valkey.auth`)
 
@@ -420,6 +427,9 @@ schedule deadlines prevent a hung job from blocking future executions under
 `concurrencyPolicy: Forbid`.
 
 ## Releases
+
+### Version 1.1.4 - 14 December 2026
+- Egress to the ingress controllers on their container ports (Traefik 8000/8443, per-entry ports), also for the webforms proxy / Apache (externalEgress.pods.<pod>.ingressControllers): sites behind this cluster's own load balancer timed out. scripts/check-egress.py resolves with Zope's own Python in the pod (sh + getent as fallback) [Olimpiu Rob - [`39ea421b5`](https://github.com/eea/helm-charts/commit/39ea421b54fcbb194c037335945562ef9957367f)]
 
 ### Version 1.1.3 - 14 December 2026
 - Fixed comment [Olimpiu Rob - [`b512f5cc9`](https://github.com/eea/helm-charts/commit/b512f5cc91882d0ae2f4b1c8969eb19743e892b9)]

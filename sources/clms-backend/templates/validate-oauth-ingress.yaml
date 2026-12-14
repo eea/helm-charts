@@ -27,7 +27,7 @@ spec:
   - host: {{ .Values.plone.hostname }}
     http:
       paths:
-      - path: {{ .Values.ingress.ratelimitting.egmsapivalidate.path }}
+      - path: {{ if .Values.ingress.apiAllowlist.enabled }}{{ printf "%s$" (trimSuffix "$" .Values.ingress.ratelimitting.egmsapivalidate.path) | quote }}{{ else }}{{ .Values.ingress.ratelimitting.egmsapivalidate.path }}{{ end }}
         pathType: ImplementationSpecific
         backend:
           service:

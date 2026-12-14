@@ -190,3 +190,26 @@ renders from valkey.auth.password. Key: valkey.auth.existingSecretKey (password)
 {{- define "appl.valkeyAuthEnabled" -}}
 {{- if and .Values.valkey.enabled (.Values.valkey.auth | default dict).enabled }}true{{ end }}
 {{- end }}
+
+{{- /*
+Egress to the ingress controllers, for pods that call a site served by this
+cluster (instance.networkPolicy.egress.ingressControllers): one rule per entry,
+the entry's NetworkPolicy peer (without "ports") on its ports (default 80, 443).
+The ports are the controller pods' container ports: the policy is checked after
+the load balancer's DNAT, so Traefik's 8000/8443 (web, websecure), not 80/443.
+*/}}
+{{- define "appl.ingressControllerEgress" -}}
+{{- range . }}
+{{- $ports := .ports | default (list 80 443) }}
+- to:
+    - {{ toYaml (omit . "ports") | nindent 6 | trim }}
+  ports:
+  {{- range $ports }}
+  {{- if not (regexMatch "^[0-9]+$" (toString .)) }}
+  {{- fail (printf "instance.networkPolicy.egress.ingressControllers: port %v is not a port number" .) }}
+  {{- end }}
+    - protocol: TCP
+      port: {{ . }}
+  {{- end }}
+{{- end }}
+{{- end }}

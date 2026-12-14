@@ -10,6 +10,9 @@ This chart deployes the BISE backend app
 
 ## Releases
 
+### Version 1.89.0 - 14 December 2026
+- bise-backend - security hardening [pr](https://github.com/eea/helm-charts/pull/57)
+
 ### Version 1.87.1 - 12 November 2026
 - Automated release of [eeacms/plone-varnish:9.1-1.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`f1b464fe4`](https://github.com/eea/helm-charts/commit/f1b464fe4320d79bb83e0b77aafc0264cd529ea8)]
 

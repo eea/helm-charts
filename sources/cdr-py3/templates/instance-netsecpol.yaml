@@ -14,8 +14,10 @@ Derived from configuration, not measured (2026-12-11): the outside
 destinations in externalEgress (values files, Data.fs, Products.Reportek's
 outbound calls; see external-egress-netsecpol.yaml).
 Not verified yet: RabbitMQ publishing, uploads (ClamAV), QA / conversions, FME,
-UNS, LDAP over the pinned addresses, and the ingressControllers rule (Zope
-calling a site served by this cluster: Sentry).
+UNS, LDAP over the pinned addresses.
+Measured on cdrtest (2026-12-14): converters, CR and webq2test are behind the
+production cluster's own load balancer; with 80/443 only, the ingressControllers
+rule missed Traefik (container ports 8000/8443) and they timed out.
 */}}
 {{- if .Values.instance.networkPolicy.enabled }}
 {{- $clusterCidrs := ((.Values.global).clusterCidrs | default list) }}
@@ -149,14 +151,9 @@ spec:
     # cluster's ingress): the ingress load balancer is a Service of this cluster,
     # so a connection to its address is forwarded to an ingress-controller pod
     # BEFORE the policy is checked, and the global.clusterCidrs exclusion would
-    # drop it. Allowed by the controllers' namespaces instead, on HTTP(S) only.
-    - to:
-        {{- toYaml . | nindent 8 }}
-      ports:
-        - protocol: TCP
-          port: 80
-        - protocol: TCP
-          port: 443
+    # drop it. Allowed by the controllers' namespaces instead, on the
+    # controllers' container ports.
+    {{- include "appl.ingressControllerEgress" . | trim | nindent 4 }}
     {{- end }}
 
     {{- if .Values.instance.networkPolicy.egress.ipBlockRules }}
