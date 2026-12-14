@@ -601,6 +601,9 @@ Notes:
 
 ## Releases
 
+### Version 0.51.25 - 14 December 2026
+- fix: drawio ingress gate - 'default true' turned an explicit enabled:false into true (default treats false as empty); use the plain value (chart default is true) [Silviu Panaite - [`3d3a44eca`](https://github.com/eea/helm-charts/commit/3d3a44ecae479e3eeae1d377c657fe00ab5fb23f)]
+
 ### Version 0.51.24 - 14 December 2026
 - httpd probes use static /robots.txt (the / probe follows the login 302 to port 80 and crash-loops when the login_required setting is on); drawio ingress honors drawio.ingress.enabled [Silviu Panaite - [`301588dbf`](https://github.com/eea/helm-charts/commit/301588dbfc61a124326379a4474784f70f202e8a)]
 
