@@ -1,6 +1,6 @@
 # CLMS backend - Plone 6
 
-This chart deployes the CLMS backend app
+This chart deployes the CLMS backend app.
 
 ## Values
 
@@ -50,6 +50,9 @@ Check that required traffic succeeds and an unrelated destination is blocked
 in staging before enabling the same policy in production.
 
 ## Releases
+
+### Version 2.52.2 - 14 December 2026
+- security updates [GhitaB - [`98a7c6a5a`](https://github.com/eea/helm-charts/commit/98a7c6a5a3db10ce1abd5b63331033abfa564121)]
 
 ### Version 2.52.0 - 18 November 2026
 - Automated release of [eeacms/clms-backend:6.1.6-2](https://github.com/eea/clms-backend/releases) [EEA Jenkins - [`ce69cf225`](https://github.com/eea/helm-charts/commit/ce69cf2257c3ca48dd21ee30ed18432cbccccdce)]

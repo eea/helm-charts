@@ -72,6 +72,47 @@ secretEnvKeys:
   - POSTGRES_PASSWORD
   - SECRET_KEY
 
+# NetworkPolicies: who may connect to the pods, and where the pods may connect
+# to. Off by default: the values below depend on the cluster. When on:
+#   - webserver (nginx): in from the ingress controller only; out to web only
+#   - web: in from webserver only; out to DNS, the database, postfix
+#   - cron: nothing in; out to DNS, the database, postfix
+#   - plus extraEgress for web and cron (e.g. Sentry)
+# A connection that is not allowed hangs until it times out (no error).
+networkPolicy:
+  enabled: false
+  # the cluster DNS (check: kubectl -n kube-system get pods --show-labels | grep dns)
+  dns:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+  # the PostgreSQL pods (check: kubectl -n <namespace> get pods --show-labels).
+  # namespace: empty when the database runs in the same namespace. For the
+  # plone-postgres chart, add app.kubernetes.io/instance: <its release name>.
+  database:
+    namespace: ""
+    podLabels:
+      component: postgres
+    port: 5432
+  # the ingress controller: RKE2's ingress-nginx in kube-system (the same
+  # selector as the postfix sub-chart's policy)
+  ingressController:
+    namespaceLabels:
+      kubernetes.io/metadata.name: kube-system
+    podLabels:
+      app.kubernetes.io/name: rke2-ingress-nginx
+  # more destinations for web and cron, e.g. the Sentry server:
+  #   - to:
+  #       - ipBlock:
+  #           cidr: 10.0.0.1/32
+  #     ports:
+  #       - port: 443
+  #         protocol: TCP
+  extraEgress: []
+
 image:
   repository: eeacms/copernicus-insitu-db
   tag: ""
@@ -214,8 +255,24 @@ webserver:
       port: http
     periodSeconds: 30
     failureThreshold: 5
+  # The official nginx image: the master process starts as root (port 80,
+  # then it switches the workers to the nginx user), so only the
+  # capabilities it needs for that are kept. Writable: /var/cache/nginx,
+  # /var/run and /tmp (emptyDir volumes).
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
   securityContext:
-    readOnlyRootFilesystem: false
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+      add:
+        - CHOWN
+        - SETUID
+        - SETGID
+        - NET_BIND_SERVICE
   image:
     pullPolicy: IfNotPresent
   service:

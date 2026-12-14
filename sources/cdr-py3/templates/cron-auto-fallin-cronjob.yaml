@@ -57,6 +57,10 @@ spec:
             - secretRef:
                 name: {{ include "appl.instanceSecretName" . }}
             env:
+            {{- with (include "appl.valkeyPasswordEnv" .) }}
+            # Valkey's password (REDIS_URL comes from the ConfigMap)
+            {{- . | nindent 12 }}
+            {{- end }}
             - name: SCHEDULE_START
               value: '{{ .Values.cronautofallin.env.scheduleStart }}'
             - name: SCHEDULE_PERIOD

@@ -286,6 +286,9 @@ between the two files.
 
 ## Releases
 
+### Version 1.1.4 - 14 December 2026
+- Added missing valkey auth support to cron jobs [Olimpiu Rob - [`1ea66d6ee`](https://github.com/eea/helm-charts/commit/1ea66d6eeaacdf8ff9c3d84598c4f1c688dd9f7a)]
+
 ### Version 1.1.3 - 14 December 2026
 - Hardening: instance.existingSecret, Valkey password (valkey.auth; Zope gets REDIS_PASSWORD), Zope to sites behind this cluster's ingress (instance.networkPolicy.egress.ingressControllers), outside egress by destination (externalEgress; restricted false by default: anywhere on the destinations' ports; no addresses in the chart: deployments set the cidrs), publicHttp and the webforms proxy's HTTPS to anywhere replaced by it, scripts/check-egress.py (not packaged), measured/verified notes, X-XSS-Protection 0, Permissions-Policy instead of Feature-Policy, the site's response headers on the /webforms routes, subcharts rn-zeoserver 0.3.3, rn-varnish 0.10.3, rn-local-converters 0.1.17, rn-clamav 1.0.3 [Olimpiu Rob - [`7e7226b17`](https://github.com/eea/helm-charts/commit/7e7226b17d758bbd3db71315f4ce127ddd2d3f20)]
 

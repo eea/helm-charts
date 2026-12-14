@@ -13793,6 +13793,128 @@ entries:
     version: 0.1.0
   bdr-py3:
   - apiVersion: v2
+    appVersion: 6.3-16
+    created: "2026-12-14T12:36:50.973483+02:00"
+    dependencies:
+    - alias: zeoserver
+      name: rn-zeoserver
+      repository: https://eea.github.io/helm-charts
+      version: 0.3.3
+    - alias: local-converters
+      condition: local-converters.enabled
+      name: rn-local-converters
+      repository: https://eea.github.io/helm-charts
+      version: 0.1.17
+    - alias: clamav
+      condition: clamav.enabled
+      name: rn-clamav
+      repository: https://eea.github.io/helm-charts
+      version: 1.0.3
+    - alias: ldap
+      name: rn-bdr-ldap
+      repository: https://eea.github.io/helm-charts
+      version: 0.1.7
+    - alias: bdr-registry
+      name: rn-bdr-registry
+      repository: https://eea.github.io/helm-charts
+      version: 0.2.2
+    - name: postgresql
+      repository: https://charts.bitnami.com/bitnami
+      version: 15.2.8
+    - condition: postfix.enabled
+      name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.3.2
+    - alias: bdr-registry-notifications
+      name: rn-bdr-registry-notifications
+      repository: https://eea.github.io/helm-charts
+      version: 0.2.3
+    - alias: bdr-registry-notifications-async
+      name: rn-bdr-registry-notifications
+      repository: https://eea.github.io/helm-charts
+      version: 0.2.3
+    - alias: european-registry
+      name: rn-bdr-european-registry
+      repository: https://eea.github.io/helm-charts
+      version: 1.0.6
+    - alias: european-registry-sync
+      name: rn-bdr-european-registry
+      repository: https://eea.github.io/helm-charts
+      version: 1.0.6
+    - alias: apache
+      name: rn-apache
+      repository: https://eea.github.io/helm-charts
+      version: 0.4.0
+    description: A BDR Helm chart for Kubernetes (Python 3 / Zope 6 stack)
+    digest: 529f922596fe7e80f8dba332acd4eb564b70dd421f91472d53dea2fdee40a9d1
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/bdr/logo_eionet.png
+    name: bdr-py3
+    type: application
+    urls:
+    - bdr-py3-1.1.3.tgz
+    version: 1.1.3
+  - apiVersion: v2
+    appVersion: 6.3-16
+    created: "2026-12-14T12:28:42.799577+02:00"
+    dependencies:
+    - alias: zeoserver
+      name: rn-zeoserver
+      repository: https://eea.github.io/helm-charts
+      version: 0.3.3
+    - alias: local-converters
+      condition: local-converters.enabled
+      name: rn-local-converters
+      repository: https://eea.github.io/helm-charts
+      version: 0.1.17
+    - alias: clamav
+      condition: clamav.enabled
+      name: rn-clamav
+      repository: https://eea.github.io/helm-charts
+      version: 1.0.3
+    - alias: ldap
+      name: rn-bdr-ldap
+      repository: https://eea.github.io/helm-charts
+      version: 0.1.7
+    - alias: bdr-registry
+      name: rn-bdr-registry
+      repository: https://eea.github.io/helm-charts
+      version: 0.2.2
+    - name: postgresql
+      repository: https://charts.bitnami.com/bitnami
+      version: 15.2.8
+    - condition: postfix.enabled
+      name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.3.2
+    - alias: bdr-registry-notifications
+      name: rn-bdr-registry-notifications
+      repository: https://eea.github.io/helm-charts
+      version: 0.2.3
+    - alias: bdr-registry-notifications-async
+      name: rn-bdr-registry-notifications
+      repository: https://eea.github.io/helm-charts
+      version: 0.2.3
+    - alias: european-registry
+      name: rn-bdr-european-registry
+      repository: https://eea.github.io/helm-charts
+      version: 1.0.6
+    - alias: european-registry-sync
+      name: rn-bdr-european-registry
+      repository: https://eea.github.io/helm-charts
+      version: 1.0.6
+    - alias: apache
+      name: rn-apache
+      repository: https://eea.github.io/helm-charts
+      version: 0.4.0
+    description: A BDR Helm chart for Kubernetes (Python 3 / Zope 6 stack)
+    digest: 800998ea9c7ee4f8aa9773eef6de27160c6ccc323ac70137b4eaeeef7dc84df3
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/bdr/logo_eionet.png
+    name: bdr-py3
+    type: application
+    urls:
+    - bdr-py3-1.1.2.tgz
+    version: 1.1.2
+  - apiVersion: v2
     appVersion: 6.3-14
     created: "2026-12-14T11:30:52.426011+02:00"
     dependencies:
@@ -26513,6 +26635,37 @@ entries:
   cdr-py3:
   - apiVersion: v2
     appVersion: 6.3-16
+    created: "2026-12-14T12:38:02.259592+02:00"
+    dependencies:
+    - alias: zeoserver
+      name: rn-zeoserver
+      repository: https://eea.github.io/helm-charts
+      version: 0.3.3
+    - alias: varnish
+      condition: varnish.enabled
+      name: rn-varnish
+      repository: https://eea.github.io/helm-charts
+      version: 0.10.3
+    - alias: local-converters
+      condition: local-converters.enabled
+      name: rn-local-converters
+      repository: https://eea.github.io/helm-charts
+      version: 0.1.17
+    - alias: clamav
+      condition: clamav.enabled
+      name: rn-clamav
+      repository: https://eea.github.io/helm-charts
+      version: 1.0.3
+    description: A CDR Helm chart for Kubernetes (Python 3 / Zope 6 stack)
+    digest: 4c471b03fd3dbbf8e6c6afd698bbf48fc7cbbc06675233e7dc3be4de5ab5a872
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/cdr/logo_eionet.png
+    name: cdr-py3
+    type: application
+    urls:
+    - cdr-py3-1.1.4.tgz
+    version: 1.1.4
+  - apiVersion: v2
+    appVersion: 6.3-16
     created: "2026-12-14T11:32:08.559777+02:00"
     dependencies:
     - alias: zeoserver
@@ -29457,6 +29610,24 @@ entries:
   clms-backend:
   - apiVersion: v2
     appVersion: 6.1.6-2
+    created: "2026-12-14T12:02:03.713744862+02:00"
+    dependencies:
+    - name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.3.2
+    description: CLMS backend
+    digest: 61e320e5372e238dbf0cd42992844318f9fc0f9b45f4ba30e6822d7e6c9dbc93
+    home: https://github.com/eea/clms-backend
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/clms-backend/ied.png
+    keywords:
+    - CMS
+    name: clms-backend
+    type: application
+    urls:
+    - clms-backend-2.52.2.tgz
+    version: 2.52.2
+  - apiVersion: v2
+    appVersion: 6.1.6-2
     created: "2026-12-11T17:54:22.408297576Z"
     dependencies:
     - name: postfix
@@ -31436,6 +31607,21 @@ entries:
     - clms-backend-1.0.0.tgz
     version: 1.0.0
   clms-frontend:
+  - apiVersion: v2
+    appVersion: 3.606.0
+    created: "2026-12-14T12:02:58.92762016+02:00"
+    description: Volto - CLMS frontend
+    digest: f4e64a460724dc58a5b34571d9e8bcd1640d07428f51f4945c3578ccd2d6ccc4
+    home: https://github.com/eea/clms-frontend
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/advisory-board-frontend/volto.png
+    keywords:
+    - React
+    - Volto
+    name: clms-frontend
+    type: application
+    urls:
+    - clms-frontend-7.87.2.tgz
+    version: 7.87.2
   - apiVersion: v2
     appVersion: 3.606.0
     created: "2026-12-11T17:54:22.582444364Z"
@@ -34511,6 +34697,25 @@ entries:
     - converters-0.1.0.tgz
     version: 0.1.0
   copernicus-insitu-db:
+  - apiVersion: v2
+    appVersion: 4.2.1
+    created: "2026-12-14T12:44:36.070901+02:00"
+    dependencies:
+    - name: postfix
+      repository: https://eea.github.io/helm-charts
+      version: 3.2.0
+    description: Helm chart for Copernicus In-Situ DB stack
+    digest: d19c84c2b753277ac18d61c0de7e06cec2c812fe898b7cfb20406ebe3dc31d65
+    home: https://github.com/eea/helm-charts
+    keywords:
+    - copernicus
+    - django
+    - postgres
+    name: copernicus-insitu-db
+    type: application
+    urls:
+    - copernicus-insitu-db-1.2.27.tgz
+    version: 1.2.27
   - apiVersion: v2
     appVersion: 4.2.1
     created: "2026-12-14T11:17:22.504194+02:00"
@@ -88699,4 +88904,4 @@ entries:
     urls:
     - zz-testing-catalogrefresh-2.0.0.tgz
     version: 2.0.0
-generated: "2026-12-14T11:32:08.55677+02:00"
+generated: "2026-12-14T12:44:36.064021+02:00"

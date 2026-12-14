@@ -3,6 +3,9 @@
 Helm chart for the Copernicus In-Situ DB stack.
 ## Releases
 
+### Version 1.2.27 - 14 December 2026
+- Harden nginx, add optional NetworkPolicies [Diana Boiangiu - [`2449d5b6a`](https://github.com/eea/helm-charts/commit/2449d5b6aff5c82286417a9b1c33621c52c1d374)]
+
 ### Version 1.2.26 - 14 December 2026
 - Move passwords to a Secret, add health probes [Diana Boiangiu - [`1aa2edd1e`](https://github.com/eea/helm-charts/commit/1aa2edd1e666adead75506f9dc3c0781b3237aa1)]
 
