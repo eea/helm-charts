@@ -529,6 +529,69 @@ npm install
 grunt
 ```
 
+### Enabling database cipher
+
+Redmine can encrypt sensitive database columns at rest (aes-256-cbc):
+`repositories.password` (SCM credentials), `auth_sources.account_password`
+(LDAP/IMAP) and `users.twofa_totp_key` (2FA). This chart exposes the feature
+through `redmine.databaseCipherKey`:
+
+- **empty (default) = no-op**: no ConfigMap is created, no mounts are added,
+  behavior is exactly as before.
+- **set to a key**: a `taskman-redmine-configuration-cm` ConfigMap is created
+  holding the full `config/configuration.yml` (mirrored from the image
+  sample) with `database_cipher_key` set. The image ships
+  `/usr/src/redmine/config/configuration.yml` as a symlink to
+  `/var/local/redmine/configuration.yml` (the `redmine-local` emptyDir), and
+  `/start_redmine.sh` rewrites that file's SMTP block in place at every
+  boot, so a `configuration-seed` init container simply copies the ConfigMap
+  file to `/var/local/redmine/configuration.yml` in the web and jobs
+  workloads — no file mounts, and the entrypoint finds the key in place.
+  The migrate job is a pre-upgrade hook that runs before the ConfigMap
+  exists, and `db:migrate`/assets precompile do not touch the encrypted
+  columns, so it does not get any of this. A `checksum/cipher` pod
+  annotation rolls the deployments when the key changes.
+
+The effective AES key is `SHA256(your key)` truncated to 32 bytes, so the
+value itself only needs to be long and random.
+
+Enabling it on a running instance (e.g. 02pre):
+
+```
+# 1) generate a key
+openssl rand -hex 32
+
+# 2) put it in your values file
+#    redmine:
+#      databaseCipherKey: "<key>"
+
+# 3) helm upgrade — pods roll, configuration.yml now carries the key
+helm upgrade taskman ./taskman-<version>.tgz -n taskman -f values.yaml
+
+# 4) one-time backfill (encrypt the existing values; idempotent, safe to re-run)
+kubectl exec -n taskman deploy/taskman-redmine-dpl -- sh -lc \
+  'cd /usr/src/redmine && RAILS_ENV=production bundle exec rake db:encrypt'
+
+# 5) verify the values are now prefixed with aes-256-cbc:
+kubectl exec -n taskman taskman-mysql-ss-0 -- \
+  mysql -uroot -p"$MYSQL_ROOT_PASSWORD" redmine -N \
+  -e "SELECT LEFT(password,15) FROM repositories WHERE password<>'' LIMIT 3;
+      SELECT LEFT(account_password,15) FROM auth_sources WHERE account_password<>'' LIMIT 3;
+      SELECT LEFT(twofa_totp_key,15) FROM users WHERE twofa_totp_key<>'' LIMIT 3;"
+```
+
+Notes:
+
+- Until the backfill runs, the app reads the old plaintext values fine (the
+  cipher layer passes values without the `aes-256-cbc:` prefix through), so
+  step 3 is safe to do while users are online; do step 4 soon after.
+- Losing the key makes encrypted values unreadable. Back up the key with your
+  secrets (it lives in the ConfigMap / your values file).
+- To rotate: `rake db:decrypt`, change `databaseCipherKey`, `helm upgrade`,
+  `rake db:encrypt`.
+- `users.password` (bcrypt) is not covered by the cipher — it stays hashed as
+  before.
+
 ### Specific plugins documentation
 
 * [Agile plugin](http://www.redminecrm.com/projects/agile/pages/1).
@@ -537,6 +600,42 @@ grunt
 
 
 ## Releases
+
+### Version 0.51.25 - 14 December 2026
+- fix: drawio ingress gate - 'default true' turned an explicit enabled:false into true (default treats false as empty); use the plain value (chart default is true) [Silviu Panaite - [`3d3a44eca`](https://github.com/eea/helm-charts/commit/3d3a44ecae479e3eeae1d377c657fe00ab5fb23f)]
+
+### Version 0.51.24 - 14 December 2026
+- httpd probes use static /robots.txt (the / probe follows the login 302 to port 80 and crash-loops when the login_required setting is on); drawio ingress honors drawio.ingress.enabled [Silviu Panaite - [`301588dbf`](https://github.com/eea/helm-charts/commit/301588dbfc61a124326379a4474784f70f202e8a)]
+
+### Version 0.51.23 - 12 December 2026
+- addons-sync job hardening: full pod security (999, RO rootfs, caps drop ALL, seccomp), /tmp emptyDir + TMPDIR, PVC pre-migrated to uid 999 [Silviu Panaite - [`d065fc8e9`](https://github.com/eea/helm-charts/commit/d065fc8e9672771d91090f8944d5d0d97ebae57f)]
+
+### Version 0.51.22 - 11 December 2026
+- Fix git "could not lock config file /home/redmine/.gitconfig: Read-only file system" on redmine web/jobs/migrate/solidqueue: the image ships /home/redmine empty, so an emptyDir is mounted at /home/redmine, giving git (SCM plugin, recurring tasks) a writable home for its global config. [Silviu Panaite - [`321a3a2fb`](https://github.com/eea/helm-charts/commit/321a3a2fb07f254e803ea3dbce667a7268f6d8f0)]
+
+### Version 0.51.21 - 11 December 2026
+- Hotfix for 0.51.20: plugins-init init containers fail when running as uid 999 because cp -a tries to preserve timestamps on the root-owned emptyDir top dir (EPERM). The plugin children are now copied without touching the directory attributes. [Silviu Panaite - [`7c4f8e4a2`](https://github.com/eea/helm-charts/commit/7c4f8e4a231757e6f95af3cb4f678b69d72cf03d)]
+
+### Version 0.51.20 - 11 December 2026
+- Pod-security Tier 2/3: read-only root filesystem for drawio and mysqlbackup (runtime dirs as emptyDir); pod-level identity (runAsNonRoot/runAsUser/runAsGroup) for redmine web, jobs, solidqueue and the migrate job; plugins-init init containers now run as redmine (999) instead of root; explicit 443 egress destinations instead of 0.0.0.0/0 - 10.50.7.31 (EEA LLM gateway) plus the Azure AzureActiveDirectory service-tag ranges for Entra ID (SSO login + user/group sync); jobs keep 993 (IMAPS) with the destination to pin when the mail fetcher is configured. [Silviu Panaite - [`1df0850e6`](https://github.com/eea/helm-charts/commit/1df0850e6438cae942081c49f0407cba249181ed)]
+
+### Version 0.51.19 - 11 December 2026
+- postfix subchart 3.2.0 -> 3.3.2 (3.3.1: automountServiceAccountToken=false on the postfix pod - the 0.51.18 attempt at this was clobbered by 'helm dependencies update' in the release script; 3.3.2: mailtrap service split + enabled gate, defaults keep current behavior) [Silviu Panaite - [`f7b5d2615`](https://github.com/eea/helm-charts/commit/f7b5d26153929201c1ba66b9cca1ba9ae4c86f2e)]
+
+### Version 0.51.18 - 11 December 2026
+- pod security hardening: automountServiceAccountToken=false on all workloads; pod-level securityContext (runAs identity + fsGroup) for nginx/drawio/memcached/mysqlbackup/mysql; the pod SC was rendered under the invalid field name podSecurityContext and silently dropped by the API server, now securityContext [Silviu Panaite - [`14a8a8a93`](https://github.com/eea/helm-charts/commit/14a8a8a93e084e8e53130a89d2a24c2c354533dd)]
+
+### Version 0.51.17 - 11 December 2026
+- fix: subPath file mounts fail over the image's configuration.yml symlink (runc: not a directory) - the configuration-seed init container now copies the ConfigMap file to /var/local/redmine/configuration.yml (the existing redmine-local emptyDir the symlink points to); no file mounts in the main containers [Silviu Panaite - [`bc74ba5cd`](https://github.com/eea/helm-charts/commit/bc74ba5cd7537551cc0d0f57d720f71317f8ce05)]
+
+### Version 0.51.16 - 11 December 2026
+- fix: ConfigMap volumes are mounted read-only, so the entrypoint's in-place SMTP rewrite of configuration.yml crashed (Read-only file system) - a configuration-seed init container now copies the ConfigMap file into an emptyDir and the emptyDir file is mounted at /usr/src/redmine/config/configuration.yml in the web and jobs workloads [Silviu Panaite - [`395c46108`](https://github.com/eea/helm-charts/commit/395c461081482619a77d517dd9e0025789a07a6b)]
+
+### Version 0.51.15 - 11 December 2026
+- fix: drop the cipher ConfigMap mount from the pre-upgrade migrate job (helm hooks run before the main manifest creates the ConfigMap, so the hook pod could never mount it; db:migrate/assets precompile do not touch the encrypted columns) - web and jobs workloads keep the mount [Silviu Panaite - [`7bc97f144`](https://github.com/eea/helm-charts/commit/7bc97f144ada3df7c9c01ed99082b8b063b338f7)]
+
+### Version 0.51.14 - 11 December 2026
+- feat: optional database cipher key (redmine.databaseCipherKey) - configuration.yml ConfigMap with database_cipher_key, subPath-mounted over the image symlink in web/jobs/migrate workloads; empty = no-op [Silviu Panaite - [`ecd404f9b`](https://github.com/eea/helm-charts/commit/ecd404f9b205858fc7db712b5ea42163b52db967)]
 
 ### Version 0.51.13 - 11 December 2026
 - docs: correct 0.51.12 changelog (image 6.1.7-1.3 bakes the same plugin set as 6.1.7-1.2; pro plugins are served from the plugins PVC, not from the image) [Silviu Panaite - [`0c04435e7`](https://github.com/eea/helm-charts/commit/0c04435e7e0493eaa3b920195bbe3255bc610345)]

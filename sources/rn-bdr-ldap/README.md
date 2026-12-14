@@ -14,13 +14,17 @@ LDAP Service Chart for BDR
 The database section of the configuration (with `rootpw` and the syncrepl credentials) is rendered into the `<release>-db` Secret; the rest is in the `<release>-conf` ConfigMap. Both reach slapd as env vars read at start, and checksum annotations roll the pod when they change.
 
 Network Policy:
-- `networkPolicy.enabled` - Enable network policy. Defaults to false. Ingress on 389/636 only from `networkPolicy.allowedComponents`; egress to DNS (any pod of kube-system) and LDAPS (636) everywhere, for the sync from `syncURL`.
+- `networkPolicy.enabled` - Enable network policy. Defaults to false. Ingress on 389/636 only from `networkPolicy.allowedComponents`; egress to DNS (any pod of kube-system) and, with `networkPolicy.ldapsEgress` (default), LDAPS (636) everywhere, for the sync from `syncURL`.
+- `networkPolicy.ldapsEgress` - LDAPS (636) to anywhere, for the sync from `syncURL`. Defaults to true; set it to false when the parent chart allows the upstream server's exact address itself.
 - `networkPolicy.allowedComponents` - Components (`app.kubernetes.io/component`) of the pods of the same release allowed in on 389/636. Defaults to [] (no one): the parent chart sets it.
 - `networkPolicy.additionalIngress` - Additional ingress rules to be added to the default ones. Defaults to [].
 - `networkPolicy.additionalEgress` - Additional egress rules to be added to the default ones. Defaults to [].
 - `networkPolicy.spec` - Other NetworkPolicy spec keys; `podSelector`, `policyTypes`, `ingress` and `egress` are rejected (use the `additional*` lists). Defaults to {}.
 
 ## Releases
+
+### Version 0.1.7 - 14 December 2026
+- networkPolicy.ldapsEgress, to drop the LDAPS-to-anywhere rule [Olimpiu Rob - [`b4f2f3dc2`](https://github.com/eea/helm-charts/commit/b4f2f3dc2120e59098b73dbb75a17620379088a8)]
 
 ### Version 0.1.6 - 11 December 2026
 - Docs: ingress from allowedComponents, egress only DNS and LDAPS [Olimpiu Rob - [`c2078f09b`](https://github.com/eea/helm-charts/commit/c2078f09b036d9bb815f1c4ff6e37c5c88731070)]

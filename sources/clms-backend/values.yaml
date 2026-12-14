@@ -16,11 +16,66 @@ serviceAccount:
 timezone: Europe/Copenhagen
 
 ploneAuthToken: ""
+# Existing Secret containing PLONE_AUTH_TOKEN for Plone and async jobs.
+ploneAuthTokenExistingSecret: ""
 
 links:
   createServices: true
   database: plone-postgres.namespace
   memcached: plone-postgres-memcached.namespace
+
+# Enable one workload at a time after verifying its destinations in staging.
+egress:
+  enabled: false
+  dns:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+  servicePeers:
+    # Set these to the destination pods or IP ranges in the target environment.
+    # The postgres and memcached Services can point to a separate Helm release.
+    postgres: []
+    memcached: []
+  components:
+    varnish:
+      enabled: false
+      services: [plone]
+      additionalRules: []
+    plone:
+      enabled: false
+      services: [postgres, memcached, redis, postfix]
+      # Check configured logging, Sentry, and CDSE callbacks.
+      additionalRules: []
+    redis:
+      enabled: false
+      services: []
+      additionalRules: []
+    asyncjobs:
+      enabled: false
+      services: [redis, plone]
+      additionalRules: []
+    ogcproxy:
+      enabled: false
+      services: [redis]
+      # Allow the approved egress path for OGC upstreams.
+      additionalRules: []
+    zodbpack:
+      enabled: false
+      services: [postgres]
+      additionalRules: []
+    entrasync:
+      enabled: false
+      services: [postgres]
+      # Allow the approved egress path for Microsoft identity and Graph.
+      additionalRules: []
+    techlibimporter:
+      enabled: false
+      services: []
+      # Check the ingress or egress path for TECH_LIB_IMPORT_URL.
+      additionalRules: []
 
 ingress:
   annotations:
@@ -30,6 +85,8 @@ ingress:
   annotationsApi: {}
   annotationsGoogle: {}
   annotationsOgc: {}
+  apiAllowlist:
+    enabled: true
   certificate: key-01dev-letsencrypt
   tls: true
   ratelimitting:
@@ -65,9 +122,14 @@ plone:
     requests:
       memory: 2Gi
   database:
+    # Existing Secret containing the complete RELSTORAGE_DSN.
+    existingSecret: ""
     POSTGRES_DB: database
     POSTGRES_USER: databaseuser
     POSTGRES_PASSWORD: databasepassword
+  # List the environment variable names to read from this Secret.
+  existingSecret: ""
+  secretKeys: []
   environment:
     GRAYLOG: "logcentral.eea.europa.eu:12201"
     SENTRY_DSN: ""
@@ -160,7 +222,7 @@ debug:
   serviceType: ClusterIP
   serviceName: backend-debug
   port: 8080
-  enabled: true
+  enabled: false
   resources:
     limits:
       memory: 4Gi
@@ -176,6 +238,8 @@ debug:
 
 entrasync:
   enabled: false
+  # Optional environment keys from plone.existingSecret for this job.
+  secretKeys: []
   schedule: "0 0 3 * *"
   keepSuccessfulPods: 3
   keepFailedPods: 5
@@ -195,6 +259,8 @@ entrasync:
 
 zodbpack:
   enabled: false
+  # Optional environment keys from plone.existingSecret for this job.
+  secretKeys: []
   schedule: "0 0 3 * *"
   keepSuccessfulPods: 3
   keepFailedPods: 5
@@ -289,6 +355,8 @@ ogcproxy:
 
 postgresDownloadtool:
   enabled: false
+  # Existing Secret containing the complete DOWNLOADTOOL_DB_DSN.
+  existingSecret: ""
   dbName: downloadtool
   dbUser: zope
   dbPassword: zope
@@ -311,10 +379,30 @@ techlibimporter:
   affinity: {}
 
 postfix:
+  enabled: true
+  # The Postfix master needs root to manage the queue and switch worker users.
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+      add:
+        - NET_BIND_SERVICE
+        - SETUID
+        - SETGID
+        - SYS_CHROOT
+        - CHOWN
+        - FOWNER
+        - DAC_OVERRIDE
   fullnameOverride: ""
   dryrun: false
   serverName: dev-land.copernicus.01dev.eea.europa.eu
   mtpPass: ""
+  mtpPassExistingSecret: ""
+  mtpPassSecretKey: MTP_PASS
   mtpPort: ""
   mtpRelay: ""
   mtpUser: ""

@@ -7,6 +7,9 @@ metadata:
     component: jenkins-master
 spec:
   replicas: 1
+  # never run two controllers on the same JENKINS_HOME (RWO is not enforced on NFS)
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       {{- include "appl.selectorLabels" . | nindent 6 }}
@@ -17,9 +20,63 @@ spec:
         {{- include "appl.labels" . | nindent 8 }}
         component: jenkins-master
     spec:
+      serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      # Jenkins does not use the Kubernetes API (no kubernetes cloud)
+      automountServiceAccountToken: false
+      hostNetwork: false
+      hostPID: false
+      hostIPC: false
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if .Values.volumePermissions.enabled }}
+      initContainers:
+      # One-time migration from the root-run controller, which left root-owned entries
+      # (644/755, 600 secrets, a few 444) that the jenkins uid cannot write or even read:
+      #  1. give every entry not owned by the jenkins uid to uid:gid (symlinks too, -h)
+      #  2. make sure the owner can read/write files and read/write/enter directories
+      # Both steps only touch entries that need it; nothing to do -> exits after one scan.
+      - name: volume-permissions
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+        command:
+        - sh
+        - -c
+        - |
+          set -eu
+          H=/var/jenkins_home
+          U={{ .Values.podSecurityContext.runAsUser }}
+          G={{ .Values.podSecurityContext.runAsGroup }}
+          start=$(date +%s)
+          echo "ownership: entries in $H not owned by $U -> $U:$G"
+          find "$H" -xdev ! -uid "$U" -print -exec chown -h "$U:$G" {} + | wc -l | sed 's/$/ entries changed/'
+          echo "permissions: owner read/write on files, read/write/execute on directories"
+          find "$H" -xdev \( -type f ! -perm -u=rw -o -type d ! -perm -u=rwx \) -print -exec chmod u+rwX {} + | wc -l | sed 's/$/ entries changed/'
+          left=$(find "$H" -xdev \( ! -uid "$U" -o -type f ! -perm -u=rw -o -type d ! -perm -u=rwx \) -print | wc -l)
+          echo "left: $left, took $(( $(date +%s) - start ))s"
+          [ "$left" -eq 0 ]
+        securityContext:
+          runAsNonRoot: false
+          runAsUser: 0
+          runAsGroup: 0
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+            # CHOWN: chown; DAC_OVERRIDE: enter 700 dirs and read entries of other users;
+            # FOWNER: chmod entries already given to the jenkins uid
+            add: ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
+        volumeMounts:
+        - mountPath: /var/jenkins_home
+          name: {{ .Release.Name | quote }}
+      {{- end }}
       containers:
       - name: jenkins-master
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+        {{- with .Values.securityContext }}
+        securityContext:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
         env:
         - name: JAVA_OPTS
           value: {{ .Values.javaOpts | quote }}
@@ -33,6 +90,9 @@ spec:
         volumeMounts:
         - mountPath: /var/jenkins_home
           name: {{ .Release.Name | quote }}
+        # writable /tmp (winstone/jetty files, uploads, JVM perf data) for the read-only root filesystem
+        - mountPath: /tmp
+          name: tmp
         ports:
         - containerPort: 8080
         - containerPort: 50000
@@ -40,4 +100,6 @@ spec:
       - name: {{ .Release.Name | quote }}
         persistentVolumeClaim:
           claimName: {{ printf "%s-pvc" .Release.Name | quote }}
-
+      - name: tmp
+        emptyDir:
+          sizeLimit: {{ .Values.tmpSizeLimit }}

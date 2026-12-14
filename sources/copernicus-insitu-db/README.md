@@ -3,6 +3,27 @@
 Helm chart for the Copernicus In-Situ DB stack.
 ## Releases
 
+### Version 1.2.28 - 14 December 2026
+- Upgraded eeacms/copernicus-insitu-db:4.2.2 [Diana Boiangiu - [`889a375bd`](https://github.com/eea/helm-charts/commit/889a375bd926787f05e4e315692d08e5055f1baa)]
+
+### Version 1.2.27 - 14 December 2026
+- Harden nginx, add optional NetworkPolicies [Diana Boiangiu - [`2449d5b6a`](https://github.com/eea/helm-charts/commit/2449d5b6aff5c82286417a9b1c33621c52c1d374)]
+
+### Version 1.2.26 - 14 December 2026
+- Move passwords to a Secret, add health probes [Diana Boiangiu - [`1aa2edd1e`](https://github.com/eea/helm-charts/commit/1aa2edd1e666adead75506f9dc3c0781b3237aa1)]
+
+### Version 1.2.25 - 14 December 2026
+- Harden web and cron pods, restart pods on config change [Diana Boiangiu - [`06f69a059`](https://github.com/eea/helm-charts/commit/06f69a05945b2306eafb3047934f2918a84678bf)]
+
+### Version 1.2.24 - 14 December 2026
+- Upgraded eeacms/copernicus-insitu-db:4.2.1  [Diana Boiangiu - [`ba55e2a3e`](https://github.com/eea/helm-charts/commit/ba55e2a3e5a1ff47bd8b308f3f1261c6a6b5635a)]
+
+### Version 1.2.23 - 14 December 2026
+- Clean-up env variables [Diana Boiangiu - [`0f4594227`](https://github.com/eea/helm-charts/commit/0f45942274eb5f45d70ef76cb02d82d2f904e1a9)]
+
+### Version 1.2.22 - 12 December 2026
+- Automated release of nginx:1.31.11 [EEA Jenkins - [`7389825a4`](https://github.com/eea/helm-charts/commit/7389825a40201cedcc2954dc31bfa79fd7de3fa2)]
+
 ### Version 1.2.21 - 10 December 2026
 - Modify values.yaml [Diana Boiangiu - [`5527478f2`](https://github.com/eea/helm-charts/commit/5527478f2e238de60a26694471da8df72ec0ee5f)]
 

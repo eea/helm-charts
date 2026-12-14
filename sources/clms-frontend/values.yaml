@@ -18,15 +18,49 @@ timezone: Europe/Copenhagen
 links:
   backend: backend-varnish.clms
 
+# Enable one workload at a time after verifying its destinations in staging.
+# additionalRules accepts NetworkPolicy egress rules with explicit peers and ports.
+# Use the cluster's approved egress gateway or verified CIDRs for external endpoints.
+egress:
+  enabled: false
+  dns:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+  backend:
+    # Defaults to the namespace in links.backend.
+    namespace: ""
+    chartName: clms-backend
+    releaseName: clms-backend
+    port: 8080
+  components:
+    apache:
+      enabled: false
+      # Saved CLMS Apache configs also proxy to sh.dataspace.copernicus.eu.
+      additionalRules: []
+    varnish:
+      enabled: false
+      additionalRules: []
+    volto:
+      enabled: false
+      # Check configured chatbot, search, analytics, and Sentry destinations.
+      additionalRules: []
+    rag-facts-check:
+      enabled: false
+      # Allow the configured LLM_API_BASE via the approved egress path.
+      additionalRules: []
+
 ingress:
   annotations:
     cert-manager.io/cluster-issuer: 01dev-eea-letsencrypt
     nginx.ingress.kubernetes.io/configuration-snippet: |-
       more_set_headers 'Server HTTPS'
         'Strict-Transport-Security max-age=31536000; includeSubDomains; preload'
-        "Expect-CT max-age=604800, report-uri='https://sentry.eea.europa.eu/api/45/security/?sentry_key=0343e20fc4e0469790b6016561f032e3'"
         'X-Content-Type-Options nosniff'
-        'X-XSS-Protection "1; mode=block"'
+        'X-XSS-Protection 0'
         "X-Frame-Options 'SAMEORIGIN'"
         "Referrer-Policy strict-origin-when-cross-origin"
         "Access-Control-Allow-Headers Authorization, Content-Type, content-type"
@@ -38,6 +72,9 @@ ingress:
   tls: enabled
 
 volto:
+  # List the environment variable names to read from this Secret.
+  existingSecret: ""
+  secretKeys: []
   serviceType: ClusterIP
   hostname: dev-clms.copernicus.01dev.eea.europa.eu
   replicaCount: 1
@@ -116,6 +153,9 @@ volto:
     successThreshold: 2
 
 ragFactsCheck:
+  # Use a separate Secret for the checker's LLM_API_KEY.
+  existingSecret: ""
+  secretKeys: []
   # Claim verification for the chatbot. The Volto add-on (volto-eea-chatbot) posts
   # /_ha/generate to the Volto SSR proxy, which forwards it here. One instance per
   # release; the service is cluster-internal and has no auth.

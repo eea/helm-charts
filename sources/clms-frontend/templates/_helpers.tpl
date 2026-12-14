@@ -60,3 +60,44 @@ Create the name of the service account to use
 {{- default "default" .Values.serviceAccount.name }}
 {{- end }}
 {{- end }}
+
+{{- define "clms-frontend.varnishVcl" -}}
+{{- $vcl := .Files.Get "files/varnish/default.vcl" -}}
+{{- if not $vcl }}
+{{- fail "files/varnish/default.vcl is missing - the chart must ship the VCL it renders" }}
+{{- end }}
+{{- $env := (or .Values.varnish.environment (dict)) -}}
+{{- $subs := dict
+      "VARNISH_BACKEND" (default .Values.varnish.backend (get $env "VARNISH_BACKEND"))
+      "VARNISH_BACKEND_PORT" (default .Values.varnish.port (get $env "VARNISH_BACKEND_PORT"))
+      "VARNISH_DNS_TTL" (default "20s" (get $env "VARNISH_DNS_TTL"))
+      "VARNISH_BERESP_TTL" (default "60s" (get $env "VARNISH_BERESP_TTL"))
+      "VARNISH_BERESP_GRACE" (default "120s" (get $env "VARNISH_BERESP_GRACE"))
+      "VARNISH_BERESP_KEEP" (default "120s" (get $env "VARNISH_BERESP_KEEP"))
+      "VARNISH_STATIC_TTL" (default "1d" (get $env "VARNISH_STATIC_TTL"))
+      "VARNISH_GZIP_ENABLED" (default "false" (get $env "VARNISH_GZIP_ENABLED"))
+      "VARNISH_GZIP_JSON_ENABLED" (default "false" (get $env "VARNISH_GZIP_JSON_ENABLED"))
+      "VARNISH_CLEAR_OTHER_COOKIES" (default "true" (get $env "VARNISH_CLEAR_OTHER_COOKIES"))
+-}}
+{{- range $k, $v := $subs }}
+{{- $vcl = replace (printf "<%s>" $k) ($v | toString) $vcl }}
+{{- end }}
+{{- $left := (regexFindAll "<VARNISH_[A-Z_]+>" $vcl -1 | uniq | join ", ") -}}
+{{- if $left }}
+{{- fail (printf "varnish VCL would ship with unresolved placeholders: %s" $left) }}
+{{- end }}
+{{- $vcl -}}
+{{- end }}
+
+{{- define "clms-frontend.secretEnvironment" -}}
+{{- range $key := .workload.secretKeys | default list | uniq -}}
+{{- if has $key $.reserved -}}
+{{- fail (printf "cannot configure chart-managed environment variable %s as a secret key" $key) -}}
+{{- end }}
+- name: {{ $key }}
+  valueFrom:
+    secretKeyRef:
+      name: {{ required "existingSecret is required when secretKeys are set" $.workload.existingSecret | quote }}
+      key: {{ $key | quote }}
+{{- end }}
+{{- end }}

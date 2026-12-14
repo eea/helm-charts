@@ -23,10 +23,12 @@ spec:
       {{- if .Values.persistence.nlplogs.enabled }}
       # The nlplogs PVC is an NFS export whose root (/nlp_log) is owned by root
       # and cannot be chowned by the non-root app uid. The app only appends to
-      # its log file, so that file must be writable by the app uid. A brief
-      # root init ensures the log file exists and is uid-1000-writable on every
-      # pod start; without it a root-owned log file makes the app crash-loop
-      # with PermissionError on its logging.FileHandler at startup.
+      # its log file, so that file must be world-writable on every pod start;
+      # without it a root-owned 644 log file makes the app crash-loop with
+      # PermissionError on its logging.FileHandler at startup. The init runs
+      # as the pod uid (1000, no root override): chown/chmod are best-effort
+      # (a pre-existing root-owned file is left alone but is 666-writable);
+      # on a brand-new volume the file is created fresh and chowned.
       # The path below must match nlpSearchlib.environment.NLP_LOGFILE.
       - name: log-perms
         image: "alpine:3.18"
@@ -35,14 +37,15 @@ spec:
         - -c
         - |
           touch /nlp_log/nlp-searchlib.log
-          chown 1000:1000 /nlp_log/nlp-searchlib.log
-          chmod 666 /nlp_log/nlp-searchlib.log
+          chown 1000:1000 /nlp_log/nlp-searchlib.log 2>/dev/null || true
+          chmod 666 /nlp_log/nlp-searchlib.log 2>/dev/null || true
           ls -la /nlp_log
         securityContext:
-          runAsNonRoot: false
-          runAsUser: 0
-          runAsGroup: 0
           allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
         volumeMounts:
         - name: nlplogs
           mountPath: /nlp_log

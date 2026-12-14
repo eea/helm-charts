@@ -33,7 +33,7 @@ spec:
       initContainers:
       - name: wait-for-postgres
         image: postgres:13-bullseye
-        command: ['sh', '-c', 'until pg_isready -h postgres -p 5432; do echo "Waiting for postgres..."; sleep 2; done; echo "Postgres is ready!"']
+        command: ['sh', '-c', 'until pg_isready -h postgres -p 5432 -U airflow; do echo "Waiting for postgres..."; sleep 2; done; echo "Postgres is ready!"']
       containers:
       - name: airflow-init
         image: "{{ .Values.airflowInit.image.repository }}:{{ .Values.airflowInit.image.tag }}"
@@ -43,6 +43,8 @@ spec:
           value: "{{ .Values.airflowInit.env.AIRFLOW__CELERY__BROKER_URL }}"
         - name: AIRFLOW__CELERY__RESULT_BACKEND
           value: "{{ .Values.airflowInit.env.AIRFLOW__CELERY__RESULT_BACKEND }}"
+        - name: AIRFLOW__CORE__AUTH_MANAGER
+          value: "{{ .Values.airflowInit.env.AIRFLOW__CORE__AUTH_MANAGER }}"
         - name: AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION
           value: "{{ .Values.airflowInit.env.AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION }}"
         - name: AIRFLOW__CORE__DAG_CONCURRENCY
@@ -50,15 +52,18 @@ spec:
         - name: AIRFLOW__CORE__EXECUTOR
           value: "{{ .Values.airflowInit.env.AIRFLOW__CORE__EXECUTOR }}"
         - name: AIRFLOW__CORE__FERNET_KEY
-          secretKeyRef:
-            name: {{ include "airflow.secrets.name" . }}
-            key: fernet-key
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "airflow.secrets.name" . }}
+              key: fernet-key
         - name: AIRFLOW__CORE__LOAD_EXAMPLES
           value: "{{ .Values.airflowInit.env.AIRFLOW__CORE__LOAD_EXAMPLES }}"
         - name: AIRFLOW__CORE__PARALLELISM
           value: "{{ .Values.airflowInit.env.AIRFLOW__CORE__PARALLELISM }}"
-        - name: AIRFLOW__CORE__SQL_ALCHEMY_CONN
-          value: "{{ .Values.airflowInit.env.AIRFLOW__CORE__SQL_ALCHEMY_CONN }}"
+        - name: AIRFLOW__DATABASE__SQL_ALCHEMY_CONN
+          value: "{{ .Values.airflowInit.env.AIRFLOW__DATABASE__SQL_ALCHEMY_CONN }}"
+        - name: PYTHONPATH
+          value: "{{ .Values.airflowInit.env.PYTHONPATH }}"
         - name: TZ
           value: "{{ .Values.airflowInit.env.TZ }}"
         - name: _AIRFLOW_DB_MIGRATE
@@ -66,9 +71,10 @@ spec:
         - name: _AIRFLOW_WWW_USER_CREATE
           value: "{{ .Values.airflowInit.env._AIRFLOW_WWW_USER_CREATE }}"
         - name: _AIRFLOW_WWW_USER_PASSWORD
-          secretKeyRef:
-            name: {{ include "airflow.secrets.name" . }}
-            key: www-password
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "airflow.secrets.name" . }}
+              key: www-password
         - name: _AIRFLOW_WWW_USER_USERNAME
           value: "{{ .Values.airflowInit.env._AIRFLOW_WWW_USER_USERNAME }}"
         volumeMounts:

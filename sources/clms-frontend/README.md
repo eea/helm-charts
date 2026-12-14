@@ -1,6 +1,6 @@
 # Copernicus Land Monitoring Service (CLMS) frontend - Plone 6
 
-This chart deploys the Copernicus Land Monitoring Service (CLMS) frontend application using Volto.
+This chart deploys the Copernicus Land Monitoring Service (CLMS) frontend application using Volto
 
 ## Architecture
 
@@ -22,7 +22,45 @@ The chart deploys a three-tier architecture:
 | volto.environment.DANSWER_URL | string | "" | Danswer service URL |
 | volto.environment.LLMGW_URL | string | "" | LLM Gateway URL |
 
+## Existing Secrets
+
+Create separate Volto and RAG Secrets in the release namespace. Set
+`volto.existingSecret` or `ragFactsCheck.existingSecret`, then list the
+environment variable names to read under that workload's `secretKeys`.
+Unlisted variables continue to use their existing Helm values.
+
+Volto keys can include `LLM_API_KEY`, `ONYX_API_KEY`, `LLMGW_TOKEN`,
+`SENTRY_AUTH_TOKEN`, and search DSNs that contain credentials. The frontend
+debug Deployment shares the Volto configuration. The RAG Secret can supply its
+own `LLM_API_KEY`. In Rancher, set the Secret references and clear the
+corresponding plaintext overrides in the same release update. Historical Helm
+revisions may still contain previous values.
+
+## Frontend egress
+
+Set `egress.enabled=true` and enable one policy at a time under
+`egress.components` in staging. Every enabled policy allows DNS through the
+peers in `egress.dns`. Verify those peers against the cluster's DNS setup.
+The built-in rules allow Apache to reach frontend Varnish, frontend Varnish to
+reach Volto, and Volto to reach backend Varnish and the bundled RAG service when
+enabled. If a release uses a different backend, set the backend namespace,
+release labels, and port under `egress.backend`.
+
+Add rules with explicit destination peers and ports under each workload's
+`additionalRules`. Check the CDSE proxy route for Apache, the configured
+server-side integrations and Sentry for Volto, and the LLM gateway for RAG.
+Use approved egress gateway peers or verified destination CIDRs. For Sentry
+through a cluster ingress, verify which destination the network plugin sees
+before adding a rule. In staging, confirm that required connections work and
+an unrelated destination is blocked before enabling the same policy in production.
+
 ## Releases
+
+### Version 7.87.3 - 14 December 2026
+- fix clms volto start [GhitaB - [`3ceea066a`](https://github.com/eea/helm-charts/commit/3ceea066ac7ae82b6ec7641f7626afa6ed390b1b)]
+
+### Version 7.87.2 - 14 December 2026
+- security updates [GhitaB - [`bb0272232`](https://github.com/eea/helm-charts/commit/bb0272232601e63c7b93aa0df71e503becad9a8e)]
 
 ### Version 7.87.0 - 11 December 2026
 - Automated release of [eeacms/clms-frontend:3.606.0](https://github.com/eea/clms-frontend/releases) [EEA Jenkins - [`cc33ab408`](https://github.com/eea/helm-charts/commit/cc33ab408729e4249ef840e78bfd50ab2ceee0d9)]
@@ -451,4 +489,4 @@ The chart deploys a three-tier architecture:
 - Adding nginx configuration [Dobricean Ioan Dorian - [`dc8e63c1`](https://github.com/eea/helm-charts/commit/dc8e63c15d323b60c8bce1423f576348ce24b9cc)]
 
 ### Version 3.493.0
-- Initial CLMS frontend Helm chart release based on insitu-frontend structure 
+- Initial CLMS frontend Helm chart release based on insitu-frontend structure

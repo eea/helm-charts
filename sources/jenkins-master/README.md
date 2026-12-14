@@ -1,5 +1,14 @@
 # Releases
 
+### Version 0.45.1 - 11 December 2026
+- Disable migration pod [valentinab25 - [`8f269a5e7`](https://github.com/eea/helm-charts/commit/8f269a5e7442164c701f4e1e5b8633a30aec1707)]
+
+### Version 0.45.0 - 11 December 2026
+- Automated release of [eeacms/jenkins-master:2.594-1](https://github.com/eea/eea.docker.jenkins.master/releases) [EEA Jenkins - [`fafaf5554`](https://github.com/eea/helm-charts/commit/fafaf55546dced3a0a3276139ac118158771239d)]
+
+### Version 0.44.0 - 11 December 2026
+- Add hardening [valentinab25 - [`37bc60333`](https://github.com/eea/helm-charts/commit/37bc6033358ead3cb48a33e3ab36917c03dade76)]
+
 ### Version 0.43.1 - 09 December 2026
 - add public url list, add default whitelist [valentinab25 - [`989c027e1`](https://github.com/eea/helm-charts/commit/989c027e18ee274464975f0aebf46e9a6003032d)]
 

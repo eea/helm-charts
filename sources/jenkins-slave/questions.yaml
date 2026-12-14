@@ -179,3 +179,11 @@ questions:
     required: false
     label: Storage Class
     group: "Jenkins Agent Settings"
+
+  # Security
+  - variable: networkPolicy.enabled
+    default: true
+    description: "Restrict egress of the agent pods to DNS, internal networks and SSH to GitHub (public HTTP(S) only through the proxy)"
+    type: boolean
+    label: Egress NetworkPolicy
+    group: "Security"

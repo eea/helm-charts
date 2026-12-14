@@ -1,3 +1,4 @@
+{{- /* Measured / verified: see the note at the top of instance-netsecpol.yaml. */}}
 {{- if and .Values.valkey.enabled .Values.valkey.networkPolicy.enabled }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -17,8 +18,8 @@ spec:
   - Egress
 
   ingress:
-    # Valkey has no password and holds the sessions: only the pods that use
-    # it may connect.
+    # Valkey holds the sessions (and has no password unless valkey.auth is on):
+    # only the pods that use it may connect.
     - from:
         - podSelector:
             matchLabels:

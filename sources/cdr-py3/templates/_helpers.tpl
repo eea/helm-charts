@@ -104,3 +104,61 @@ Usage: include "appl.ipBlockExcept" (dict "cidr" "0.0.0.0/0" "except" list "clus
 {{- end -}}
 {{- $result | uniq | toJson -}}
 {{- end }}
+
+{{/*
+The instance Secret: instance.existingSecret (created out-of-band, with the keys
+SESSION_SECRET, RABBITMQ_PASS and SENTRY_DSN), else the one this chart renders
+from instance.env.
+*/}}
+{{- define "appl.instanceSecretName" -}}
+{{- default (printf "%s-instance-env" (include "appl.fullname" .)) .Values.instance.existingSecret }}
+{{- end }}
+
+{{/*
+Valkey's password Secret: valkey.auth.existingSecret, else the one this chart
+renders from valkey.auth.password. Key: valkey.auth.existingSecretKey (password).
+*/}}
+{{- define "appl.valkeyAuthSecretName" -}}
+{{- default (printf "%s-valkey-auth" (include "appl.fullname" .)) .Values.valkey.auth.existingSecret }}
+{{- end }}
+{{- define "appl.valkeyAuthEnabled" -}}
+{{- if and .Values.valkey.enabled (.Values.valkey.auth | default dict).enabled }}true{{ end }}
+{{- end }}
+
+{{/*
+REDIS_PASSWORD for the pods that run Zope code (the instances and the cron
+jobs), while Valkey requires a password: one env entry, else nothing.
+Products.Reportek adds it to REDIS_URL.
+*/}}
+{{- define "appl.valkeyPasswordEnv" -}}
+{{- if include "appl.valkeyAuthEnabled" . }}
+- name: REDIS_PASSWORD
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "appl.valkeyAuthSecretName" . }}
+      key: {{ .Values.valkey.auth.existingSecretKey | default "password" }}
+{{- end }}
+{{- end }}
+
+{{- /*
+Egress to the ingress controllers, for pods that call a site served by this
+cluster (instance.networkPolicy.egress.ingressControllers): one rule per entry,
+the entry's NetworkPolicy peer (without "ports") on its ports (default 80, 443).
+The ports are the controller pods' container ports: the policy is checked after
+the load balancer's DNAT, so Traefik's 8000/8443 (web, websecure), not 80/443.
+*/}}
+{{- define "appl.ingressControllerEgress" -}}
+{{- range . }}
+{{- $ports := .ports | default (list 80 443) }}
+- to:
+    - {{ toYaml (omit . "ports") | nindent 6 | trim }}
+  ports:
+  {{- range $ports }}
+  {{- if not (regexMatch "^[0-9]+$" (toString .)) }}
+  {{- fail (printf "instance.networkPolicy.egress.ingressControllers: port %v is not a port number" .) }}
+  {{- end }}
+    - protocol: TCP
+      port: {{ . }}
+  {{- end }}
+{{- end }}
+{{- end }}

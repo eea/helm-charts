@@ -52,6 +52,9 @@ Because we are using docker, we only need to access <http://yourSonarQubeServerU
 
 ## Releases
 
+### Version 1.13.0 - 12 December 2026
+- Automated release of sonarqube:2026.6.0-developer [EEA Jenkins - [`4e3a6f454`](https://github.com/eea/helm-charts/commit/4e3a6f4545772905d71e9158aeeb47a86ddc5214)]
+
 ### Version 1.12.0 - 14 November 2026
 - Automated release of sonarqube:2026.5.5-developer [EEA Jenkins - [`30374c6f1`](https://github.com/eea/helm-charts/commit/30374c6f1b7e53c29881cb65300ce01d0565cd64)]
 

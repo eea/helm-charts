@@ -23,9 +23,18 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.speciesFilter.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
       - name: species-gatekeeper
         image: "{{ .Values.speciesFilter.image.repository }}:{{ .Values.speciesFilter.image.tag }}"
+        {{- with .Values.speciesFilter.securityContext }}
+        securityContext:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
         command: ["python3", "/app/gatekeeper.py"]
         env:
         - name: PORT
@@ -36,6 +45,8 @@ spec:
           value: "{{ .Values.speciesFilter.refreshIntervalSeconds }}"
         - name: FILTERS
           value: {{ .Values.speciesFilter.filters | toJson | quote }}
+        - name: PYTHONDONTWRITEBYTECODE
+          value: "1"
         ports:
         - name: http
           containerPort: {{ .Values.speciesFilter.port }}
@@ -61,9 +72,13 @@ spec:
         - name: gatekeeper
           mountPath: /app/gatekeeper.py
           subPath: gatekeeper.py
+        - name: tmp
+          mountPath: /tmp
       volumes:
       - name: gatekeeper
         configMap:
           name: species-gatekeeper
+      - name: tmp
+        emptyDir: {}
       restartPolicy: Always
 {{- end }}

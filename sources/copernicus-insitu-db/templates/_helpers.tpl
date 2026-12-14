@@ -91,6 +91,10 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- printf "%s-common-env" (include "appl.fullname" .) }}
 {{- end }}
 
+{{- define "appl.commonEnvSecretName" -}}
+{{- printf "%s-secret-env" (include "appl.fullname" .) }}
+{{- end }}
+
 {{/* Shared PVC names */}}
 {{- define "appl.staticClaimName" -}}
 {{- if .Values.persistence.staticfiles.existingClaim }}

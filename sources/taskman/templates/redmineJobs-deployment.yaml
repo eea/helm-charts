@@ -23,12 +23,17 @@ spec:
       annotations:
         checksum/env: {{ merge (.Values.redmineJobs.environment | default dict) (.Values.redmine.environment | default dict) | toJson | sha256sum }}
         checksum/recurring: {{ .Values.redmineJobs.recurring.config | default (.Files.Get "files/recurring.yml") | sha256sum }}
+        checksum/cipher: {{ .Values.redmine.databaseCipherKey | default "" | sha256sum }}
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: redmine-jobs
     spec:
       securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ .Values.redmine.runAsUser }}
+        runAsGroup: {{ .Values.redmine.runAsGroup }}
         fsGroup: {{ .Values.redmine.fsGroup }}
+      automountServiceAccountToken: false
       terminationGracePeriodSeconds: 30
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -39,12 +44,24 @@ spec:
       - name: {{ .Release.Name }}-plugins-init
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
         imagePullPolicy: {{ .Values.image.pullPolicy }}
+        # Runs as redmine (999/999): only writes to the plugins-workdir
+        # emptyDir (fsGroup-owned) and reads world-readable image/PVC
+        # content, so no root or capabilities are needed.
+        securityContext:
+          {{- toYaml .Values.redmine.securityContext | nindent 10 }}
         command: ["/bin/bash", "-lc"]
         args:
         - |
           set -euo pipefail
           mkdir -p /work/plugins
-          cp -a /usr/src/redmine/plugins/. /work/plugins/
+          # Copy the plugin children, never the directory itself: the
+          # emptyDir top dir is root-owned (fsGroup chown) and uid 999
+          # cannot set its timestamps/mode (cp -a would fail).
+          shopt -s dotglob nullglob
+          plugin_entries=(/usr/src/redmine/plugins/*)
+          if [ "${#plugin_entries[@]}" -gt 0 ]; then
+            cp -a "${plugin_entries[@]}" /work/plugins/
+          fi
           # Only apply PVC overlay if the PVC was updated since image load
           image_load_time=$(stat -c '%Y' /work/plugins 2>/dev/null || echo 0)
           overlay_ok=1
@@ -75,6 +92,29 @@ spec:
           mountPath: /addons
         - name: plugins-workdir
           mountPath: /work/plugins
+      {{- if .Values.redmine.databaseCipherKey }}
+      - name: {{ .Release.Name }}-configuration-seed
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        securityContext:
+          {{- toYaml .Values.redmine.securityContext | nindent 10 }}
+        command: ["/bin/sh", "-c"]
+        args:
+        - |
+          set -eu
+          # The image ships /usr/src/redmine/config/configuration.yml as a
+          # symlink to /var/local/redmine/configuration.yml (emptyDir); seed
+          # the file from the ConfigMap so /start_redmine.sh sees it and can
+          # rewrite the smtp_settings block in place at boot.
+          cp /etc/redmine-configuration/configuration.yml /var/local/redmine/configuration.yml
+          chmod 600 /var/local/redmine/configuration.yml
+        volumeMounts:
+        - name: redmine-configuration
+          mountPath: /etc/redmine-configuration
+          readOnly: true
+        - name: redmine-local
+          mountPath: /var/local/redmine
+      {{- end }}
       containers:
       - name: {{ .Release.Name }}-redmine-jobs
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
@@ -153,6 +193,8 @@ spec:
           mountPath: /addons
         - name: plugins-workdir
           mountPath: /usr/src/redmine/plugins
+        - name: redmine-home
+          mountPath: /home/redmine
         - name: recurring-config
           mountPath: /opt/recurring/recurring.yml
           subPath: recurring.yml
@@ -176,6 +218,14 @@ spec:
         emptyDir: {}
       - name: redmine-local
         emptyDir: {}
+      - name: redmine-home
+        emptyDir: {}
+      {{- if .Values.redmine.databaseCipherKey }}
+      - name: redmine-configuration
+        configMap:
+          name: {{ .Release.Name }}-redmine-configuration-cm
+          defaultMode: 0644
+      {{- end }}
       - name: tmp
         emptyDir: {}
       - name: recurring-config

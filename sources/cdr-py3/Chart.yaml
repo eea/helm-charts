@@ -3,25 +3,25 @@ name: cdr-py3
 description: A CDR Helm chart for Kubernetes (Python 3 / Zope 6 stack)
 icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/cdr/logo_eionet.png
 type: application
-version: 1.1.1
-appVersion: "6.3-15"
+version: 1.1.5
+appVersion: "6.3-16"
 dependencies:
   - name: rn-zeoserver
-    version: 0.3.1
+    version: 0.3.3
     repository: https://eea.github.io/helm-charts
     alias: zeoserver
   - name: rn-varnish
-    version: 0.10.1
+    version: 0.10.3
     repository: https://eea.github.io/helm-charts
     condition: varnish.enabled
     alias: varnish
   - name: rn-local-converters
-    version: 0.1.15
+    version: 0.1.17
     repository: https://eea.github.io/helm-charts
     condition: local-converters.enabled
     alias: local-converters
   - name: rn-clamav
-    version: 1.0.1
+    version: 1.0.3
     repository: https://eea.github.io/helm-charts
     condition: clamav.enabled
     alias: clamav

@@ -54,6 +54,51 @@ client:
     requests:
       memory: 2024Mi
 
+# Run the sync tasks as a Kubernetes CronJob instead of the client
+# Deployment's in-pod crond. busybox crond cannot execute jobs as non-root
+# (its job child dies on "setgroups: Operation not permitted"), so CronJob
+# is the required model for non-root syncs. The one-shot job bypasses the
+# image entrypoint and runs /usr/bin/rsync directly.
+clientCron:
+  enabled: false
+  # Standard cron schedule, one CronJob per task (the CRON_TASK lines of the
+  # client Deployment map 1:1 to CronJobs).
+  schedule: "0 * * * *"
+  # rsync arguments only (the /usr/bin/rsync binary is invoked directly).
+  # For rsync over SSH the key comes from the ssh-client-keys PVC mounted at
+  # hardening.sshMountPath, e.g. ["-a", "--delete", "-e",
+  # "ssh -i /home/nlp/.ssh/id_rsa", "host:/src/", "/mnt/one/"].
+  command: []
+  concurrencyPolicy: Forbid
+  backoffLimit: 1
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  activeDeadlineSeconds: 3600
+  resources:
+    limits:
+      memory: 512Mi
+    requests:
+      memory: 64Mi
+
+# Non-root hardening for the CronJob (also applied to the client Deployment
+# if it is kept — note the Deployment's crond still cannot run non-root).
+# The stock eeacms/rsync image is already minimal (alpine + rsync, ~22MB),
+# so no image rebuild is needed for the CronJob model.
+hardening:
+  enabled: false
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  dnsNamespace: kube-system
+  # Destination CIDRs for the sync egress rules; empty = any destination
+  # (only the protocol/ports are pinned).
+  egressCidrs: []
+  allowSsh: true
+  sshPort: 22
+  allowRsync: false
+  # Non-root replacement for the /root/.ssh key mount.
+  sshMountPath: /home/nlp/.ssh
+
 
 args: []
 

@@ -326,6 +326,13 @@ questions:
     group: "Cron jobs"
 
   # Networking
+  - variable: externalEgress.restricted
+    label: "Restrict Egress to the Listed Destinations"
+    type: boolean
+    default: false
+    group: "Networking"
+    description: "Off: the pods may reach anywhere outside the cluster, on the ports of their destinations (externalEgress). On: only the listed destinations' addresses; check them first with scripts/check-egress.py"
+
   - variable: ingress.enabled
     label: "Enable Ingress"
     type: boolean

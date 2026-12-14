@@ -31,28 +31,77 @@ spec:
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: apache
+      annotations:
+        checksum/apache-config: {{ .Values.apache.config | sha256sum }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 33
+        runAsGroup: 33
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: apache
         image: "{{ .Values.apache.image.repository }}:{{ .Values.apache.image.tag }}"
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        command: ["/bin/sh", "-ec"]
+        args:
+        - |
+          # Keep the image's base configuration and enable the configured modules.
+          sed -e 's/^Listen 80$/Listen 8080/' \
+              -e 's|^Include conf/extra/httpd-ssl.conf$|Include /tmp/httpd-ssl.conf|' \
+              -e 's|^IncludeOptional conf/extra/vh-\*\.conf$|Include /tmp/vh-my-app.conf|' \
+              conf/httpd.conf > /tmp/httpd.conf
+          for module in $APACHE_MODULES; do
+            case "$module" in
+              *[!a-zA-Z0-9_]*)
+                echo "Invalid Apache module name: $module" >&2
+                exit 1
+                ;;
+            esac
+            sed -i "s/^#LoadModule $module /LoadModule $module /" /tmp/httpd.conf
+          done
+          printf '\nDefaultRuntimeDir /tmp\nPidFile /tmp/httpd.pid\n' >> /tmp/httpd.conf
+
+          if [ -f /mnt/apache-config/vh-my-app.conf ]; then
+            sed -E '/^[[:space:]]*<VirtualHost[[:space:]]/I s/:80([[:space:]>])/:8080\1/g;
+                    s|^([[:space:]]*ErrorLog[[:space:]]+)/var/log/apache\.log([[:space:]]*)$|\1/proc/self/fd/2\2|I' \
+                /mnt/apache-config/vh-my-app.conf > /tmp/vh-my-app.conf
+          else
+            printf '<VirtualHost *:8080>\nErrorLog /proc/self/fd/2\n</VirtualHost>\n' > /tmp/vh-my-app.conf
+          fi
+
+          # The image enables a local TLS listener with a self-signed certificate.
+          if [ ! -s /tmp/server.crt ] || [ ! -s /tmp/server.key ]; then
+            openssl req -x509 -nodes -newkey rsa:2048 -subj /CN=localhost \
+                -keyout /tmp/server.key -out /tmp/server.crt
+          fi
+          sed -e 's/^Listen 443$/Listen 8443/' \
+              -e 's/<VirtualHost _default_:443>/<VirtualHost _default_:8443>/' \
+              -e 's|/usr/local/apache2/conf/server\.|/tmp/server.|g' \
+              -e 's|/usr/local/apache2/logs/ssl_scache|/tmp/ssl_scache|' \
+              conf/extra/httpd-ssl.conf > /tmp/httpd-ssl.conf
+          exec httpd -DFOREGROUND -f /tmp/httpd.conf
         env:
         - name: TZ
           value: "{{ .Values.timezone }}"
         - name: APACHE_MODULES
           value: "{{ .Values.apache.modules }}"
-        {{- if .Values.apache.config }}
-        - name: APACHE_CONFIG_URL
-          value: "file:///mnt/apache-config/vh-my-app.conf"
-        {{- end }}
 
         ports:
         - name: http
-          containerPort: 80
+          containerPort: 8080
 
         {{- if .Values.apache.livenessProbe }}
         livenessProbe:
@@ -67,8 +116,9 @@ spec:
         resources:
           {{- toYaml .Values.apache.resources | nindent 10 }}
 
-        {{- if or .Values.apache.config .Values.apache.staticContent.enabled }}
         volumeMounts:
+        - name: tmp
+          mountPath: /tmp
         {{- if .Values.apache.config }}
         - name: apache-config
           mountPath: /mnt/apache-config
@@ -77,11 +127,12 @@ spec:
         {{- if .Values.apache.staticContent.enabled }}
         - name: static-content
           mountPath: /staticcontent
-        {{- end }}
+          readOnly: true
         {{- end }}
 
-      {{- if or .Values.apache.config .Values.apache.staticContent.enabled }}
       volumes:
+      - name: tmp
+        emptyDir: {}
       {{- if .Values.apache.config }}
       - name: apache-config
         configMap:
@@ -91,7 +142,6 @@ spec:
       - name: static-content
         persistentVolumeClaim:
           claimName: {{ .Values.apache.staticContent.existingClaim | default (printf "%s-apache-static" .Release.Name) }}
-      {{- end }}
       {{- end }}
 
       {{- with .Values.apache.nodeSelector }}

@@ -33,6 +33,9 @@ then bumps `appVersion` and releases through `release.sh`.
 
 ## Releases
 
+### Version 0.102.1 - 12 December 2026
+- Automated release of nginx:1.31.11 [EEA Jenkins - [`e4b7b5ab2`](https://github.com/eea/helm-charts/commit/e4b7b5ab2a6d150f4230573d8ab46d0746b4373f)]
+
 ### Version 0.102.0 - 11 December 2026
 - drop the Expect-CT header and set X-XSS-Protection to 0. Expect-CT has done nothing since Chrome 94 removed it in October 2021 and Firefox/Safari never implemented it; what it did do was publish an internal Sentry endpoint and its key on every response. X-XSS-Protection: 1 enabled the legacy reflective-XSS auditor, which is gone from modern browsers and was itself an attack surface in the ones that still have it - omitting the header leaves that auditor on, so 0 is the safer value. The CSP report-uri in values.yaml is the reporting path that still works and is kept. Verified by running the rendered config in nginx 1.31.10 as uid 101 with a read-only root: no Expect-CT, X-XSS-Protection 0, the rest of the header set unchanged including the embed-chart X-Frame-Options exemption [Tiberiu Ichim - [`b7d231c67`](https://github.com/eea/helm-charts/commit/b7d231c6791a3149230ab7d999b1da1ddc783323)]
 

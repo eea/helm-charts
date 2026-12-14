@@ -16,9 +16,130 @@ global:
     - 10.43.0.0/16    # services
     - 169.254.0.0/16  # link-local / metadata
 
+# Egress outside the cluster, by destination (templates/external-egress-netsecpol.yaml).
+# NetworkPolicies match addresses and ports, never host names: each destination
+# lists the hosts it stands for, their ports and who calls them. Several EEA
+# sites share one front proxy address: allowing it reaches every site behind
+# it, so restricted (below) is narrower than "anywhere", not exact.
+#
+# No addresses here: this chart is public. The deployments set each
+# destination's cidrs (and any internal hosts) in their own values; only
+# restricted (and scripts/check-egress.py) needs them.
+#
+# Derived from configuration on 2026-12-11, not measured: the values files of
+# every deployment, the Data.fs (Applications, ReportekEngine, acl_users,
+# Converters) and the outbound calls in Products.Reportek. Restricted, if a
+# host moves, the connection hangs until it times out: check with
+# scripts/check-egress.py. Deployments override a destination or a pod's list
+# of destinations in their values (maps merge, lists replace).
+#
+# Not here, on purpose:
+# - Sentry (sentry.eea.europa.eu, served by this cluster's own ingress):
+#   egress is checked after the ingress load balancer's DNAT, so an ipBlock
+#   for it matches nothing; instance.networkPolicy.egress.ingressControllers
+#   allows it, as for any site served by this cluster.
+# - The in-cluster services (ZEO, Valkey, memcached, local converters, ClamAV,
+#   RabbitMQ): pod and namespace selectors in each pod's own NetworkPolicy.
+# - ClamAV's signature updates (database.clamav.net, Cloudflare: addresses
+#   rotate): the clamav subchart keeps HTTPS to anywhere outside the cluster.
+# - test.discomap.eea.europa.eu (http): legacy REST QA applications.
+externalEgress:
+  # false (default): each pod of "pods" below may reach anywhere outside the
+  # cluster (0.0.0.0/0 except global.clusterCidrs), on the ports of its
+  # destinations; the cidrs are not used. true: only the cidrs and ports of
+  # its destinations (the render fails while a listed destination has no
+  # cidrs). Before turning it on, check the list against DNS
+  # (scripts/check-egress.py) and try it on a dev or test deployment first.
+  restricted: false
+  destinations:
+    eea-front-main:
+      hosts:
+        - rod.eionet.europa.eu
+        - webforms.eionet.europa.eu
+        - cdr.eionet.europa.eu
+        - cdrsandbox.eionet.europa.eu
+        - bdr.eionet.europa.eu
+      ports: [443]
+      cidrs: []
+      # One EEA front proxy. ROD, obligations and countries: ReportekEngine
+      # cm_rest_url, dfm_rest_url, xmlrpc_dataflow, xmlrpc_localities. The
+      # webforms: the proxy's upstream (webforms[].upstream.host) and Zope's
+      # webq_url (https://<site>/webforms/RpcRouter, through this release's
+      # proxy). Other deployments: the "sync collection" of ReportekEngine.
+    eea-front-services:
+      hosts:
+        - converters.eionet.europa.eu
+        - cr.eionet.europa.eu
+        - uns.eionet.europa.eu
+        - webq2test.eionet.europa.eu
+        - cdrtest.eionet.europa.eu
+        - bdr-test.eionet.europa.eu
+      ports: [443]
+      cidrs: []
+      # Another EEA front proxy. Converters: QA (XQuery, REST and RabbitMQ QA
+      # applications in /Applications/Common), remote conversions (/Converters
+      # api_url) and the QA result files. Content Registry: the ping on release
+      # (ReportekEngine cr_api_url). The test webforms (webq2test).
+    eea-uns-http:
+      hosts:
+        - uns.eionet.europa.eu
+      ports: [80]
+      cidrs: []
+      # UNS notifications, over http (ReportekEngine UNS_server, when
+      # UNS_NOTIFICATIONS is on); same front proxy as eea-front-services
+    eea-discomap:
+      hosts:
+        - fme.discomap.eea.europa.eu
+      ports: [443]
+      cidrs: []
+      # FME conversions: the Remote FME Applications in /Applications
+      # (FMEServer).
+    eionet-ldap:
+      hosts:
+        - ldap3.eionet.europa.eu
+        - ldap.eionet.europa.eu
+        - ldap2.eionet.europa.eu
+      ports: [636]
+      cidrs: []
+      # Users and groups: acl_users/ldap (server.uri, tried in this order).
+  # Which pods reach which destinations. podSelector is added to
+  # app.kubernetes.io/instance: <release> and must select the same pods as the
+  # pod's own NetworkPolicy (not the helm test pods, which have none);
+  # ownPolicy is the values path of that policy's switch: while it is off, no
+  # policy is rendered here (it would cut the pod off from DNS and the
+  # cluster). [] or no destinations: no policy. ingressControllers: true adds
+  # the rules of instance.networkPolicy.egress.ingressControllers (sites served
+  # by this cluster's own ingress).
+  pods:
+    zope:
+      # The Zope instances and the cron jobs that run Zope code
+      ownPolicy: instance.networkPolicy.enabled
+      podSelector:
+        matchExpressions:
+          - key: app.kubernetes.io/component
+            operator: In
+            values: [zope, cron]
+      destinations: [eea-front-main, eea-front-services, eea-uns-http, eea-discomap, eionet-ldap]
+    webforms-proxy:
+      # The webforms proxies: their upstream host (webforms[].upstream.host)
+      ownPolicy: webformsNetworkPolicy.enabled
+      # also to the ingress controllers (instance.networkPolicy.egress.ingressControllers):
+      # an upstream behind this cluster's own load balancer (webq2test on the
+      # production cluster)
+      ingressControllers: true
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/component: webforms-proxy
+      destinations: [eea-front-main]
+
 timezone: Europe/Copenhagen
 
 instance:
+  # A Secret created out-of-band with the keys SESSION_SECRET, RABBITMQ_PASS and
+  # SENTRY_DSN. When set, the chart renders no instance Secret and
+  # instance.env.sessionSecret / rabbitmqPass / sentryDSN are not used: the
+  # credentials then never pass through Helm values or release history.
+  existingSecret: ""
   replicaCount: 2
   port: 8080
   resources:
@@ -42,7 +163,8 @@ instance:
   # only), rendered under the same condition.
   # In: only from the Varnish pods of the release, on instance.port.
   # Out: DNS, ZEO, Varnish (PURGE), local-converters, ClamAV, memcached,
-  # Valkey, RabbitMQ, plain HTTP outside the cluster, plus the rules below.
+  # Valkey, RabbitMQ, outside the cluster what externalEgress.pods.zope names,
+  # plus the rules below.
   networkPolicy:
     enabled: true
     ingress:
@@ -55,22 +177,32 @@ instance:
       # Empty = the release namespace.
       namespace: ""
     egress:
-      # TCP 80 to anywhere outside the cluster (global.clusterCidrs excepted):
-      # DATADICTIONARY_SCHEMAS_URL is http and redirects to https
-      publicHttp: true
-      # The global.clusterCidrs inside each cidr are added to its "except" list
-      # automatically; a rule may list more in its own "except".
+      # Zope calling a site served by this cluster's ingress (its own public
+      # hostname, Sentry, and EEA sites whose front address is this cluster's
+      # own load balancer, e.g. webq2test on the production cluster): any pod of these
+      # namespaces, where the ingress controllers run, on the ports of each
+      # entry (default 80, 443). The policy is checked after the load
+      # balancer's DNAT: the ports are the controllers' container ports, not
+      # 80/443 (Traefik: 8000 web, 8443 websecure). Also used by the pods with
+      # externalEgress.pods.<pod>.ingressControllers. [] to disallow.
+      ingressControllers:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system      # RKE2 ingress-nginx
+          ports: [80, 443]
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik-system   # Traefik
+          ports: [8000, 8443]
+      # Outside the cluster: externalEgress (pods.zope) names the destinations.
+      # Extra ipBlock rules here, for what is not there yet; the
+      # global.clusterCidrs inside each cidr are added to its "except" list
+      # automatically, a rule may list more in its own "except".
       ipBlockRules:
         []
-        # - cidr: 0.0.0.0/0     # LDAP and HTTPS (Sentry, ...)
-        #   ports:
-        #     - protocol: TCP
-        #       port: 636
-        #     - protocol: TCP
-        #       port: 443
-        # - cidr: 10.50.4.0/24  # Example: Legacy service network
+        # - cidr: 192.0.2.0/24  # Example: another network
         #   except:
-        #     - 10.50.4.128/25
+        #     - 192.0.2.128/25
         #   ports:
         #     - protocol: TCP
         #       port: 443     # HTTPS
@@ -376,8 +508,8 @@ webforms:
 
 # The webforms proxies: in on their port only, from the ingress controllers'
 # namespaces (kube-system for RKE2's ingress-nginx, traefik-system for the
-# Traefik gateway); out to DNS and to HTTPS outside the cluster
-# (global.clusterCidrs excepted).
+# Traefik gateway); out to DNS, and to their upstream host through
+# externalEgress (pods.webforms-proxy, with the ingress controllers).
 webformsNetworkPolicy:
   enabled: true
   # Peers allowed in on the proxy port: namespaces, not label selectors (the
@@ -426,10 +558,14 @@ ingress:
       value: nosniff
     - name: Referrer-Policy
       value: strict-origin-when-cross-origin
-    - name: Feature-Policy
-      value: "accelerometer 'none'; ambient-light-sensor 'none'; autoplay 'none'; camera 'none'; encrypted-media 'none'; fullscreen 'self'; geolocation 'none'; gyroscope 'none'; magnetometer 'none'; microphone 'none'; midi 'none'; payment 'none'; picture-in-picture 'none'; speaker 'none'; sync-xhr 'self'; usb 'none'; vr 'none'"
+    # Permissions-Policy replaces the deprecated Feature-Policy; the features
+    # browsers dropped (vr, speaker, ambient-light-sensor) are left out
+    - name: Permissions-Policy
+      value: "accelerometer=(), autoplay=(), camera=(), encrypted-media=(), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), sync-xhr=(self), usb=()"
+    # 0: browsers removed the XSS filter, and in the old ones that still have
+    # it the filter itself could be abused; the CSP below is the control
     - name: X-XSS-Protection
-      value: "1; mode=block"
+      value: "0"
     - name: Content-Security-Policy
       value: "default-src 'self' blob: data: https://*.eea.europa.eu https://*.eionet.europa.eu; connect-src 'self' https://*.openstreetmap.org https://*.eea.europa.eu https://*.eionet.europa.eu http://*.eea.europa.eu; font-src 'self' data: https://cdnjs.cloudflare.com/ https://fonts.gstatic.com/ https://*.eea.europa.eu https://*.eionet.europa.eu; frame-src 'self'  https://ec.europa.eu/  https://*.eea.europa.eu https://*.eionet.europa.eu http://*.eea.europa.eu; img-src http: https: blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data: https://matomo.eea.europa.eu https://openlayers.org/ https://www.google.com/jsapi https://www.google.com/uds/ https://www.gstatic.com/ https://spreadsheets.google.com/ https://docs.google.com/ https://*.eea.europa.eu https://*.eionet.europa.eu http://*.eea.europa.eu https://cdnjs.cloudflare.com https://code.jquery.com; style-src 'self' 'unsafe-inline' https://openlayers.org/ https://www.google.com/uds/ https://ajax.googleapis.com/ https://www.gstatic.com/ https://*.eionet.europa.eu https://*.eea.europa.eu https://cdnjs.cloudflare.com https://code.jquery.com"
 
@@ -524,6 +660,18 @@ valkey:
         - ALL
   # Valkey has no password and holds the sessions: only the Zope instances
   # and the cron jobs may connect.
+  # Password on Valkey (requirepass), in addition to its NetworkPolicy. Zope
+  # gets it as REDIS_PASSWORD from the Secret, and Products.Reportek adds it to
+  # REDIS_URL (which stays without it). The password comes from the secrets
+  # values file (valkey.auth.password, no whitespace, e.g. openssl rand -hex 32)
+  # or from valkey.auth.existingSecret.
+  # Off until a Products.Reportek release reads REDIS_PASSWORD (without it,
+  # Zope would connect without the password and lose its sessions).
+  auth:
+    enabled: false
+    password: ""
+    existingSecret: ""
+    existingSecretKey: password
   networkPolicy:
     enabled: true
     # More NetworkPolicy peers allowed to connect

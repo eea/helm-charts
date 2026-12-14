@@ -37,9 +37,24 @@ spec:
             {{- toYaml . | nindent 12 }}
           {{- end }}
           imagePullPolicy: {{ .Values.valkey.image.pullPolicy }}
-          {{- with .Values.valkey.env }}
+          {{- if include "appl.valkeyAuthEnabled" . }}
+          args:
+            # expanded by Kubernetes from the env below, not stored in the spec
+            - "--requirepass"
+            - "$(VALKEY_PASSWORD)"
+          {{- end }}
+          {{- if or .Values.valkey.env (include "appl.valkeyAuthEnabled" .) }}
           env:
+            {{- with .Values.valkey.env }}
             {{- toYaml . | nindent 12 }}
+            {{- end }}
+            {{- if include "appl.valkeyAuthEnabled" . }}
+            - name: VALKEY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "appl.valkeyAuthSecretName" . }}
+                  key: {{ .Values.valkey.auth.existingSecretKey | default "password" }}
+            {{- end }}
           {{- end }}
           ports:
             - name: valkey

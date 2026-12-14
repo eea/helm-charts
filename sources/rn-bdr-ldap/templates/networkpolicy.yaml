@@ -54,6 +54,7 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
+    {{- if .Values.networkPolicy.ldapsEgress }}
     # LDAPS everywhere: the replication from the upstream server (syncURL)
     - to:
         - ipBlock:
@@ -61,6 +62,7 @@ spec:
       ports:
         - protocol: TCP
           port: 636
+    {{- end }}
     {{- with .Values.networkPolicy.additionalEgress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}

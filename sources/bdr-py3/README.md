@@ -2,7 +2,7 @@
 
 The Business Data Repository is part of the Reportnet architecture. The Business Data Repository is like a bookshelf, with data reports on the environment as submitted to international clients.
 
-The chart runs the `eeacms/reportek-bdr` image (Zope 6 on Python 3), with a ZEO server, Valkey for sessions, memcached for LDAP lookups, ClamAV and the local converters, the BDR registries, PostgreSQL, LDAP, Apache and the webforms proxy.
+The chart runs the `eeacms/reportek-bdr` image (Zope 6 on Python 3), with a ZEO server, Valkey for sessions, memcached for LDAP lookups, ClamAV and the local converters, the BDR registries, PostgreSQL, LDAP and Apache (which also proxies the webforms).
 
 ## Network Security Policies
 
@@ -12,8 +12,8 @@ This Helm chart deploys Kubernetes Network Policies to enhance the security of t
 
 *   **Instance Pods (`instance.networkPolicy` in `values.yaml`):** on by default. Applies to the Zope instances only (the cron jobs have their own policies, below).
     *   Ingress: only on the Zope port, from the pods of the release whose `app.kubernetes.io/component` is listed in `instance.networkPolicy.allowedComponents` (default: `apache`, `bdr-registry`, `bdr-registry-notifications`, `european-cache-registry`); more rules in `instance.networkPolicy.additionalIngress`. The `helm test` pods (labelled `app.kubernetes.io/component: test`) are admitted by no policy: to run `helm test`, add `test` to `instance.networkPolicy.allowedComponents` and to the `networkPolicy.allowedComponents` of `zeoserver`, `local-converters`, `clamav` and `ldap` (and `apache.networkPolicy.ingressFrom`, as a podSelector).
-    *   Egress: built-in rules cover DNS (any pod of `kube-system`, by namespace only), ZEO, the local converters, ClamAV, Valkey, memcached, the in-release LDAP, the registries and Postfix (25), plus RabbitMQ: any pod of the namespace `instance.networkPolicy.rabbitmq.namespace` (empty: the release namespace) on `instance.env.rabbitmqPort`, when `instance.env.rabbitmqEnabled`. `instance.networkPolicy.egress` adds the rest (default: 443 and 80 outside the cluster, for XMLCONV, UNS, ROD, DD, Sentry, ...).
-    *   `global.clusterCidrs` (shared with the subcharts, rn-apache included; default `10.42.0.0/16`, `10.43.0.0/16`, `169.254.0.0/16`: RKE2's pod and service networks and link-local addresses) is added to the `except` list of every `ipBlock` in `ipBlockRules` and `rawRules` whose range contains it, so `0.0.0.0/0` means "outside the cluster". The webforms proxies and the sync jobs' extra egress use it too.
+    *   Egress: built-in rules cover DNS (any pod of `kube-system`, by namespace only), ZEO, the local converters, ClamAV, Valkey, memcached, the in-release LDAP, the registries and Postfix (25), plus RabbitMQ: any pod of the namespace `instance.networkPolicy.rabbitmq.namespace` (empty: the release namespace) on `instance.env.rabbitmqPort`, when `instance.env.rabbitmqEnabled`. Outside the cluster: the destinations `externalEgress.pods.zope` names (see "Egress outside the cluster" below), the ingress controllers' namespaces for sites served by this cluster (`instance.networkPolicy.egress.ingressControllers`), and `instance.networkPolicy.egress.ipBlockRules` (default: HTTPS outside the cluster, for EU Login, whose addresses are the European Commission's).
+    *   `global.clusterCidrs` (shared with the subcharts, rn-apache included; default `10.42.0.0/16`, `10.43.0.0/16`, `169.254.0.0/16`: RKE2's pod and service networks and link-local addresses) is added to the `except` list of every `ipBlock` in `ipBlockRules` and `rawRules` whose range contains it, so `0.0.0.0/0` means "outside the cluster". The sync jobs' extra egress uses it too.
 
     A list set in an environment's values replaces the chart's default list instead of adding to it, so repeat any default rule you still need. You can configure egress rules in two ways:
 
@@ -23,13 +23,13 @@ This Helm chart deploys Kubernetes Network Policies to enhance the security of t
       networkPolicy:
         egress:
           ipBlockRules:
-            - cidr: 10.50.4.0/24  # Legacy service network
+            - cidr: 192.0.2.0/24  # Another network
               ports:
                 - protocol: TCP
                   port: 443     # HTTPS
                 - protocol: TCP
                   port: 80      # HTTP
-            - cidr: 10.50.5.0/24  # Another network
+            - cidr: 198.51.100.0/24  # Another network
               ports:
                 - protocol: TCP
                   port: 5432    # PostgreSQL
@@ -66,13 +66,11 @@ This Helm chart deploys Kubernetes Network Policies to enhance the security of t
 
 *   **Valkey and memcached (`valkey.networkPolicy`, `memcached.networkPolicy`):** on by default. Neither has authentication, so only the Zope instances of the release may connect (plus the registry notifications for Valkey); no egress. Add other sources with `extraFrom` (a list of NetworkPolicy peers).
 
-*   **Webforms proxy (`webformsNetworkPolicy`):** on by default. Ingress on the proxy port from `webformsNetworkPolicy.ingressFrom` only (default: the `kube-system` namespace, RKE2's ingress-nginx, and `traefik-system`, the Traefik gateway); egress only to DNS and HTTPS outside the cluster (`global.clusterCidrs` excepted). With `upstream.sslVerify: true` nginx verifies the upstream certificate against the public CA bundle.
-
-*   **Apache (`apache.networkPolicy`):** on by default. Port 80 is admitted from `apache.networkPolicy.ingressFrom`, set here to the `kube-system` and `traefik-system` namespaces (the subchart's default admits no one), and lets Apache out to DNS, Zope, the registries and HTTPS outside the cluster; `additionalEgress` adds HTTP outside the cluster for the webforms upstreams. A proxied mailtrap (`apache.mailtrap`, `service: <release>-postfix-mailtrap`) needs a rule to the Postfix pods on 80.
+*   **Apache (`apache.networkPolicy`):** on by default. Port 80 is admitted from `apache.networkPolicy.ingressFrom`, set here to the `kube-system` and `traefik-system` namespaces (the subchart's default admits no one), and lets Apache out to DNS, Zope and the registries; outside the cluster only to `externalEgress.pods.apache` (the webforms), with `apache.networkPolicy.httpsEgress: false`. A proxied mailtrap (`apache.mailtrap`, `service: <release>-postfix-mailtrap`) needs a rule to the Postfix pods on 80.
 
 *   **ZEO, local converters, ClamAV:** the subcharts' policies admit the `networkPolicy.allowedComponents` this chart sets for them (ZEO: `zope`, `cron-zeopack`; the local converters and ClamAV: `zope`). The subcharts' own default admits no one. `clamav.networkPolicy.nodeCidr` stays empty: 10.0.0.0/8 would admit every pod in the cluster.
 
-*   **LDAP and PostgreSQL:** the `ldap` subchart's policy is on (`ldap.networkPolicy.enabled`) and admits its `networkPolicy.allowedComponents` (`zope`, `bdr-registry`, `bdr-registry-notifications`) on 389/636; out: DNS and 636 (the sync). PostgreSQL admits only the registry pods on 5432 (`postgresql.primary.networkPolicy`), and its egress is limited to DNS (`allowExternalEgress: false`).
+*   **LDAP and PostgreSQL:** the `ldap` subchart's policy is on (`ldap.networkPolicy.enabled`) and admits its `networkPolicy.allowedComponents` (`zope`, `bdr-registry`, `bdr-registry-notifications`) on 389/636; out: DNS, and 636 to the upstream LDAP only (`externalEgress.pods.ldap`, with `ldap.networkPolicy.ldapsEgress: false`). PostgreSQL admits only the registry pods on 5432 (`postgresql.primary.networkPolicy`), and its egress is limited to DNS (`allowExternalEgress: false`).
 
 *   **Postfix:** the bundled chart's policy admits every pod of the namespace on 25 (in `dryrun` with `mailtrap.httpenabled`, also port 80 from any source); the chart has no setting to narrow it. Outside `dryrun` it restricts egress to the relay port and DNS when `mtpPort` is set; in `dryrun`, `templates/postfix-netsecpol.yaml` restricts egress to DNS. The mailtrap UI is the `<fullname>-mailtrap` service (port 80).
 
@@ -143,9 +141,6 @@ If you're deploying for the first time:
   strategy, so the old pod releases its ReadWriteOnce volume before the new
   one starts; sessions are kept, but Valkey is unreachable while it restarts.
   Without persistence a restart drops all sessions (users log in again).
-- The webforms proxy's nginx runs as the image's `nginx` user (101:101) with
-  no capabilities and a read-only root filesystem (emptyDirs on
-  `/var/cache/nginx`, `/var/run` and `/tmp`).
 - Postfix (bundled chart) starts as root: it gets RuntimeDefault seccomp and
   no privilege escalation (`postfix.podSecurityContext` /
   `postfix.securityContext`), and keeps its capabilities. Its chart (3.3.1+)
@@ -170,6 +165,139 @@ instance:
 ```
 
 When `ldapMemcachedServers` is empty the env var is omitted entirely.
+
+### Egress outside the cluster (`externalEgress`)
+
+A NetworkPolicy matches addresses and ports, never host names. `externalEgress.destinations`
+lists the outside destinations, each with the hosts it stands for, its ports and
+who calls it, and `externalEgress.pods` says which pods may reach which ones:
+`templates/external-egress-netsecpol.yaml` renders one extra NetworkPolicy per
+pod (`<release>-<pod>-outside`, a commented rule per destination). The pods'
+own policies no longer allow anywhere outside the cluster.
+
+Two modes, `externalEgress.restricted`:
+
+- **`false` (the default)**: each listed pod may reach anywhere outside the
+  cluster (`0.0.0.0/0` except `global.clusterCidrs`), on the ports of its
+  destinations. The `cidrs` are not used; a moved host or a new one on the same
+  port keeps working. This is as open as before the list existed, per port.
+- **`true`**: only the `cidrs` and ports of the pod's destinations. Turn it on
+  per deployment (`externalEgress: {restricted: true}` in its values file),
+  after `scripts/check-egress.py` passes there, on a dev or test deployment
+  first.
+
+The chart has no addresses: it is public. Each deployment sets the `cidrs` of
+its destinations (and any internal hosts) in its own values, kept with the
+deployment's other values (e.g. a `values-egress.yaml` passed with `-f`). They
+are needed only restricted, where the render fails while a destination a pod
+lists has none, and by `scripts/check-egress.py`.
+
+Each pod entry has `ownPolicy`, the values path of the switch of the pod's own
+NetworkPolicy (e.g. `instance.networkPolicy.enabled`): while that is off, its
+`-outside` policy is not rendered, since it would then be the pod's only egress
+policy and cut it off from DNS and the cluster. Its `podSelector` must select
+the same pods as the pod's own policy, never pods that have none (such as the
+`helm test` pods).
+
+| Destination | Ports | Hosts | Used by |
+|---|---|---|---|
+| `eea-front-main` | 443 | rod, bdr | Zope: ROD (obligations, countries), `webq_url`, "sync collection" |
+| `eea-front-services` | 443 | webq2test, bdr-test | Apache on bdr-test and bdr-dev: the test webforms; Zope on bdr-test: its own hostname |
+| `eea-uns-http` | 80 | uns | Zope: UNS notifications (http) |
+| `eea-front-bdr` | 443 | convertersbdr, webformsbdr | Zope: QA, remote conversions; Apache: the webforms |
+| `webforms-http` | 80 | an internal host, set by the deployment | Apache: the webforms (http) |
+| `eionet-ldap` | 636 | ldap2 | LDAP: the replication (`ldap.syncURL`) |
+
+Several EEA sites share one front proxy address, so
+allowing it reaches every site behind it: restricted is narrower than
+"anywhere", not exact.
+
+The pods with a list: `zope`, `apache` and `ldap`. Apache and LDAP only lose
+their own "anywhere" rule with `apache.networkPolicy.httpsEgress: false` and
+`ldap.networkPolicy.ldapsEgress: false` (set here), which need the rn-apache
+and rn-bdr-ldap releases that have these options: older ones ignore them and
+keep HTTPS / LDAPS to anywhere. That matters only restricted: open, their
+`-outside` policies allow the same ports to anywhere.
+
+Not in it, on purpose: Sentry (served by this cluster's own ingress, see the
+next section), the in-cluster services, EU Login
+(`ecas.ec.europa.eu`, `webgate.ec.europa.eu`: the European Commission's
+addresses; Zope keeps HTTPS to anywhere in `instance.networkPolicy.egress.ipBlockRules`
+until there is an egress proxy), ClamAV's signature updates (Cloudflare: the
+clamav subchart keeps HTTPS to anywhere), Postfix's relay (the postfix chart
+allows port 25 to anywhere itself) and the registries (out of scope: their
+charts allow HTTPS to anywhere).
+
+The list was derived from configuration on 2026-12-11, not measured: the values
+files of every deployment, the CDR and BDR Data.fs (Applications,
+ReportekEngine, acl_users, Converters) and the outbound calls in
+Products.Reportek.
+Restricted, if a host moves, its connections hang until they time out: check
+with `scripts/check-egress.py` (below) and update `cidrs`. A deployment overrides a
+destination's `cidrs`, or a pod's `destinations` list, in its own values file
+(maps merge, lists replace): the test webforms and the dev clusters' own
+hostnames are set that way.
+
+#### Keeping the list current
+
+The `hosts` of each destination are the source of truth; `cidrs` is what they
+resolved to. Two things make it go stale:
+
+- **An EEA service moves to another address.** Restricted, its connections
+  hang until they time out. Before turning `restricted` on, before every upgrade
+  of a restricted deployment, and whenever something hangs, run (read-only):
+
+  ```sh
+  scripts/check-egress.py -r <release> -n <namespace> \
+      -f values-egress.yaml -f values-<env>.yaml -f values-<env>-secrets.yaml
+  ```
+
+  It renders this deployment's `-outside` policies with the same values files
+  you deploy with, resolves every host inside a running Zope pod (`kubectl exec
+  ... getent`, the cluster's DNS), and reports `MOVED` (a host resolves outside
+  its destination's cidrs), `UNUSED` (a cidr no host resolves to), `NO DNS`,
+  and `NO CIDRS` / `NO HOSTS` (the values file with the addresses missing?).
+  Exit 0: all match; 1: update `externalEgress.destinations`; 2: the check
+  failed. `--pod` picks the pod, `--local` resolves on your machine instead
+  (EEA network only; internal names may resolve only in the cluster). `scripts/` is
+  not packaged with the chart.
+- **Zope gets a new outside dependency**: a new QA, FME or REST application in
+  the ZMI, a new ReportekEngine URL, a new environment variable with a URL.
+  Whoever adds it adds its host to a destination (a new one if its address is
+  not listed yet: `getent hosts <host>`, its address in the deployment's values), lists the destination on the pod in
+  `externalEgress.pods`, and runs the check.
+
+### Calling a site served by this cluster (`instance.networkPolicy.egress.ingressControllers`)
+
+Zope may call public hostnames that this cluster's own ingress serves: Sentry
+(`sentry.eea.europa.eu`), the site itself, and on the production cluster the
+EEA sites behind the front address that is its own load balancer (converters,
+CR, webq2test; measured on cdrtest, 2026-12-14). Such a connection is forwarded
+to an ingress-controller pod before the NetworkPolicy is checked, so neither an
+ipBlock for that address (restricted) nor `0.0.0.0/0` with the
+`global.clusterCidrs` exclusion (relaxed) lets it through: it times out. This
+rule allows the controllers' namespaces instead, each entry on its own `ports`
+(default 80, 443). Because the policy sees the connection after the DNAT, these
+are the controllers' **container** ports: `kube-system` (RKE2 ingress-nginx) 80,
+443; `traefik-system` (Traefik) 8000, 8443, its `web` and `websecure`
+entrypoints, not 80/443. Set it to `[]` to disallow.
+
+Other pods that call such sites get the same rules with
+`externalEgress.pods.<pod>.ingressControllers: true`: on by default for Apache (it proxies the webforms, webq2test on the production cluster).
+
+### Valkey password (`valkey.auth`)
+
+Off by default. With `valkey.auth.enabled: true`, Valkey requires a password
+(`--requirepass`) and Zope gets it as `REDIS_PASSWORD` from the Secret;
+Products.Reportek adds it to `REDIS_URL`, which stays without it (and logs the
+URL with the password masked). Without `REDIS_PASSWORD`, Zope connects as
+before. The password comes from `valkey.auth.password` in the secrets values
+file (no whitespace; e.g. `openssl rand -hex 32`) or from
+`valkey.auth.existingSecret` (key `valkey.auth.existingSecretKey`, default
+`password`). Turn it on only with a Products.Reportek release that reads
+`REDIS_PASSWORD`: an older one would connect without the password and lose its
+sessions. On BDR it also cuts the registry notifications app off
+Valkey: it reads only `REDIS_HOST`/`REDIS_PORT` and has no password setting.
 
 ## Values files and secrets
 
@@ -300,8 +428,17 @@ schedule deadlines prevent a hung job from blocking future executions under
 
 ## Releases
 
-### Version 1.1.0 - 11 December 2026
-- Hardening: ingress only from the pods that need it (subcharts get allowedComponents/ingressFrom), egress limited with global.clusterCidrs excluded, DNS to any kube-system pod, RabbitMQ by namespace (instance.networkPolicy.rabbitmq.namespace), Zope to postfix :25, per-cron policies and read-only roots (zeopack, sessions-cleanup, sync), sync job tokens can come from cron.syncTokens, runAsNonRoot and read-only root for memcached/valkey/webforms (nginx 1.31.11, uid 101), no root init container, postfix 3.3.2 (no token, dryrun egress DNS only), Graylog, mailTrap and defaultNetworkPolicyDeny removed, subcharts rn-zeoserver 0.3.3, rn-local-converters 0.1.17, rn-clamav 1.0.3, rn-bdr-ldap 0.1.6, rn-apache 0.3.4 [Olimpiu Rob - [`f0b452560`](https://github.com/eea/helm-charts/commit/f0b452560b746a0edd27268016dc66063ca75336)]
+### Version 1.1.4 - 14 December 2026
+- Egress to the ingress controllers on their container ports (Traefik 8000/8443, per-entry ports), also for the webforms proxy / Apache (externalEgress.pods.<pod>.ingressControllers): sites behind this cluster's own load balancer timed out. scripts/check-egress.py resolves with Zope's own Python in the pod (sh + getent as fallback) [Olimpiu Rob - [`39ea421b5`](https://github.com/eea/helm-charts/commit/39ea421b54fcbb194c037335945562ef9957367f)]
+
+### Version 1.1.3 - 14 December 2026
+- Fixed comment [Olimpiu Rob - [`b512f5cc9`](https://github.com/eea/helm-charts/commit/b512f5cc91882d0ae2f4b1c8969eb19743e892b9)]
+
+### Version 1.1.2 - 14 December 2026
+- Updated appVersion to 6.3-16 [Olimpiu Rob - [`21f3ccedc`](https://github.com/eea/helm-charts/commit/21f3ccedc184a778829b5556b8a7de98ba6920ad)]
+
+### Version 1.1.1 - 14 December 2026
+- Hardening: Valkey password (valkey.auth; Zope gets REDIS_PASSWORD), Zope to sites behind this cluster's ingress (instance.networkPolicy.egress.ingressControllers), outside egress by destination for Zope, Apache and LDAP (externalEgress; restricted false by default: anywhere on the destinations' ports; no addresses in the chart: deployments set the cidrs; apache httpsEgress and ldap ldapsEgress off), webforms proxy removed (Apache proxies the webforms), scripts/check-egress.py (not packaged), measured/verified notes, X-XSS-Protection 0, Permissions-Policy instead of Feature-Policy, Cache-Control no-store on the admin routes, subcharts rn-zeoserver 0.3.3, rn-local-converters 0.1.17, rn-clamav 1.0.3, rn-bdr-ldap 0.1.7, postfix 3.3.2, rn-apache 0.4.0 [Olimpiu Rob - [`be2b2aaa7`](https://github.com/eea/helm-charts/commit/be2b2aaa7aebf0c32469ef199afbda05ff26af0f)]
 
 ### Version 1.0.0 - 10 December 2026
 - Security hardening: CSP added not set, REPORTEK_SITE_URL, clamavFailMode closed, required registry SECRET_KEYs, non-root pods without SA tokens, instance egress and tighter network policies, webforms TLS verify; bumped rn-zeoserver 0.3.1, rn-clamav 1.0.1, rn-local-converters 0.1.15, rn-bdr-ldap 0.1.4, rn-bdr-registry 0.2.2, rn-bdr-registry-notifications 0.2.3, rn-apache 0.3.2 [Olimpiu Rob - [`629cc4047`](https://github.com/eea/helm-charts/commit/629cc4047da6af6eda1f55adeee2574174e6ff09)]

@@ -26,6 +26,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
       containers:
       - name: debug
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
@@ -44,8 +45,11 @@ spec:
           value: "{{ .Values.image.tag | default .Chart.AppVersion }}"
         - name: TZ
           value: "{{ .Values.timezone }}"
+        {{- with (include "clms-frontend.secretEnvironment" (dict "workload" .Values.volto "reserved" (list "PORT" "RAZZLE_SENTRY_RELEASE" "RAZZLE_FRONTEND_VERSION" "RAZZLE_FRONTEND_NAME" "SENTRY_RELEASE" "TZ")) | trim) }}
+        {{- . | nindent 8 }}
+        {{- end }}
         {{- range $key, $value := .Values.volto.environment }}
-        {{- if and ($value) (ne $key "RAZZLE_FRONTEND_VERSION") (ne $key "RAZZLE_FRONTEND_NAME") }}
+        {{- if and (and ($value) (ne $key "RAZZLE_FRONTEND_VERSION") (ne $key "RAZZLE_FRONTEND_NAME")) (not (has $key ($.Values.volto.secretKeys | default list))) }}
         - name: {{ $key }}
           value: {{ $value | quote }}
         {{- end }}

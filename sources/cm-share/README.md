@@ -4,6 +4,9 @@ A Nextcloud instance for sharing files.
 
 ## Releases
 
+### Version 0.6.5 - 12 December 2026
+- Automated release of nginx:1.31.11 [EEA Jenkins - [`4ba9f4ed8`](https://github.com/eea/helm-charts/commit/4ba9f4ed8d3ce1ca6eca4c79533db8da3a2bd61f)]
+
 ### Version 0.6.4 - 26 November 2026
 - Automated release of nginx:1.31.10 [Valentina Balan - [`08609807f`](https://github.com/eea/helm-charts/commit/08609807f8183550d8781aefebc5a4b3a654a54e)]
 

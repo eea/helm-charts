@@ -12,8 +12,8 @@ This Helm chart deploys Kubernetes Network Policies to enhance the security of t
 
 *   **Instance Pod Policy (`instance-netsecpol.yaml`, `instance.networkPolicy`):** Applies to the Zope instances and to the cron jobs that run Zope code (pods labelled `app.kubernetes.io/component: zope` or `cron`).
     *   **Ingress:** only from the Varnish pods of the release (`app.kubernetes.io/component: cache`) on `instance.port`. The Ingress and the HTTPRoute route to Varnish, never to the instance service. More peers can be added with `instance.networkPolicy.ingress.extraFrom`. The `helm test` pods (labelled `app.kubernetes.io/component: test`) are admitted by no policy: to run `helm test`, add `test` to `extraFrom` (as a podSelector) and to the `networkPolicy.allowedComponents` of `zeoserver`, `local-converters`, `clamav` and `varnish`.
-    *   **Egress (built in):** DNS (any pod of `kube-system`, UDP/TCP 53), ZEO (8100), Varnish (PURGE, 8080), local-converters (5000), ClamAV (3310), memcached (11211) and Valkey (6379) when enabled, RabbitMQ (`instance.env.rabbitmqPort`, when `instance.env.rabbitmqEnabled`) to any pod of `instance.networkPolicy.rabbitmq.namespace` (empty = the release namespace), and TCP 80 outside the cluster (`instance.networkPolicy.egress.publicHttp`, for `DATADICTIONARY_SCHEMAS_URL`, which is http and redirects to https).
-    *   **`global.clusterCidrs`** (shared with the subcharts; default `10.42.0.0/16`, `10.43.0.0/16`, `169.254.0.0/16`: pods, services, link-local/metadata) are added to the `except` list of every ipBlock of the chart that contains them: the `ipBlockRules`, the HTTP rule and the webforms proxies' HTTPS rule. In-cluster peers must be allowed with selectors (built-in rules or `rawRules`), not with an ipBlock.
+    *   **Egress (built in):** DNS (any pod of `kube-system`, UDP/TCP 53), ZEO (8100), Varnish (PURGE, 8080), local-converters (5000), ClamAV (3310), memcached (11211) and Valkey (6379) when enabled, RabbitMQ (`instance.env.rabbitmqPort`, when `instance.env.rabbitmqEnabled`) to any pod of `instance.networkPolicy.rabbitmq.namespace` (empty = the release namespace). Outside the cluster: the destinations `externalEgress.pods.zope` names (see "Egress outside the cluster" below), and the ingress controllers' namespaces for sites served by this cluster (`instance.networkPolicy.egress.ingressControllers`).
+    *   **`global.clusterCidrs`** (shared with the subcharts; default `10.42.0.0/16`, `10.43.0.0/16`, `169.254.0.0/16`: pods, services, link-local/metadata) are added to the `except` list of every ipBlock of the chart that contains them: the `ipBlockRules`. In-cluster peers must be allowed with selectors (built-in rules or `rawRules`), not with an ipBlock.
 
     Extra egress rules can be added in two ways:
 
@@ -23,15 +23,15 @@ This Helm chart deploys Kubernetes Network Policies to enhance the security of t
       networkPolicy:
         egress:
           ipBlockRules:
-            - cidr: 0.0.0.0/0     # LDAP and HTTPS (Sentry, ...)
+            - cidr: 0.0.0.0/0     # e.g. HTTPS to anywhere outside the cluster
               ports:
                 - protocol: TCP
                   port: 636
                 - protocol: TCP
                   port: 443
-            - cidr: 10.50.5.0/24  # Another network
+            - cidr: 198.51.100.0/24  # Another network
               except:
-                - 10.50.5.128/25
+                - 198.51.100.128/25
               ports:
                 - protocol: TCP
                   port: 5432    # PostgreSQL
@@ -57,7 +57,7 @@ This Helm chart deploys Kubernetes Network Policies to enhance the security of t
 
 *   **Zeopack Cron Job Policy (`cron-zeopack-netsecpol.yaml`):** The zeopack cron job (pods labelled `app.kubernetes.io/component: cron-zeopack`) runs no Zope code: no ingress; egress to DNS and to the ZEO pods on 8100 only. Rendered under the same condition as the instance policy, whether or not the cron job is enabled.
 
-*   **Webforms Proxy Policy (`webforms-proxy.yaml`, `webformsNetworkPolicy`):** In on 8080 only from `webformsNetworkPolicy.ingressFrom` (default: the `kube-system` and `traefik-system` namespaces, i.e. RKE2's ingress-nginx and the Traefik gateway); out to DNS and to HTTPS outside the cluster (`global.clusterCidrs` excepted).
+*   **Webforms Proxy Policy (`webforms-proxy.yaml`, `webformsNetworkPolicy`):** In on 8080 only from `webformsNetworkPolicy.ingressFrom` (default: the `kube-system` and `traefik-system` namespaces, i.e. RKE2's ingress-nginx and the Traefik gateway); out to DNS, to their upstream host's address (`externalEgress.pods.webforms-proxy`) and to the ingress controllers, for an upstream served by this cluster (`instance.networkPolicy.egress.ingressControllers`).
 
 *   **memcached and Valkey Policies:** In only from the Zope instances and the cron jobs that run Zope code (plus `memcached.networkPolicy.extraFrom` / `valkey.networkPolicy.extraFrom`); no egress.
 
@@ -129,6 +129,129 @@ instance:
 
 When `ldapMemcachedServers` is empty the env var is omitted entirely.
 
+### Egress outside the cluster (`externalEgress`)
+
+A NetworkPolicy matches addresses and ports, never host names. `externalEgress.destinations`
+lists the outside destinations, each with the hosts it stands for, its ports and
+who calls it, and `externalEgress.pods` says which pods may reach which ones:
+`templates/external-egress-netsecpol.yaml` renders one extra NetworkPolicy per
+pod (`<release>-<pod>-outside`, a commented rule per destination). The pods'
+own policies no longer allow anywhere outside the cluster.
+
+Two modes, `externalEgress.restricted`:
+
+- **`false` (the default)**: each listed pod may reach anywhere outside the
+  cluster (`0.0.0.0/0` except `global.clusterCidrs`), on the ports of its
+  destinations. The `cidrs` are not used; a moved host or a new one on the same
+  port keeps working. This is as open as before the list existed, per port.
+- **`true`**: only the `cidrs` and ports of the pod's destinations. Turn it on
+  per deployment (`externalEgress: {restricted: true}` in its values file),
+  after `scripts/check-egress.py` passes there, on a dev or test deployment
+  first.
+
+The chart has no addresses: it is public. Each deployment sets the `cidrs` of
+its destinations (and any internal hosts) in its own values, kept with the
+deployment's other values (e.g. a `values-egress.yaml` passed with `-f`). They
+are needed only restricted, where the render fails while a destination a pod
+lists has none, and by `scripts/check-egress.py`.
+
+Each pod entry has `ownPolicy`, the values path of the switch of the pod's own
+NetworkPolicy (e.g. `instance.networkPolicy.enabled`): while that is off, its
+`-outside` policy is not rendered, since it would then be the pod's only egress
+policy and cut it off from DNS and the cluster. Its `podSelector` must select
+the same pods as the pod's own policy, never pods that have none (such as the
+`helm test` pods).
+
+| Destination | Ports | Hosts | Used by |
+|---|---|---|---|
+| `eea-front-main` | 443 | rod, webforms, cdr, cdrsandbox, bdr | Zope: ROD (obligations, countries), `webq_url`, "sync collection"; webforms proxy: its upstream |
+| `eea-front-services` | 443 | converters, cr, webq2test, cdrtest, bdr-test | Zope: QA, remote conversions, the CR ping; webforms proxy on cdrtest and cdrdev |
+| `eea-uns-http` | 80 | uns | Zope: UNS notifications (http) |
+| `eea-discomap` | 443 | fme.discomap | Zope: FME conversions |
+| `eionet-ldap` | 636 | ldap3, ldap, ldap2 | Zope: users and groups |
+
+Several EEA sites share one front proxy address, so
+allowing it reaches every site behind it: restricted is narrower than
+"anywhere", not exact.
+
+The pods with a list: `zope` (the instances and the Zope cron jobs) and `webforms-proxy`.
+
+Not in it, on purpose: Sentry (served by this cluster's own ingress, see the
+next section), the in-cluster services (selectors in each
+pod's own policy), ClamAV's signature updates (`database.clamav.net` is on
+Cloudflare: the clamav subchart keeps HTTPS to anywhere) and the legacy
+`test.discomap.eea.europa.eu` REST QA applications (http).
+
+The list was derived from configuration on 2026-12-11, not measured: the values
+files of every deployment, the CDR and BDR Data.fs (Applications,
+ReportekEngine, acl_users, Converters) and the outbound calls in
+Products.Reportek.
+Restricted, if a host moves, its connections hang until they time out: check
+with `scripts/check-egress.py` (below) and update `cidrs`. A deployment overrides a
+destination's `cidrs`, or a pod's `destinations` list, in its own values file
+(maps merge, lists replace): the test webforms and the dev clusters' own
+hostnames are set that way.
+
+#### Keeping the list current
+
+The `hosts` of each destination are the source of truth; `cidrs` is what they
+resolved to. Two things make it go stale:
+
+- **An EEA service moves to another address.** Restricted, its connections
+  hang until they time out. Before turning `restricted` on, before every upgrade
+  of a restricted deployment, and whenever something hangs, run (read-only):
+
+  ```sh
+  scripts/check-egress.py -r <release> -n <namespace> \
+      -f values-egress.yaml -f values-<env>.yaml -f values-<env>-secrets.yaml
+  ```
+
+  It renders this deployment's `-outside` policies with the same values files
+  you deploy with, resolves every host inside a running Zope pod (`kubectl exec
+  ... getent`, the cluster's DNS), and reports `MOVED` (a host resolves outside
+  its destination's cidrs), `UNUSED` (a cidr no host resolves to), `NO DNS`,
+  and `NO CIDRS` / `NO HOSTS` (the values file with the addresses missing?).
+  Exit 0: all match; 1: update `externalEgress.destinations`; 2: the check
+  failed. `--pod` picks the pod, `--local` resolves on your machine instead
+  (EEA network only; internal names may resolve only in the cluster). `scripts/` is
+  not packaged with the chart.
+- **Zope gets a new outside dependency**: a new QA, FME or REST application in
+  the ZMI, a new ReportekEngine URL, a new environment variable with a URL.
+  Whoever adds it adds its host to a destination (a new one if its address is
+  not listed yet: `getent hosts <host>`, its address in the deployment's values), lists the destination on the pod in
+  `externalEgress.pods`, and runs the check.
+
+### Calling a site served by this cluster (`instance.networkPolicy.egress.ingressControllers`)
+
+Zope may call public hostnames that this cluster's own ingress serves: Sentry
+(`sentry.eea.europa.eu`), the site itself, and on the production cluster the
+EEA sites behind the front address that is its own load balancer (converters,
+CR, webq2test; measured on cdrtest, 2026-12-14). Such a connection is forwarded
+to an ingress-controller pod before the NetworkPolicy is checked, so neither an
+ipBlock for that address (restricted) nor `0.0.0.0/0` with the
+`global.clusterCidrs` exclusion (relaxed) lets it through: it times out. This
+rule allows the controllers' namespaces instead, each entry on its own `ports`
+(default 80, 443). Because the policy sees the connection after the DNAT, these
+are the controllers' **container** ports: `kube-system` (RKE2 ingress-nginx) 80,
+443; `traefik-system` (Traefik) 8000, 8443, its `web` and `websecure`
+entrypoints, not 80/443. Set it to `[]` to disallow.
+
+Other pods that call such sites get the same rules with
+`externalEgress.pods.<pod>.ingressControllers: true`: on by default for the webforms proxies (their upstream, webq2test on the production cluster).
+
+### Valkey password (`valkey.auth`)
+
+Off by default. With `valkey.auth.enabled: true`, Valkey requires a password
+(`--requirepass`) and Zope gets it as `REDIS_PASSWORD` from the Secret;
+Products.Reportek adds it to `REDIS_URL`, which stays without it (and logs the
+URL with the password masked). Without `REDIS_PASSWORD`, Zope connects as
+before. The password comes from `valkey.auth.password` in the secrets values
+file (no whitespace; e.g. `openssl rand -hex 32`) or from
+`valkey.auth.existingSecret` (key `valkey.auth.existingSecretKey`, default
+`password`). Turn it on only with a Products.Reportek release that reads
+`REDIS_PASSWORD`: an older one would connect without the password and lose its
+sessions.
+
 ## Values files and secrets
 
 Each environment is deployed with two values files, on top of this chart's
@@ -146,7 +269,10 @@ helm upgrade --install <release> ./cdr-py3 -n <namespace> \
   -f values-<env>.yaml -f values-<env>-secrets.yaml
 ```
 
-The secrets file holds:
+The secrets file holds the values below, unless `instance.existingSecret` names a
+Secret created out-of-band with the keys `SESSION_SECRET`, `RABBITMQ_PASS` and
+`SENTRY_DSN` (the credentials then never pass through Helm values or release
+history):
 
 ```yaml
 instance:
@@ -156,7 +282,7 @@ instance:
     sentryDSN: "..."       # SENTRY_DSN (contains the Sentry key)
 ```
 
-`instance.env.sessionSecret` is required: without the secrets file, rendering
+`instance.env.sessionSecret` is required (unless `instance.existingSecret` is set): without the secrets file, rendering
 fails with "instance.env.sessionSecret is required". `rabbitmqPass` and
 `sentryDSN` are not checked (an empty `sentryDSN` disables Sentry), so they would
 silently be empty if missing from the file. Always pass the secrets file.
@@ -167,11 +293,14 @@ between the two files.
 
 ## Releases
 
-### Version 1.1.1 - 11 December 2026
-- Automated release of [eeacms/reportek-cdr:6.3-15](https://github.com/eea/eea.docker.reportek.cdr-instance/releases) [EEA Jenkins - [`7e25563b9`](https://github.com/eea/helm-charts/commit/7e25563b999db86ae4b0ba6c3440a429b67f14d3)]
+### Version 1.1.5 - 14 December 2026
+- Egress to the ingress controllers on their container ports (Traefik 8000/8443, per-entry ports), also for the webforms proxy / Apache (externalEgress.pods.<pod>.ingressControllers): sites behind this cluster's own load balancer timed out. scripts/check-egress.py resolves with Zope's own Python in the pod (sh + getent as fallback) [Olimpiu Rob - [`e34a1e927`](https://github.com/eea/helm-charts/commit/e34a1e9275ceeef24ff1b3d84f40f3003d13e8a0)]
 
-### Version 1.1.0 - 11 December 2026
-- Hardening: ingress only from the pods that need it (subcharts get allowedComponents/ingressFrom), egress limited with global.clusterCidrs excluded, DNS to any kube-system pod, RabbitMQ by namespace (instance.networkPolicy.rabbitmq.namespace), zeopack cron with its own policy and read-only root, runAsNonRoot and read-only root for memcached/valkey/webforms (nginx 1.31.11, uid 101), no root init container, instance.env.sessionSecret required, Graylog and defaultNetworkPolicyDeny removed, subcharts rn-zeoserver 0.3.3, rn-varnish 0.10.3, rn-local-converters 0.1.17, rn-clamav 1.0.3 [Olimpiu Rob - [`eda90849b`](https://github.com/eea/helm-charts/commit/eda90849bd6f07f1e369afc603e1041e071600ea)]
+### Version 1.1.4 - 14 December 2026
+- Added missing valkey auth support to cron jobs [Olimpiu Rob - [`1ea66d6ee`](https://github.com/eea/helm-charts/commit/1ea66d6eeaacdf8ff9c3d84598c4f1c688dd9f7a)]
+
+### Version 1.1.3 - 14 December 2026
+- Hardening: instance.existingSecret, Valkey password (valkey.auth; Zope gets REDIS_PASSWORD), Zope to sites behind this cluster's ingress (instance.networkPolicy.egress.ingressControllers), outside egress by destination (externalEgress; restricted false by default: anywhere on the destinations' ports; no addresses in the chart: deployments set the cidrs), publicHttp and the webforms proxy's HTTPS to anywhere replaced by it, scripts/check-egress.py (not packaged), measured/verified notes, X-XSS-Protection 0, Permissions-Policy instead of Feature-Policy, the site's response headers on the /webforms routes, subcharts rn-zeoserver 0.3.3, rn-varnish 0.10.3, rn-local-converters 0.1.17, rn-clamav 1.0.3 [Olimpiu Rob - [`7e7226b17`](https://github.com/eea/helm-charts/commit/7e7226b17d758bbd3db71315f4ce127ddd2d3f20)]
 
 ### Version 1.0.0 - 10 December 2026
 - Security hardening: CSP added not set, REPORTEK_SITE_URL, clamavFailMode closed, non-root pods without SA tokens, tighter network policies, webforms TLS verify, fixed subchart conditions; bumped rn-zeoserver 0.3.1, rn-varnish 0.10.1, rn-clamav 1.0.1, rn-local-converters 0.1.15 [Olimpiu Rob - [`ccaf7eb5b`](https://github.com/eea/helm-charts/commit/ccaf7eb5b961bce74ed1655785c3195918eb3310)]

@@ -3,6 +3,9 @@
 This chart is configured for production.
 
 <dl>
+  <dt>Version 1.1.2 - 11 Dec 2026</dt>
+  <dd>Update base layer to AlmaLinux 10-kitten-20261114.</dd>
+
   <dt>Version 1.1.1 - 6 Oct 2026</dt>
   <dd>Update base layer to AlmaLinux 10-kitten-20261002.</dd>
 

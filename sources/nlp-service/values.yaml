@@ -127,7 +127,8 @@ elastic:
 rsync:
   image:
     repository: eeacms/rsync
-    tag: latest
+    # pinned in 0.2.5 (was floating `latest`)
+    tag: "3.1"
     pullPolicy: Always
   
   replicaCount: 1
@@ -256,29 +257,38 @@ securityContext:
   seccompProfile: "RuntimeDefault"
   dropAllCapabilities: true
   readOnlyRootFilesystem: false
-  # Per-component read-only root fs override (0.2.4). nlp-searchlib is safe
-  # read-only: /tmp is an emptyDir and Python bytecode writes are disabled
-  # (PYTHONDONTWRITEBYTECODE). Other workloads stay on the writable baseline
-  # until they get their own /tmp + scratch mounts.
+  # Per-component read-only root fs override (0.2.4; tika + scrubber in
+  # 0.2.5; rsync in 0.2.6). All four are safe read-only: /tmp is an
+  # emptyDir, Python bytecode writes are disabled (PYTHONDONTWRITEBYTECODE),
+  # and the rsync utility's entrypoint startup writes (ssh keys, crontab,
+  # sshd config) are best-effort — they fail harmlessly as a non-root uid
+  # on a read-only fs and the interactive shell still starts.
   readOnlyRootFilesystemByComponent:
     nlp-searchlib: true
+    tika: true
+    scrubber: true
+    rsync: true
   # GID applied to the data volumes of the pods listed in fsGroupFor, so the
   # non-root uid can read/write them (the nlpcache model-cache volume).
   fsGroup: 1000
   fsGroupFor:
     - nlp-searchlib
-  # Per-component run identity. runAsNonRoot=true + runAsUser require the
-  # non-root image (the *-nonroot overlay). Components not listed run as root
-  # with runAsNonRoot=false — e.g. the deferred rsync utility, which has no
-  # non-root image.
+  # Per-component run identity. nlp-searchlib/scrubber/tika use the
+  # non-root image builds (the *-nonroot overlays); rsync (0.2.6) runs the
+  # stock image as uid 1000 via the pod securityContext — the rsync client
+  # and the interactive shell need no root. Note: a non-root rsync pod can
+  # no longer start the baked crontab model (entrypoint writes /etc/crontabs
+  # as root), so the utility stays a kubectl-exec tool.
   runAsNonRoot:
     nlp-searchlib: true
     scrubber: true
     tika: true
+    rsync: true
   runAsUser:
     nlp-searchlib: 1000
     scrubber: 1000
     tika: 35002
+    rsync: 1000
   components:
     nlp-searchlib: true
     tika: true

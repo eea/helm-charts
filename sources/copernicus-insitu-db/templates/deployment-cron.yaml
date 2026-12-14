@@ -13,6 +13,10 @@ spec:
       component: cron
   template:
     metadata:
+      annotations:
+        # a changed ConfigMap restarts the pods on helm upgrade
+        checksum/config: {{ include (print $.Template.BasePath "/configmap-common-env.yaml") . | sha256sum }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret-common-env.yaml") . | sha256sum }}
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: cron
@@ -22,6 +26,11 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.automountServiceAccountToken }}
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: cron
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
@@ -33,6 +42,8 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ include "appl.commonEnvConfigMapName" . }}
+            - secretRef:
+                name: {{ include "appl.commonEnvSecretName" . }}
           env:
             - name: TZ
               value: {{ .Values.timezone | quote }}
@@ -45,12 +56,32 @@ spec:
             - name: {{ $key }}
               value: {{ index $env $key | quote }}
             {{- end }}
+          {{- with .Values.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.cron.startupProbe }}
+          startupProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.cron.readinessProbe }}
+          readinessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.cron.livenessProbe }}
+          livenessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           resources:
             {{- toYaml .Values.cron.resources | nindent 12 }}
           volumeMounts:
+            - name: tmp
+              mountPath: /tmp
             - name: staticfiles
               mountPath: /var/local/static
       volumes:
+        - name: tmp
+          emptyDir: {}
         - name: staticfiles
           {{- if or .Values.persistence.staticfiles.enabled .Values.persistence.staticfiles.existingClaim }}
           persistentVolumeClaim:

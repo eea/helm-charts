@@ -25,11 +25,12 @@ spec:
         app.kubernetes.io/managed-by: {{ .Release.Service }}
         app.kubernetes.io/component: flower
     spec:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 50000
-        runAsGroup: 0
-        fsGroup: 0
+        runAsGroup: 50000
+        fsGroup: 50000
         seccompProfile:
           type: RuntimeDefault
       containers:
@@ -41,11 +42,18 @@ spec:
           capabilities:
             drop:
             - ALL
+          readOnlyRootFilesystem: true
         env:
+        - name: AIRFLOW_CONFIG
+          value: "/tmp/airflow.cfg"
+        - name: AIRFLOW__CORE__DAGS_FOLDER
+          value: "/custom_config/dags"
         - name: AIRFLOW__CELERY__BROKER_URL
           value: "{{ .Values.flower.env.AIRFLOW__CELERY__BROKER_URL }}"
         - name: AIRFLOW__CELERY__RESULT_BACKEND
           value: "{{ .Values.flower.env.AIRFLOW__CELERY__RESULT_BACKEND }}"
+        - name: AIRFLOW__CORE__AUTH_MANAGER
+          value: "{{ .Values.flower.env.AIRFLOW__CORE__AUTH_MANAGER }}"
         - name: AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION
           value: "{{ .Values.flower.env.AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION }}"
         - name: AIRFLOW__CORE__DAG_CONCURRENCY
@@ -53,18 +61,23 @@ spec:
         - name: AIRFLOW__CORE__EXECUTOR
           value: "{{ .Values.flower.env.AIRFLOW__CORE__EXECUTOR }}"
         - name: AIRFLOW__CORE__FERNET_KEY
-          secretKeyRef:
-            name: {{ include "airflow.secrets.name" . }}
-            key: fernet-key
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "airflow.secrets.name" . }}
+              key: fernet-key
         - name: AIRFLOW__CORE__LOAD_EXAMPLES
           value: "{{ .Values.flower.env.AIRFLOW__CORE__LOAD_EXAMPLES }}"
         - name: AIRFLOW__CORE__PARALLELISM
           value: "{{ .Values.flower.env.AIRFLOW__CORE__PARALLELISM }}"
-        - name: AIRFLOW__CORE__SQL_ALCHEMY_CONN
-          value: "{{ .Values.flower.env.AIRFLOW__CORE__SQL_ALCHEMY_CONN }}"
+        - name: AIRFLOW__DATABASE__SQL_ALCHEMY_CONN
+          value: "{{ .Values.flower.env.AIRFLOW__DATABASE__SQL_ALCHEMY_CONN }}"
+        - name: PYTHONPATH
+          value: "{{ .Values.flower.env.PYTHONPATH }}"
         - name: TZ
           value: "{{ .Values.flower.env.TZ }}"
         volumeMounts:
+        - name: tmp
+          mountPath: /tmp
         - name: custom-config
           mountPath: /custom_config
         - name: airflow-logs
@@ -81,6 +94,8 @@ spec:
         ports:
         - containerPort: 5555
       volumes:
+      - name: tmp
+        emptyDir: {}
       - name: custom-config
         persistentVolumeClaim:
           claimName: {{ (index .Values.flower.volumes 0).persistentVolumeClaim.claimName }}

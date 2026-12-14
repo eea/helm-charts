@@ -1,0 +1,75 @@
+{{- if .Values.egress.enabled }}
+{{- $egress := .Values.egress }}
+{{- if empty $egress.dns }}
+{{- fail "egress.dns must list the DNS peers for this cluster" }}
+{{- end }}
+{{- $redisEnabled := or .Values.redis.enabled .Values.ogcproxy.enabled }}
+{{- $workloads := dict "plone" true "varnish" true "redis" $redisEnabled
+      "asyncjobs" .Values.asyncjobs.enabled "ogcproxy" .Values.ogcproxy.enabled
+      "zodbpack" .Values.zodbpack.enabled "entrasync" .Values.entrasync.enabled
+      "techlibimporter" .Values.techlibimporter.enabled }}
+{{- $ports := dict "plone" 8080 "redis" 6379 "postgres" 5432 "memcached" 11211 "postfix" 25 }}
+{{- range $component, $config := $egress.components }}
+{{- if $config.enabled }}
+{{- if not (get $workloads $component) }}
+{{- fail (printf "cannot enable egress for unknown or disabled workload %q" $component) }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "appl.fullname" $ }}-egress-{{ $component }}
+  labels:
+    {{- include "appl.labels" $ | nindent 4 }}
+    component: {{ $component }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "appl.selectorLabels" $ | nindent 6 }}
+      component: {{ $component }}
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+      {{- toYaml $egress.dns | nindent 6 }}
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  {{- range $service := $config.services }}
+  {{- if not (hasKey $ports $service) }}
+  {{- fail (printf "egress.components.%s references unknown service %q" $component $service) }}
+  {{- end }}
+  {{- $peers := get ($egress.servicePeers | default dict) $service }}
+  {{- if not $peers }}
+    {{- if or (eq $service "postgres") (eq $service "memcached") }}
+      {{- fail (printf "set egress.servicePeers.%s for workload %s, or remove that service from its allowlist" $service $component) }}
+    {{- else if or (eq $service "plone") (and (eq $service "redis") $redisEnabled) }}
+      {{- $labels := include "appl.selectorLabels" $ | fromYaml }}
+      {{- $_ := set $labels "component" $service }}
+      {{- $peers = list (dict "podSelector" (dict "matchLabels" $labels)) }}
+    {{- else if and (eq $service "postfix") $.Values.postfix.enabled }}
+      {{- $labels := dict "app.kubernetes.io/name" ($.Values.postfix.nameOverride | default "postfix" | trunc 63 | trimSuffix "-") "app.kubernetes.io/instance" $.Release.Name }}
+      {{- $peers = list (dict "podSelector" (dict "matchLabels" $labels)) }}
+    {{- else if and (eq $service "redis") (eq $component "asyncjobs") }}
+      {{- fail "asyncjobs egress requires the bundled Redis deployment or egress.servicePeers.redis" }}
+    {{- end }}
+  {{- end }}
+  {{- with $peers }}
+  - to:
+      {{- toYaml . | nindent 6 }}
+    ports:
+    - protocol: TCP
+      port: {{ get $ports $service }}
+  {{- end }}
+  {{- end }}
+  {{- range $rule := $config.additionalRules }}
+  {{- if or (empty $rule.to) (empty $rule.ports) }}
+  {{- fail (printf "egress.components.%s.additionalRules requires both to and ports" $component) }}
+  {{- end }}
+  {{- toYaml (list $rule) | nindent 2 }}
+  {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

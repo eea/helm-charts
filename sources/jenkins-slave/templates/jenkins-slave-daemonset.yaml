@@ -19,6 +19,24 @@ spec:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: jenkins-slave
     spec:
+      serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      # the agents do not use the Kubernetes API
+      automountServiceAccountToken: false
+      hostNetwork: false
+      hostPID: false
+      hostIPC: false
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       volumes:
         - name: docker-daemon-config
           configMap:
@@ -27,10 +45,21 @@ spec:
           emptyDir: {}
         - name: jenkins-dind-work
           emptyDir: {}
+        {{- if .Values.docker.hostCgroupMount }}
+        # node cgroup tree; not needed on cgroup v2 nodes (dind uses its own cgroup namespace)
         - name: cgroup
           hostPath:
             path: /sys/fs/cgroup
             type: Directory
+        {{- end }}
+        {{- if and .Values.proxy.transparent.enabled (or .Values.proxy.httpProxy .Values.proxy.httpsProxy) }}
+        - name: transparent-proxy-tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: transparent-proxy-run
+          emptyDir:
+            sizeLimit: 16Mi
+        {{- end }}
         - name: dockersock
           emptyDir: 
             sizeLimit: 100Gi
@@ -38,6 +67,8 @@ spec:
       containers:
         - name: docker
           image: {{ .Values.docker.image }}
+          # docker-in-docker needs a privileged container (mounts, cgroups, iptables,
+          # overlayfs); it is the only privileged container of the pod
           securityContext:
             privileged: true
           tty: true
@@ -51,9 +82,11 @@ spec:
               mountPath: /var/lib/docker
             - name: jenkins-docker-certs
               mountPath: /certs/client
+            {{- if .Values.docker.hostCgroupMount }}
             - name: cgroup
               mountPath: /sys/fs/cgroup
               mountPropagation: Bidirectional
+            {{- end }}
             - name: docker-daemon-config
               mountPath: /etc/docker/daemon.json
               subPath: daemon.json
@@ -92,10 +125,19 @@ spec:
               value: "{{ .Values.master.password }}"
             - name: JENKINS_USER
               value: "{{ .Values.master.user }}"
+            {{- if .Values.agentNamePrefix }}
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: JENKINS_NAME
+              value: "{{ .Values.agentNamePrefix }}$(NODE_NAME)"
+            {{- else }}
             - name: JENKINS_NAME
               valueFrom:
                 fieldRef:
                   fieldPath: spec.nodeName
+            {{- end }}
             - name: JENKINS_EXECUTORS
               value: "{{ .Values.executors }}"
             - name: JENKINS_LABELS
@@ -122,11 +164,14 @@ spec:
             - name: jenkins-docker-certs
               mountPath: /certs/client
               readOnly: true
+          # root: the entrypoint sets up the docker socket, maven/docker configs and the
+          # workspaces, and the build steps run as root (RUN_AS_ROOT); not privileged
           securityContext:
             runAsUser: 0
             privileged: false
+            allowPrivilegeEscalation: false
             seccompProfile:
-              type: RuntimeDefault            
+              type: RuntimeDefault
           resources:
             requests:
               memory: "{{ .Values.resources.requests.memory }}"
@@ -135,7 +180,8 @@ spec:
         {{- if and .Values.proxy.transparent.enabled (or .Values.proxy.httpProxy .Values.proxy.httpsProxy) }}
         # Sends TCP 80/443 from the dind docker networks (docker build RUN steps, docker run
         # containers) through the proxy, for tools that ignore HTTP(S)_PROXY. Shares the pod
-        # network namespace with the docker daemon; NET_ADMIN only, for its iptables rules.
+        # network namespace with the docker daemon; root with NET_ADMIN only (iptables rules),
+        # read-only root filesystem.
         - name: transparent-proxy
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           command: ["tini", "--", "/transparent-proxy.sh"]
@@ -148,10 +194,18 @@ spec:
           securityContext:
             runAsUser: 0
             privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
+              drop: ["ALL"]
               add: ["NET_ADMIN"]
             seccompProfile:
               type: RuntimeDefault
+          volumeMounts:
+            - name: transparent-proxy-tmp
+              mountPath: /tmp
+            - name: transparent-proxy-run
+              mountPath: /run
           livenessProbe:
             tcpSocket:
               port: {{ .Values.proxy.transparent.port }}

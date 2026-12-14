@@ -36,6 +36,9 @@ ask for the password again for these paths.
 
 ## Releases
 
+### Version 3.46.1 - 12 December 2026
+- Automated release of nginx:1.31.11 [EEA Jenkins - [`4f14dd542`](https://github.com/eea/helm-charts/commit/4f14dd5424b7ad5b3e95b9c7ac4962e384acb177)]
+
 ### Version 3.46.0 - 11 December 2026
 - Automated release of [eeacms/eea-website-frontend:7.7.0](https://github.com/eea/eea-website-frontend/releases) [EEA Jenkins - [`b804be365`](https://github.com/eea/helm-charts/commit/b804be365e38dd63a60e544d10483d08758d6dbd)]
 

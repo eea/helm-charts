@@ -22,8 +22,36 @@ Enable server, choose how to expose it and under what port, add ssh keys
 
 Enable client, add crontab with rsync jobs, if needed
 
+## Non-root client (CronJob)
+
+The client Deployment runs an in-pod `busybox crond` that executes the
+`CRON_TASKS` jobs as root. busybox crond **cannot** execute jobs as non-root:
+its job child unconditionally calls `setgroups()`, which fails with
+`Operation not permitted` and the job dies before running (verified on
+`eeacms/rsync:3.1`, busybox 1.37.0). For a non-root sync client use the
+CronJob model instead:
+
+- `client.enabled: false` + `clientCron.enabled: true`
+- one CronJob per sync task: `clientCron.schedule` (same cron syntax as the
+  old `CRON_TASKS` lines) + `clientCron.command` (rsync arguments; the job
+  runs `/usr/bin/rsync` directly, entrypoint bypassed)
+- `hardening.enabled: true`: runAsUser/Group/fsGroup 1000,
+  readOnlyRootFilesystem + `/tmp` emptyDir, dropped capabilities, no service
+  account token, seccomp RuntimeDefault
+- SSH keys: the `ssh-client-keys` PVC is mounted at
+  `hardening.sshMountPath` (`/home/nlp/.ssh`) instead of `/root/.ssh` —
+  reference the new path in the rsync command. `fsGroup` makes the key
+  group-readable for uid 1000.
+- `templates/client-netpol.yaml`: strict egress (DNS + SSH 22 and/or rsync
+  873/TCP, optionally pinned to `hardening.egressCidrs`), ingress denied.
+
+The stock image is already minimal (alpine + rsync, ~22MB) — no image rebuild
+is needed for the CronJob model.
 
 ## Releases
+
+### Version 1.5.0 - 11 December 2026
+- New `clientCron` CronJob model for non-root sync clients (busybox crond in the client Deployment cannot run jobs non-root), opt-in `hardening` (non-root 1000, read-only rootfs + `/tmp`, dropped caps, no SA token) and a strict egress NetworkPolicy (DNS + SSH/rsync protocol) for the CronJob pods
 
 ### Version 1.4.0 - 04 September 2026
 - Automated release of [eeacms/rsync:3.1](https://github.com/eea/eea.docker.rsync/releases) [EEA Jenkins - [`8b6dc224`](https://github.com/eea/helm-charts/commit/8b6dc224737af187662ffb4a211df645f8d7974a)]

@@ -25,12 +25,15 @@ spec:
         app.kubernetes.io/managed-by: {{ .Release.Service }}
         app.kubernetes.io/component: ide
     spec:
+      automountServiceAccountToken: false
       securityContext:
-        fsGroup: 0
-        supplementalGroups:
-        - 0
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
+      {{- if .Values.ide.chownInit.enabled }}
       initContainers:
       - name: fix-data-ownership
         image: "{{ .Values.ide.initImage.repository }}:{{ .Values.ide.initImage.tag }}"
@@ -55,6 +58,7 @@ spec:
             - ALL
             add:
             - CHOWN
+      {{- end }}
       containers:
       - name: ide
         image: "{{ .Values.ide.image.repository }}:{{ .Values.ide.image.tag }}"

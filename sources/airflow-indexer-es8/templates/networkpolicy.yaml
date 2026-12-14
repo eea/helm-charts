@@ -1,0 +1,123 @@
+{{/*
+Egress-scoped NetworkPolicies per workload (Pod Security strict [8]):
+DNS is scoped to kube-system; every other egress rule has an explicit
+destination. Documented exceptions:
+- headless-chrome-api: the crawler fetches arbitrary public URLs -> 443 anywhere
+- ide: code-server marketplace egress is intentionally not allowed (documented)
+*/}}
+{{- $ns := .Release.Namespace }}
+{{- range $component := list "airflow-scheduler" "airflow-worker" "airflow-webserver" "airflow-dag-processor" "flower" "postgres" "redis" "rabbitmq" "logstash" "ide" "headless-chrome-api" }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $.Release.Name }}-{{ $.Chart.Name }}-{{ $component }}-egress
+  labels:
+    app.kubernetes.io/name: {{ $.Chart.Name }}
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+    app.kubernetes.io/component: {{ $component }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $.Chart.Name }}
+      app.kubernetes.io/component: {{ $component }}
+  policyTypes:
+  - Egress
+  egress:
+{{- if ne $component "headless-chrome-api" }}
+{{- if ne $component "ide" }}
+  # postgres
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $ns }}
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/component: postgres
+    ports:
+    - port: 5432
+      protocol: TCP
+{{- end }}
+{{- if has $component (list "airflow-scheduler" "airflow-worker" "airflow-webserver" "airflow-dag-processor") }}
+  # redis
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $ns }}
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/component: redis
+    ports:
+    - port: 6379
+      protocol: TCP
+{{- end }}
+{{- if has $component (list "airflow-worker" "flower") }}
+  # rabbitmq (celery broker)
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $ns }}
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/component: rabbitmq
+    ports:
+    - port: 5672
+      protocol: TCP
+{{- end }}
+{{- if has $component (list "airflow-worker" "logstash") }}
+  # elasticsearch (es-master / es-data, elastic8-search chart, same namespace)
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $ns }}
+      podSelector:
+        matchLabels:
+          app: es-master
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $ns }}
+      podSelector:
+        matchLabels:
+          app: es-data
+    ports:
+    - port: 9200
+      protocol: TCP
+{{- end }}
+{{- if eq $component "airflow-worker" }}
+  # headless-chrome-api (crawler fetch endpoint, pod IP - no Service in this chart)
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $ns }}
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/component: headless-chrome-api
+    ports:
+    - port: 3000
+      protocol: TCP
+{{- end }}
+{{- end }}
+  # DNS (scoped to kube-system)
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - port: 53
+      protocol: TCP
+    - port: 53
+      protocol: UDP
+{{- if eq $component "headless-chrome-api" }}
+  # crawler: arbitrary public URLs (documented exception to strict egress)
+  - to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except:
+        - 10.0.0.0/8
+        - 172.16.0.0/12
+        - 192.168.0.0/16
+    ports:
+    - port: 443
+      protocol: TCP
+{{- end }}
+{{- end }}

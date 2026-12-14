@@ -35,6 +35,13 @@ questions:
     type: "string"
     group: "General"
 
+  - variable: "ingress.apiAllowlist.enabled"
+    label: "Restrict public /api routes"
+    description: "Allow only the documented Download API methods and the approved importer and monitor routes. Disable to restore the previous routing."
+    default: true
+    type: "boolean"
+    group: "General"
+
   - variable: "links.createServices"
     label: "Create postgres and memcached ExternalName services"
     description: "Set to false if the services already exist in the namespace (e.g. from a database release)"
@@ -127,33 +134,51 @@ questions:
     required: true
     group: "General"
 
+  - variable: "postgresDownloadtool.existingSecret"
+    label: "DownloadTool database Secret"
+    description: "Name of an existing Secret containing the complete DOWNLOADTOOL_DB_DSN. Clear the legacy database credentials when switching."
+    type: "string"
+    default: ""
+    group: "General"
+    show_if: "postgresDownloadtool.enabled=true"
+
   - variable: "postgresDownloadtool.dbName"
     label: "DownloadTool database name"
+    description: "Legacy Helm value used when the DownloadTool database Secret is empty. Clear it when switching to the Secret."
     type: "string"
     default: "downloadtool"
-    required: true
+    required: false
     group: "General"
     show_if: "postgresDownloadtool.enabled=true"
 
   - variable: "postgresDownloadtool.dbUser"
     label: "DownloadTool database user"
+    description: "Legacy Helm value used when the DownloadTool database Secret is empty. Clear it when switching to the Secret."
     type: "string"
     default: "zope"
-    required: true
+    required: false
     group: "General"
     show_if: "postgresDownloadtool.enabled=true"
 
   - variable: "postgresDownloadtool.dbPassword"
     label: "DownloadTool database password"
+    description: "Legacy Helm value used when the DownloadTool database Secret is empty. Clear it when switching to the Secret."
     type: "password"
     default: "zope"
-    required: true
+    required: false
     group: "General"
     show_if: "postgresDownloadtool.enabled=true"
 
+  - variable: "ploneAuthTokenExistingSecret"
+    label: "Plone API token Secret"
+    description: "Name of an existing Secret containing PLONE_AUTH_TOKEN for Plone and async jobs. Clear the legacy token field when switching."
+    type: "string"
+    default: ""
+    group: "General"
+
   - variable: "ploneAuthToken"
     label: "Plone Auth Token"
-    description: "Authentication token for Plone API (used by asyncjobs and plone)"
+    description: "Authentication token for Plone API (used by asyncjobs and plone) Legacy Helm value. Clear this field when the Plone API token Secret is configured."
     type: "password"
     required: false
     group: "General"
@@ -234,26 +259,63 @@ questions:
     group: "General"
     show_if: "debug.enabled=true"
 
+  - variable: "plone.database.existingSecret"
+    label: "PostgreSQL connection Secret"
+    description: "Name of an existing Secret containing the complete RELSTORAGE_DSN. The chart uses that key in place of the database fields below."
+    type: "string"
+    default: ""
+    group: "Plone configuration"
+
   - variable: "plone.database.POSTGRES_DB"
     label: "PostgreSQL database name"
+    description: "Legacy Helm value used when the PostgreSQL connection Secret is empty. Clear it when switching to the Secret."
     type: "string"
     default: "www"
-    required: true
+    required: false
     group: "Plone configuration"
 
   - variable: "plone.database.POSTGRES_USER"
     label: "PostgreSQL user name"
+    description: "Legacy Helm value used when the PostgreSQL connection Secret is empty. Clear it when switching to the Secret."
     type: "string"
     default: "zope"
-    required: true
+    required: false
     group: "Plone configuration"
 
   - variable: "plone.database.POSTGRES_PASSWORD"
     label: "PostgreSQL password"
+    description: "Legacy Helm value used when the PostgreSQL connection Secret is empty. Clear it when switching to the Secret."
     type: "string"
     default: "zope"
-    required: true
+    required: false
     group: "Plone configuration"
+
+  - variable: "plone.existingSecret"
+    label: "Plone application credentials Secret"
+    description: "Name of an existing Secret in this namespace. Select the environment keys to read from it below."
+    type: "string"
+    default: ""
+    group: "Plone configuration"
+  - variable: "plone.secretKeys"
+    label: "Plone application Secret keys"
+    description: "Add one environment name per entry, such as CDSE_MONITOR_VIEW_TOKEN, CDSE_USAGE_VIEW_TOKEN, SENTRY_DSN, or PLONE_REGISTRY_YAML_CONTENT. Clear the corresponding values fields below."
+    type: "array[string]"
+    default: []
+    group: "Plone configuration"
+  - variable: "entrasync.secretKeys"
+    label: "Entra sync Secret keys"
+    description: "Environment keys this job reads from the Plone application Secret."
+    type: "array[string]"
+    default: []
+    group: "Plone configuration"
+    show_if: "entrasync.enabled=true"
+  - variable: "zodbpack.secretKeys"
+    label: "ZODB pack Secret keys"
+    description: "Environment keys this job reads from the Plone application Secret."
+    type: "array[string]"
+    default: []
+    group: "Plone configuration"
+    show_if: "zodbpack.enabled=true"
 
   - variable: "plone.environment.DEFAULT_PUBLISHER"
     label: "Publisher value"
@@ -271,7 +333,7 @@ questions:
     group: "Plone configuration"
   - variable: "plone.environment.SENTRY_DSN"
     label: "Sentry DSN"
-    description: "Sentry client key. If set, Sentry error reporting and User feedback will be enabled."
+    description: "Sentry client key. If set, Sentry error reporting and User feedback will be enabled. Legacy Helm value. Clear this field after adding SENTRY_DSN to the Plone application Secret and key list."
     type: "string"
     required: false
     default: ""
@@ -312,7 +374,7 @@ questions:
     group: "Plone configuration"
   - variable: "plone.environment.PLONE_REGISTRY_YAML_CONTENT"
     label: "Plone Registry YAML Content"
-    description: "Registry overrides in YAML format for collective.regenv"
+    description: "Registry overrides in YAML format for collective.regenv Legacy Helm value. Clear this field after adding PLONE_REGISTRY_YAML_CONTENT to the Plone application Secret and key list."
     type: "multiline"
     required: false
     default: ""
@@ -340,7 +402,7 @@ questions:
     group: "Plone configuration"
   - variable: "plone.environment.CDSE_MONITOR_VIEW_TOKEN"
     label: "CDSE_MONITOR_VIEW_TOKEN"
-    description: "CDSE monitor view token"
+    description: "CDSE monitor view token Legacy Helm value. Clear this field after adding CDSE_MONITOR_VIEW_TOKEN to the Plone application Secret and key list."
     type: "password"
     required: false
     default: ""
@@ -354,7 +416,7 @@ questions:
     group: "Plone configuration"
   - variable: "plone.environment.CDSE_USAGE_VIEW_TOKEN"
     label: "CDSE_USAGE_VIEW_TOKEN"
-    description: "CDSE usage view token"
+    description: "CDSE usage view token Legacy Helm value. Clear this field after adding CDSE_USAGE_VIEW_TOKEN to the Plone application Secret and key list."
     type: "password"
     required: false
     default: ""
@@ -575,12 +637,20 @@ questions:
     group: "Memory"
     show_if: "postgresDownloadtool.enabled=true"
 
+  - variable: "postfix.enabled"
+    label: "Deploy Postfix relay"
+    description: "Enable the bundled SMTP relay."
+    type: "boolean"
+    default: true
+    group: "Mail"
+
   - variable: "postfix.serviceName"
     label: "Postfix service name"
     description: "Default is application full name ( application-postfix ) "
     default: ""
     type: "string"
     group: "Mail"
+    show_if: "postfix.enabled=true"
   - variable: "postfix.dryrun"
     label: "Run in development mode"
     description: "If checked, will not send emails, but use mailtrap to catch them"
@@ -589,6 +659,7 @@ questions:
     required: true
     show_subquestion_if: false
     group: "Mail"
+    show_if: "postfix.enabled=true"
     subquestions:
       - variable: "postfix.mtpRelay"
         label: "Postfix relay"
@@ -607,11 +678,21 @@ questions:
         description: "Without authentication, emails will not be sent"
         type: "string"
         required: true
+      - variable: "postfix.mtpPassExistingSecret"
+        label: "Postfix relay password Secret"
+        description: "Name of an existing Secret in this namespace. Clear the legacy password below when switching."
+        type: "string"
+        default: ""
+      - variable: "postfix.mtpPassSecretKey"
+        label: "Postfix password key"
+        description: "Key to read from the named Secret."
+        type: "string"
+        default: "MTP_PASS"
       - variable: "postfix.mtpPass"
         label: "Postfix password"
-        description: "Without authentication, emails will not be sent"
+        description: "Without authentication, emails will not be sent Legacy Helm value. Clear this field when the relay password Secret is configured."
         type: "string"
-        required: true
+        required: false
       - variable: "postfix.serverName"
         label: "Application url"
         type: "string"
@@ -623,7 +704,7 @@ questions:
     type: "boolean"
     default: false
     required: true
-    show_if: "postfix.dryrun"
+    show_if: "postfix.enabled=true&&postfix.dryrun=true"
     show_subquestion_if: true
     group: "Mail"
     subquestions:
@@ -644,14 +725,14 @@ questions:
 
   - variable: "postfix.mailtrap.ingress.hostname"
     label: "Mailtrap URL"
-    show_if: "postfix.mailtrap.ingress.enabled"
+    show_if: "postfix.enabled=true&&postfix.dryrun=true&&postfix.mailtrap.ingress.enabled=true"
     required: true
     type: "string"
     default: "mailtrap.01dev.eea.europa.eu"
     group: "Mail"
   - variable: "postfix.mailtrap.ingress.certificate"
     label: "Mailtrap certificate name"
-    show_if: "postfix.mailtrap.ingress.enabled"
+    show_if: "postfix.enabled=true&&postfix.dryrun=true&&postfix.mailtrap.ingress.enabled=true"
     description: "If empty, https will not be enabled"
     default: "mailtrap.01dev.eea.europa.eu-tls"
     group: "Mail"

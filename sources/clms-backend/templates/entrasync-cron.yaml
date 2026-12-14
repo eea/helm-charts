@@ -1,4 +1,5 @@
 {{- if .Values.entrasync.enabled }}
+{{- $context := dict "root" . "job" .Values.entrasync "writableConfig" (eq (include "clms-backend.ploneJobNeedsWritableConfig" .) "true") }}
 
 apiVersion: batch/v1
 kind: CronJob
@@ -11,17 +12,23 @@ metadata:
 spec:
   schedule: "{{ .Values.entrasync.schedule }}"
   concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: {{ .Values.entrasync.keepSuccessfulPods }}
+  failedJobsHistoryLimit: {{ .Values.entrasync.keepFailedPods }}
   jobTemplate:
     spec:
       template:
+        metadata:
+          labels:
+            {{- include "appl.selectorLabels" . | nindent 12 }}
+            component: entrasync
         spec:
           {{- with .Values.imagePullSecrets }}
           imagePullSecrets:
-            {{- toYaml . | nindent 8 }}
+            {{- toYaml . | nindent 12 }}
           {{- end }}
           serviceAccountName: {{ include "appl.serviceAccountName" . }}
-          successfulJobsHistoryLimit: {{ .Values.entrasync.keepSuccessfulPods }}
-          failedJobsHistoryLimit: {{ .Values.entrasync.keepFailedPods }}
+          automountServiceAccountToken: false
+          {{- include "clms-backend.ploneJobPodSettings" $context | nindent 10 }}
           containers:
           - name: entrasync
             image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
@@ -44,31 +51,27 @@ spec:
               value: "{{ .Values.image.tag | default .Chart.AppVersion }}"
             - name: TZ
               value: "{{ .Values.timezone }}"
-            - name: RELSTORAGE_DSN
-              value: "host='postgres' dbname='{{ .Values.plone.database.POSTGRES_DB }}' user='{{ .Values.plone.database.POSTGRES_USER }}' password='{{ .Values.plone.database.POSTGRES_PASSWORD }}'"
-            {{- range $key, $value := .Values.plone.environment }}
-            {{- if ($value) }}
-            - name: {{ $key }}
-              value: {{ $value | quote }}
-            {{- end }}
+            {{- include "clms-backend.relstorageEnv" . | nindent 12 }}
+            {{- with (include "clms-backend.ploneEnvironment" (dict "root" . "secretKeys" .Values.entrasync.secretKeys) | trim) }}
+            {{- . | nindent 12 }}
             {{- end }}
             resources:
               {{- toYaml .Values.entrasync.resources | nindent 14 }}
 
-            securityContext:
-              {{- toYaml .Values.entrasync.securityContext | nindent 16 }}
+            {{- include "clms-backend.ploneJobContainerSettings" $context | nindent 12 }}
+          {{- include "clms-backend.ploneJobVolumes" $context | nindent 10 }}
 
           {{- with .Values.entrasync.nodeSelector }}
           nodeSelector:
-            {{- toYaml . | nindent 8 }}
+            {{- toYaml . | nindent 12 }}
           {{- end }}
           {{- with .Values.entrasync.affinity }}
           affinity:
-            {{- toYaml . | nindent 8 }}
+            {{- toYaml . | nindent 12 }}
           {{- end }}
           {{- with .Values.entrasync.tolerations }}
           tolerations:
-            {{- toYaml . | nindent 8 }}
+            {{- toYaml . | nindent 12 }}
           {{- end }}
           restartPolicy: Never
 

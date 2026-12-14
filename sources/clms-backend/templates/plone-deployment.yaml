@@ -1,3 +1,9 @@
+{{- $needsWritableConfig := false -}}
+{{- range $key, $value := .Values.plone.environment -}}
+{{- if and $value (or (hasPrefix "CORS_" $key) (eq $key "LISTEN_PORT")) -}}
+{{- $needsWritableConfig = true -}}
+{{- end -}}
+{{- end -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -24,9 +30,39 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 500
+        runAsGroup: 500
+        fsGroup: 500
+        seccompProfile:
+          type: RuntimeDefault
+      {{- if $needsWritableConfig }}
+      # The image entrypoint writes CORS and listener overrides into /app/etc.
+      initContainers:
+      - name: prepare-plone-config
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+        command: ["/bin/sh", "-ec", "cp -R /app/etc/. /config/"]
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: config
+          mountPath: /config
+      {{- end }}
       containers:
       - name: plone
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
         env:
         - name: SERVER_NAME
           value: "{{ .Values.plone.hostname }}"
@@ -40,27 +76,21 @@ spec:
           value: "{{ .Values.image.tag | default .Chart.AppVersion }}"
         - name: TZ
           value: "{{ .Values.timezone }}"
-        - name: RELSTORAGE_DSN
-          value: "host='postgres' dbname='{{ .Values.plone.database.POSTGRES_DB }}' user='{{ .Values.plone.database.POSTGRES_USER }}' password='{{ .Values.plone.database.POSTGRES_PASSWORD }}'"
+        {{- include "clms-backend.relstorageEnv" . | nindent 8 }}
         {{- if .Values.redis.enabled }}
         - name: REDIS_HOST
           value: "redis"
         - name: REDIS_PORT
           value: "6379"
         {{- end }}
-        {{- if .Values.postgresDownloadtool.enabled }}
-        - name: DOWNLOADTOOL_DB_DSN
-          value: "dbname={{ .Values.postgresDownloadtool.dbName }} user={{ .Values.postgresDownloadtool.dbUser }} password={{ .Values.postgresDownloadtool.dbPassword }} host=postgres"
+        {{- with (include "clms-backend.downloadtoolEnv" . | trim) }}
+        {{- . | nindent 8 }}
         {{- end }}
-        {{- if .Values.ploneAuthToken }}
-        - name: PLONE_AUTH_TOKEN
-          value: {{ .Values.ploneAuthToken | quote }}
+        {{- with (include "clms-backend.ploneAuthEnv" . | trim) }}
+        {{- . | nindent 8 }}
         {{- end }}
-        {{- range $key, $value := .Values.plone.environment }}
-        {{- if ($value) }}
-        - name: {{ $key }}
-          value: {{ $value | quote }}
-        {{- end }}
+        {{- with (include "clms-backend.ploneEnvironment" (dict "root" . "secretKeys" .Values.plone.secretKeys) | trim) }}
+        {{- . | nindent 8 }}
         {{- end }}
 
         ports:
@@ -84,7 +114,25 @@ spec:
                    
         resources:
           {{- toYaml .Values.plone.resources | nindent 10 }}
+        volumeMounts:
+        - name: data
+          mountPath: /data
+        - name: tmp
+          mountPath: /tmp
+        {{- if $needsWritableConfig }}
+        - name: config
+          mountPath: /app/etc
+        {{- end }}
 
+      volumes:
+      - name: data
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}
+      {{- if $needsWritableConfig }}
+      - name: config
+        emptyDir: {}
+      {{- end }}
       {{- with .Values.plone.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

@@ -191,7 +191,7 @@ questions:
 
   - variable: "commonEnv.API_TOKEN"
     label: "Common env: API_TOKEN"
-    type: "string"
+    type: "password"
     default: ""
     group: "General"
 
@@ -207,26 +207,8 @@ questions:
     default: ""
     group: "General"
 
-  - variable: "commonEnv.DJANGO_INDEX_CONTENT"
-    label: "Common env: DJANGO_INDEX_CONTENT"
-    type: "string"
-    default: ""
-    group: "General"
-
   - variable: "commonEnv.DJANGO_MIGRATE"
     label: "Common env: DJANGO_MIGRATE"
-    type: "string"
-    default: ""
-    group: "General"
-
-  - variable: "commonEnv.ELASTICSEARCH_AUTH"
-    label: "Common env: ELASTICSEARCH_AUTH"
-    type: "string"
-    default: ""
-    group: "General"
-
-  - variable: "commonEnv.ELASTICSEARCH_HOST"
-    label: "Common env: ELASTICSEARCH_HOST"
     type: "string"
     default: ""
     group: "General"
@@ -257,13 +239,7 @@ questions:
 
   - variable: "commonEnv.POSTGRES_PASSWORD"
     label: "Common env: POSTGRES_PASSWORD"
-    type: "string"
-    default: ""
-    group: "General"
-
-  - variable: "commonEnv.PGPASSWORD"
-    label: "Common env: PGPASSWORD"
-    type: "string"
+    type: "password"
     default: ""
     group: "General"
 
@@ -275,7 +251,7 @@ questions:
 
   - variable: "commonEnv.SECRET_KEY"
     label: "Common env: SECRET_KEY"
-    type: "string"
+    type: "password"
     default: ""
     group: "General"
 
@@ -315,21 +291,16 @@ questions:
     default: ""
     group: "General"
 
-  - variable: "commonEnv.TIMEOUT"
-    label: "Common env: TIMEOUT"
-    type: "string"
-    default: ""
-    group: "General"
-
   - variable: "commonEnv.UWSGI_PORT"
     label: "Common env: UWSGI_PORT"
+    description: "Port gunicorn listens on, must match the web service port (8000)"
     type: "string"
-    default: ""
+    default: "8000"
     group: "General"
 
   - variable: "commonEnv.POSTGRES_EXPLORER_PASSWORD"
     label: "Common env: POSTGRES_EXPLORER_PASSWORD"
-    type: "string"
+    type: "password"
     default: ""
     group: "General"
 
@@ -378,12 +349,6 @@ questions:
 
   - variable: "cron.env.DEBUG"
     label: "Cron env: DEBUG"
-    type: "string"
-    default: ""
-    group: "Cron"
-
-  - variable: "cron.env.ELASTICSEARCH_TIMEOUT"
-    label: "Cron env: ELASTICSEARCH_TIMEOUT"
     type: "string"
     default: ""
     group: "Cron"

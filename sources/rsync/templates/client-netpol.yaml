@@ -1,0 +1,55 @@
+{{- if and .Values.clientCron.enabled .Values.hardening.enabled }}
+# Strict egress for the rsync sync CronJob pods:
+# DNS (namespace-scoped) + SSH (rsync -e ssh) and/or the rsync daemon
+# protocol, pinned to hardening.egressCidrs when set (empty = any
+# destination, protocol-scoped only — same convention as the other
+# ai-lab netpols).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-client-cron
+  labels:
+    {{- include "appl.labels" . | nindent 4 }}
+    component: client-cron
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "appl.selectorLabels" . | nindent 6 }}
+      component: client-cron
+  policyTypes: ["Ingress", "Egress"]
+  ingress: []
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.hardening.dnsNamespace }}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+{{- if .Values.hardening.allowSsh }}
+    - ports:
+        - protocol: TCP
+          port: {{ .Values.hardening.sshPort }}
+{{- with .Values.hardening.egressCidrs }}
+      to:
+        {{- range . }}
+        - ipBlock:
+            cidr: {{ . }}
+        {{- end }}
+{{- end }}
+{{- end }}
+{{- if .Values.hardening.allowRsync }}
+    - ports:
+        - protocol: TCP
+          port: 873
+{{- with .Values.hardening.egressCidrs }}
+      to:
+        {{- range . }}
+        - ipBlock:
+            cidr: {{ . }}
+        {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

@@ -1,14 +1,77 @@
 # CLMS backend - Plone 6
 
-This chart deployes the CLMS backend app
+This chart deployes the CLMS backend app.
 
 ## Values
 
 | Key           | Type | Default | Description                       |
 | ------------- | ---- | ------- | --------------------------------- |
 | debug.enabled | bool | false   | Activate the Plone debug instance |
+| ingress.apiAllowlist.enabled | bool | true | Restrict public `/api` paths and methods |
+
+## Public API allowlist
+
+The allowlist is enabled by default. It allows the eight Download API method
+and path pairs and GET access to the technical library importer and the two
+CDSE monitors. The general `/api` Ingress returns 403 for other methods
+and paths. The dedicated EGMS validation Ingress keeps its rate limit and uses
+an end-anchored path when enabled. Root OAuth token exchange and `/++api++`
+traffic follow their existing routes.
+
+Verify the download and monitoring workflows, EGMS validation, OAuth token
+exchange, and the FME callback after upgrading. Check that wrong methods and
+unlisted paths return 403. Set `ingress.apiAllowlist.enabled=false` to restore
+the previous routing. If the release overrides the Ingress configuration
+snippet or rewrite target, review those overrides before enabling the policy.
+
+## Existing Secrets
+
+Create Secrets in the release namespace before configuring these values. The
+chart reads the named keys from those Secrets. Release values keep their
+current behavior until a reference or key is configured.
+
+| Helm value | Key in the existing Secret | Consumers |
+|---|---|---|
+| `plone.database.existingSecret` | `RELSTORAGE_DSN`, the complete connection string | Plone, ZODB pack, Entra sync, and backend debug |
+| `postgresDownloadtool.existingSecret` | `DOWNLOADTOOL_DB_DSN`, the complete connection string | Plone and backend debug when the download-tool database is enabled |
+| `ploneAuthTokenExistingSecret` | `PLONE_AUTH_TOKEN` | Plone, async jobs, and backend debug |
+| `plone.existingSecret` with `plone.secretKeys` | Environment variable names such as `CDSE_MONITOR_VIEW_TOKEN`, `CDSE_USAGE_VIEW_TOKEN`, `SENTRY_DSN`, and `PLONE_REGISTRY_YAML_CONTENT` | Plone and backend debug. The technical library importer reads `CDSE_MONITOR_VIEW_TOKEN` from the same Secret when selected. |
+| `plone.existingSecret` with `entrasync.secretKeys` or `zodbpack.secretKeys` | Select the environment keys required by each job | Entra sync or ZODB pack |
+| `postfix.mtpPassExistingSecret` | `MTP_PASS` by default, configurable with `postfix.mtpPassSecretKey` | Postfix |
+
+When moving a shared Plone environment variable to a Secret, add the key to
+each CronJob's `secretKeys` if that job also needs it. In Rancher, set the
+Secret references and clear the corresponding plaintext overrides in the same
+release update. Historical Helm revisions may still contain previous values.
+
+## Backend egress
+
+Set `egress.enabled=true` and enable one policy at a time under
+`egress.components` in staging. Verify the DNS peers in `egress.dns`.
+For PostgreSQL and memcached, set `egress.servicePeers.postgres` and
+`egress.servicePeers.memcached` to the actual destination pods or approved
+CIDRs. For an in-cluster database, use both a namespace selector and the
+database pod labels in the same peer. An ExternalName Service resolves to
+another destination and has no pods of its own to select.
+
+The chart selects Plone, bundled Redis, and bundled Postfix by release labels.
+Set `egress.servicePeers.redis` if async jobs use Redis outside this release.
+Adjust each workload's `services` list to match its dependencies. Use
+`additionalRules` with explicit peers and ports for endpoints such as
+logging, Sentry, CDSE, Microsoft identity and Graph, the technical library
+import URL, and OGC upstreams. For public URLs that resolve back to the
+cluster's ingress, verify which destination the network plugin sees.
+
+Check that required traffic succeeds and an unrelated destination is blocked
+in staging before enabling the same policy in production.
 
 ## Releases
+
+### Version 2.52.4 - 14 December 2026
+- api whitelist [GhitaB - [`3f4caa224`](https://github.com/eea/helm-charts/commit/3f4caa2249124b699dbdf746700058300931f9d3)]
+
+### Version 2.52.2 - 14 December 2026
+- security updates [GhitaB - [`98a7c6a5a`](https://github.com/eea/helm-charts/commit/98a7c6a5a3db10ce1abd5b63331033abfa564121)]
 
 ### Version 2.52.0 - 18 November 2026
 - Automated release of [eeacms/clms-backend:6.1.6-2](https://github.com/eea/clms-backend/releases) [EEA Jenkins - [`ce69cf225`](https://github.com/eea/helm-charts/commit/ce69cf2257c3ca48dd21ee30ed18432cbccccdce)]

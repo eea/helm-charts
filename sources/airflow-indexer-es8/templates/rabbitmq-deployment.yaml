@@ -25,10 +25,15 @@ spec:
         app.kubernetes.io/managed-by: {{ .Release.Service }}
         app.kubernetes.io/component: rabbitmq
     spec:
+      automountServiceAccountToken: false
       securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
         fsGroup: 999
         seccompProfile:
           type: RuntimeDefault
+      {{- if .Values.rabbitmq.chownInit.enabled }}
       initContainers:
       - name: chown-data
         image: "{{ .Values.ide.initImage.repository }}:{{ .Values.ide.initImage.tag }}"
@@ -57,6 +62,7 @@ spec:
           mountPath: /etc/rabbitmq
         - name: tmp
           mountPath: /tmp
+      {{- end }}
       containers:
       - name: rabbitmq
         image: "{{ .Values.rabbitmq.image.repository }}:{{ .Values.rabbitmq.image.tag }}"

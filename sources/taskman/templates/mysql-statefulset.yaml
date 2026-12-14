@@ -100,6 +100,7 @@ spec:
       {{- end }}
       securityContext:
         {{- toYaml .Values.mysql.podSecurityContext | nindent 8 }}
+      automountServiceAccountToken: false
       restartPolicy: Always
   volumeClaimTemplates:
     - metadata:

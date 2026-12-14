@@ -1,0 +1,114 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $np := .Values.networkPolicy }}
+{{- /* Out of web and cron: DNS, the database, postfix, and extraEgress. */}}
+{{- range $component := list "web" "cron" }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "appl.fullname" $ }}-{{ $component }}
+  labels:
+    {{- include "appl.labels" $ | nindent 4 }}
+    component: {{ $component }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "appl.selectorLabels" $ | nindent 6 }}
+      component: {{ $component }}
+  policyTypes:
+    - Ingress
+    - Egress
+  {{- if eq $component "web" }}
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "appl.selectorLabels" $ | nindent 14 }}
+              component: webserver
+      ports:
+        - port: http
+          protocol: TCP
+  {{- else }}
+  ingress: []
+  {{- end }}
+  egress:
+    - to:
+        {{- toYaml $np.dns | nindent 8 }}
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    - to:
+        {{- if $np.database.namespace }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $np.database.namespace | quote }}
+          podSelector:
+        {{- else }}
+        - podSelector:
+        {{- end }}
+            matchLabels:
+              {{- toYaml (required "networkPolicy.database.podLabels is required (the labels of the PostgreSQL pods)" $np.database.podLabels) | nindent 14 }}
+      ports:
+        - port: {{ $np.database.port }}
+          protocol: TCP
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postfix
+              app.kubernetes.io/instance: {{ $.Release.Name }}
+      ports:
+        - port: 25
+          protocol: TCP
+    {{- with $np.extraEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}
+---
+{{- /* nginx: in from the ingress controller, out to web only. */}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "appl.fullname" . }}-webserver
+  labels:
+    {{- include "appl.labels" . | nindent 4 }}
+    component: webserver
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "appl.selectorLabels" . | nindent 6 }}
+      component: webserver
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml $np.ingressController.namespaceLabels | nindent 14 }}
+          {{- with $np.ingressController.podLabels }}
+          podSelector:
+            matchLabels:
+              {{- toYaml . | nindent 14 }}
+          {{- end }}
+      ports:
+        - port: http
+          protocol: TCP
+  egress:
+    - to:
+        {{- toYaml $np.dns | nindent 8 }}
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "appl.selectorLabels" . | nindent 14 }}
+              component: web
+      ports:
+        - port: http
+          protocol: TCP
+{{- end }}

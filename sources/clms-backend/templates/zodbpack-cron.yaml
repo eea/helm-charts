@@ -1,4 +1,5 @@
 {{- if .Values.zodbpack.enabled }}
+{{- $context := dict "root" . "job" .Values.zodbpack "writableConfig" (eq (include "clms-backend.ploneJobNeedsWritableConfig" .) "true") }}
 
 apiVersion: batch/v1
 kind: CronJob
@@ -16,12 +17,18 @@ spec:
   jobTemplate:
     spec:
       template:
+        metadata:
+          labels:
+            {{- include "appl.selectorLabels" . | nindent 12 }}
+            component: zodbpack
         spec:
           {{- with .Values.imagePullSecrets }}
           imagePullSecrets:
             {{- toYaml . | nindent 12 }}
           {{- end }}
           serviceAccountName: {{ include "appl.serviceAccountName" . }}
+          automountServiceAccountToken: false
+          {{- include "clms-backend.ploneJobPodSettings" $context | nindent 10 }}
           containers:
           - name: zodbpack
             image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
@@ -41,20 +48,16 @@ spec:
               value: "{{ .Values.image.tag | default .Chart.AppVersion }}"
             - name: TZ
               value: "{{ .Values.timezone }}"
-            - name: RELSTORAGE_DSN
-              value: "host='postgres' dbname='{{ .Values.plone.database.POSTGRES_DB }}' user='{{ .Values.plone.database.POSTGRES_USER }}' password='{{ .Values.plone.database.POSTGRES_PASSWORD }}'"
-            {{- range $key, $value := .Values.plone.environment }}
-            {{- if ($value) }}
-            - name: {{ $key }}
-              value: {{ $value | quote }}
-            {{- end }}
+            {{- include "clms-backend.relstorageEnv" . | nindent 12 }}
+            {{- with (include "clms-backend.ploneEnvironment" (dict "root" . "secretKeys" .Values.zodbpack.secretKeys) | trim) }}
+            {{- . | nindent 12 }}
             {{- end }}
             resources:
               {{- toYaml .Values.zodbpack.resources | nindent 14 }}
 
-            securityContext:
-              {{- toYaml .Values.zodbpack.securityContext | nindent 14 }}
-            
+            {{- include "clms-backend.ploneJobContainerSettings" $context | nindent 12 }}
+          {{- include "clms-backend.ploneJobVolumes" $context | nindent 10 }}
+
           {{- with .Values.zodbpack.nodeSelector }}
           nodeSelector:
             {{- toYaml . | nindent 12 }}
@@ -69,4 +72,4 @@ spec:
           {{- end }}
           restartPolicy: Never
 
-{{- end }}         
+{{- end }}
