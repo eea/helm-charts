@@ -1,4 +1,5 @@
 {{- if .Values.zodbpack.enabled }}
+{{- $context := dict "root" . "job" .Values.zodbpack "writableConfig" (eq (include "clms-backend.ploneJobNeedsWritableConfig" .) "true") }}
 
 apiVersion: batch/v1
 kind: CronJob
@@ -23,6 +24,7 @@ spec:
           {{- end }}
           serviceAccountName: {{ include "appl.serviceAccountName" . }}
           automountServiceAccountToken: false
+          {{- include "clms-backend.ploneJobPodSettings" $context | nindent 10 }}
           containers:
           - name: zodbpack
             image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
@@ -53,9 +55,9 @@ spec:
             resources:
               {{- toYaml .Values.zodbpack.resources | nindent 14 }}
 
-            securityContext:
-              {{- toYaml .Values.zodbpack.securityContext | nindent 14 }}
-            
+            {{- include "clms-backend.ploneJobContainerSettings" $context | nindent 12 }}
+          {{- include "clms-backend.ploneJobVolumes" $context | nindent 10 }}
+
           {{- with .Values.zodbpack.nodeSelector }}
           nodeSelector:
             {{- toYaml . | nindent 12 }}
@@ -70,4 +72,4 @@ spec:
           {{- end }}
           restartPolicy: Never
 
-{{- end }}         
+{{- end }}

@@ -101,3 +101,60 @@ Create the name of the service account to use
 {{- end }}
 {{- $vcl -}}
 {{- end }}
+
+{{- define "clms-backend.ploneJobNeedsWritableConfig" -}}
+{{- $needsConfig := false -}}
+{{- range $key, $value := .Values.plone.environment -}}
+{{- if and $value (hasPrefix "CORS_" $key) -}}
+{{- $needsConfig = true -}}
+{{- end -}}
+{{- end -}}
+{{- $needsConfig -}}
+{{- end }}
+
+{{- define "clms-backend.ploneJobPodSettings" -}}
+{{- $baseline := dict "runAsNonRoot" true "runAsUser" 500 "runAsGroup" 500 "fsGroup" 500 "seccompProfile" (dict "type" "RuntimeDefault") -}}
+securityContext:
+  {{- toYaml (mergeOverwrite (omit (.job.podSecurityContext | default dict) "seccompProfile") $baseline) | nindent 2 }}
+{{- if .writableConfig }}
+initContainers:
+- name: prepare-plone-config
+  image: "{{ .root.Values.image.repository }}:{{ .root.Values.image.tag | default .root.Chart.AppVersion }}"
+  command: ["/bin/sh", "-ec", "cp -R /app/etc/. /config/"]
+  {{- include "clms-backend.ploneJobSecurityContext" dict | nindent 2 }}
+  volumeMounts:
+  - name: config
+    mountPath: /config
+{{- end }}
+{{- end }}
+
+{{- define "clms-backend.ploneJobSecurityContext" -}}
+{{- $baseline := dict "runAsNonRoot" true "runAsUser" 500 "runAsGroup" 500 "privileged" false "allowPrivilegeEscalation" false "readOnlyRootFilesystem" true "capabilities" (dict "drop" (list "ALL")) "seccompProfile" (dict "type" "RuntimeDefault") "procMount" "Default" -}}
+securityContext:
+  {{- toYaml (mergeOverwrite (omit . "capabilities" "seccompProfile") $baseline) | nindent 2 }}
+{{- end }}
+
+{{- define "clms-backend.ploneJobContainerSettings" -}}
+{{ include "clms-backend.ploneJobSecurityContext" (.job.securityContext | default dict) }}
+volumeMounts:
+- name: data
+  mountPath: /data
+- name: tmp
+  mountPath: /tmp
+{{- if .writableConfig }}
+- name: config
+  mountPath: /app/etc
+{{- end }}
+{{- end }}
+
+{{- define "clms-backend.ploneJobVolumes" -}}
+volumes:
+- name: data
+  emptyDir: {}
+- name: tmp
+  emptyDir: {}
+{{- if .writableConfig }}
+- name: config
+  emptyDir: {}
+{{- end }}
+{{- end }}
