@@ -7,24 +7,41 @@ If the `dryrun` flag is set to true, the mails will not get sent, but sent to st
 for logging. Defaults to false. Access to the web interface that displays the collected emails
 is by default disabled. See **Values** for details
 
-When `dryrun` is false, `mtpRelay`, `mtpPort`, `mtpUser` and `mtpPass` are mandatory
-in order to succesfully send emails.
+When `dryrun` is false, configure `mtpRelay`, `mtpPort`, `mtpUser`, and either
+`mtpPassExistingSecret` (preferred) or `mtpPass` in order to send emails through
+an authenticated relay. Leaving both `mtpPass` and `mtpPassExistingSecret` empty
+disables relay authentication and falls back to direct delivery on TCP 25, so
+emails will most likely not be delivered. Prefer `mtpPassExistingSecret` (and
+`mailtrap.existingSecret`) over inline passwords: Helm stores every release
+revision's values in a Secret in the namespace, so inline passwords remain
+readable to anyone with Secret read access in that namespace.
 
 ## Values
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | debug.enable | bool | false | Set true to install the mailtrap image instead of the postfix one |
+| enabled | bool | true | Set false to render nothing at all, so the whole mail path can be retired from values instead of by editing the chart |
+| mtpPass | string | `""` | Inline SMTP relay password stored in a chart-managed Secret; prefer `mtpPassExistingSecret` |
+| mtpPassExistingSecret | string | `""` | Pre-created Secret holding the SMTP relay password (preferred over inline `mtpPass`) |
+| mtpPassSecretKey | string | `MTP_PASS` | Key inside `mtpPassExistingSecret` |
 | mailtrap.httpenabled | bool | false | Set true to enable the http service in order to view the web interface |
 | mailtrap.mtUser | string | mailtrap | Mailtrap username for the web interface |
-| mailtrap.mtPass | string | mailtrap | Mailtrap password for the web interface |
+| mailtrap.mtPasswd | string | mailtrap | Inline Mailtrap webui password stored in a chart-managed Secret; prefer `mailtrap.existingSecret` |
+| mailtrap.existingSecret | string | `""` | Pre-created Secret holding the Mailtrap webui password |
+| mailtrap.existingSecretKey | string | `MT_PASSWD` | Key inside `mailtrap.existingSecret` |
 | mailtrap.mtMailboxLimit | string | 51200000 | Mailtrap maximum number of mails |
 | mailtrap.mtMessageLimit | string | 10240000 | Mailtrap maximum number of bytes |
-| mailtrap.serviceType | string | NodePort | NodePort to expose the service, ClusterIP if you want to use "kubectl port-forward" |
+| mailtrap.serviceType | string | ClusterIP | `ClusterIP` (recommended, use Ingress or `kubectl port-forward`) or `NodePort` (note: changed from `NodePort` default; dev releases relying on the implicit NodePort must set `NodePort` explicitly or enable Ingress) |
+| mailtrap.securityContext | object | `{allowPrivilegeEscalation: false}` | Container `securityContext` applied when `dryrun: true` (kept separate from top-level `securityContext` so Postfix capability drops do not break the Mailtrap image) |
 | mailtrap.ingress.enabled | bool | false | Set true to enable ingress |
 | mailtrap.ingress.hostname | string | mailtrap.01dev.eea.europa.eu | Unique url for your application, must resolve to the cluster frontend |
 | mailtrap.ingress.certificate | string | mailtrap.01dev.eea.europa.eu-tls | Unique name for certificate |
 | mailtrap.ingress.annotations | string | cert-manager.io/cluster-issuer: 01dev-eea-letsencrypt | Mandatory configuration for letsencrypt to work |
+| securityContext | object | `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, `add: [7 Postfix caps]` | Container `securityContext` applied when `dryrun: false`. Under Helm map coalescing, `securityContext: {}` does not clear these defaults; to revert, explicitly set `allowPrivilegeEscalation: true` and `capabilities: {drop: [], add: []}` |
+| networkPolicy.enabled | bool | true | Render ingress/egress `NetworkPolicy` resources (can be toggled off from values or Rancher form) |
+| networkPolicy.relayEgressCidr | string | `"0.0.0.0/0"` | Destination IPv4 CIDR allowed on `mtpPort` (or TCP 25 when `mtpPort` is empty). `169.254.169.254/32` is excluded when set to `0.0.0.0/0`; pin to a gateway CIDR to restrict outbound SMTP further |
+| networkPolicy.additionalEgress | list | `[]` | Extra raw `NetworkPolicy` egress rules appended to the production relay policy |
 
 
 

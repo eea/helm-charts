@@ -60,3 +60,21 @@ Create the name of the service account to use
 {{- default "default" .Values.serviceAccount.name }}
 {{- end }}
 {{- end }}
+
+{{/*
+Name of the chart-managed Secret for SMTP or Mailtrap credentials.
+*/}}
+{{- define "postfix.secretName" -}}
+{{- printf "%s-secret" (include "postfix.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+{{/*
+Returns "true" when the chart should render its managed Secret.
+*/}}
+{{- define "postfix.hasChartSecret" -}}
+{{- if and (not .Values.dryrun) (not .Values.mtpPassExistingSecret) .Values.mtpPass -}}
+true
+{{- else if and .Values.dryrun (not .Values.mailtrap.existingSecret) .Values.mailtrap.mtPasswd -}}
+true
+{{- end -}}
+{{- end }}
