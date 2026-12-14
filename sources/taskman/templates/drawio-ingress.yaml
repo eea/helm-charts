@@ -1,4 +1,4 @@
-{{- if .Values.drawio.enabled -}}
+{{- if and .Values.drawio.enabled (.Values.drawio.ingress.enabled | default true) -}}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
