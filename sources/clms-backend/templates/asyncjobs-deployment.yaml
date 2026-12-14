@@ -26,6 +26,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
       containers:
       - name: asyncjobs
         image: "{{ .Values.asyncjobs.image.repository }}:{{ .Values.asyncjobs.image.tag }}"
