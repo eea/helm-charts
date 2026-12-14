@@ -1,0 +1,167 @@
+{{/*
+Scoped NetworkPolicies for the elasticsearch workloads (Pod Security strict [8]):
+DNS is scoped to kube-system; every other rule has an explicit destination.
+- transport 9300 is only allowed between es-master and es-data
+- http 9200: only the known in-cluster clients may reach ES. The client
+  selectors reference labels from other charts (nlp-service,
+  airflow-indexer-es8); if those charts rename pod labels, update here.
+- kibana and cluster-health get egress scoping only; their ingress is not
+  scoped (external traffic arrives via the ingress controller)
+- NFS egress (nfs-rancher PVCs) needs no carve-out on this cluster: the
+  airflow-indexer-es8 pods run the same pattern with nfs-rancher PVCs
+*/}}
+{{- $ns := .Release.Namespace }}
+{{- range $component := list "es-master" "es-data" "kibana" "cluster-health" }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $.Release.Name }}-{{ $.Chart.Name }}-{{ $component }}
+  labels:
+    app.kubernetes.io/name: {{ $.Chart.Name }}
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+    app.kubernetes.io/component: {{ $component }}
+spec:
+  podSelector:
+    matchLabels:
+      app: {{ $component }}
+  policyTypes:
+  - Egress
+  {{- if has $component (list "es-master" "es-data") }}
+  - Ingress
+  {{- end }}
+  egress:
+  {{- if eq $component "es-master" }}
+  # transport to the data nodes
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $ns }}
+      podSelector:
+        matchLabels:
+          app: es-data
+    ports:
+    - port: 9300
+      protocol: TCP
+  {{- end }}
+  {{- if eq $component "es-data" }}
+  # transport to the master node and the peer data node
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $ns }}
+      podSelector:
+        matchLabels:
+          app: es-master
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $ns }}
+      podSelector:
+        matchLabels:
+          app: es-data
+    ports:
+    - port: 9300
+      protocol: TCP
+  {{- end }}
+  {{- if has $component (list "kibana" "cluster-health") }}
+  # elasticsearch (both target es-data:9200)
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $ns }}
+      podSelector:
+        matchLabels:
+          app: es-data
+    ports:
+    - port: 9200
+      protocol: TCP
+  {{- end }}
+  # DNS (scoped to kube-system)
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - port: 53
+      protocol: TCP
+    - port: 53
+      protocol: UDP
+  {{- if has $component (list "es-master" "es-data") }}
+  ingress:
+  # http: known in-cluster clients only
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $ns }}
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: nlp-service
+          app.kubernetes.io/component: nlp-searchlib
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $ns }}
+      podSelector:
+        matchLabels:
+          app: scrubber-app
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $ns }}
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: airflow-indexer-es8
+          app.kubernetes.io/component: logstash
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $ns }}
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: airflow-indexer-es8
+          app.kubernetes.io/component: airflow-worker
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $ns }}
+      podSelector:
+        matchLabels:
+          app: kibana
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $ns }}
+      podSelector:
+        matchLabels:
+          app: cluster-health
+    ports:
+    - port: 9200
+      protocol: TCP
+  {{- if eq $component "es-master" }}
+  # transport: data nodes only
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $ns }}
+      podSelector:
+        matchLabels:
+          app: es-data
+    ports:
+    - port: 9300
+      protocol: TCP
+  {{- else }}
+  # transport: master node and peer data node
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $ns }}
+      podSelector:
+        matchLabels:
+          app: es-master
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $ns }}
+      podSelector:
+        matchLabels:
+          app: es-data
+    ports:
+    - port: 9300
+      protocol: TCP
+  {{- end }}
+  {{- end }}
+{{- end }}
