@@ -8,6 +8,15 @@ metadata:
   annotations:
     nginx.ingress.kubernetes.io/configuration-snippet: |
 {{ include "appl.blockSnippet" . | indent 6 }}
+{{ include "appl.securityHeadersSnippet" . | indent 6 }}
+      if ($uri = "/++api++/@email-send") {
+        return 403;
+      }
+
+      if ($uri = "/++api++/@email-notification") {
+        return 403;
+      }
+
       rewrite ^/(\+\+api\+\+)(.*)$ /VirtualHostBase/https/{{ .Values.plone.hostname }}:443/{{ .Values.plone.site }}/$1/VirtualHostRoot$2 break;
     nginx.ingress.kubernetes.io/use-regex: "true"
     nginx.ingress.kubernetes.io/proxy-body-size: 100m
@@ -34,5 +43,5 @@ spec:
     - {{ .Values.plone.hostname }}
     {{- if .Values.ingress.certificate }}
     secretName: {{ .Values.ingress.certificate }}
-    {{- end  }}
-  {{- end  }}
+    {{- end }}
+  {{- end }}
