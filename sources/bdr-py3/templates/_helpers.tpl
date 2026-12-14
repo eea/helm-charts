@@ -213,3 +213,52 @@ the load balancer's DNAT, so Traefik's 8000/8443 (web, websecure), not 80/443.
   {{- end }}
 {{- end }}
 {{- end }}
+
+{{/*
+The containers that start Zope (the image's entrypoint) with a read-only root
+filesystem: what Zope writes goes to emptyDirs.
+- /opt/zope/etc: the entrypoint generates zodb.conf and fills zope.conf and
+  zope.ini from the environment, so the zope-etc init container first copies
+  the image's etc into it.
+- /opt/zope/var: Zope's clienthome (its pid file, and the blob and zip caches
+  when they have no volume of their own, mounted inside it).
+Measured with the 6.3-16 images (2026-12-14), in the paths tested (startup,
+ZEO with shared and cached blobs, the zip cache, Beaker sessions in Valkey, ZMI
+uploads, zconsole run): nothing else is written outside these, /tmp and the
+data volumes. zope.i18n compiles the .mo files missing in
+site-packages at startup: an image without them only logs a warning per file
+(the base image compiles them at build).
+*/}}
+{{- define "appl.zopeEtcInitContainer" -}}
+- name: zope-etc
+  image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+  imagePullPolicy: {{ .Values.image.pullPolicy }}
+  {{- with .Values.securityContext }}
+  securityContext:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  command: ["cp", "-R", "/opt/zope/etc/.", "/zope-etc/"]
+  resources:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    limits:
+      memory: 64Mi
+  volumeMounts:
+    - name: zope-etc
+      mountPath: /zope-etc
+{{- end }}
+
+{{- define "appl.zopeWritableMounts" -}}
+- name: zope-etc
+  mountPath: /opt/zope/etc
+- name: zope-var
+  mountPath: /opt/zope/var
+{{- end }}
+
+{{- define "appl.zopeWritableVolumes" -}}
+- name: zope-etc
+  emptyDir: {}
+- name: zope-var
+  emptyDir: {}
+{{- end }}

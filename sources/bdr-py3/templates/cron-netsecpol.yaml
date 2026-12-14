@@ -37,28 +37,6 @@ spec:
           port: 8100  # the ZEO container port, fixed by the image
 {{- end }}
 
-{{- if .Values.cronsessionscleanup.enabled }}
----
-# sessions cleanup: deletes old files on the sessions volume, no network
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: {{ $fullName }}-cron-sessions-cleanup
-  labels:
-    {{- include "appl.labels" . | nindent 4 }}
-    app.kubernetes.io/component: network-policy
-spec:
-  podSelector:
-    matchLabels:
-      {{- include "appl.selectorLabels" . | nindent 6 }}
-      app.kubernetes.io/component: cron-sessions-cleanup
-  policyTypes:
-  - Ingress
-  - Egress
-  ingress: []
-  egress: []
-{{- end }}
-
 {{- $syncEnabled := false }}
 {{- range .Values.synccronjobs }}{{ if .enabled }}{{ $syncEnabled = true }}{{ end }}{{ end }}
 {{- if $syncEnabled }}

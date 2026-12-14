@@ -55,7 +55,10 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       {{- /* No root init container: the blob cache emptyDir is mounted as is,
-      and an emptyDir is writable by every user */}}
+      and an emptyDir is writable by every user. zope-etc runs as the Zope
+      user (the read-only root filesystem, see _helpers.tpl) */}}
+      initContainers:
+        {{- include "appl.zopeEtcInitContainer" . | nindent 8 }}
       containers:
       - name: {{ include "appl.fullname" . }}
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
@@ -87,6 +90,8 @@ spec:
         {{- end }}
 
         volumeMounts:
+          # the read-only root filesystem: what Zope writes
+          {{- include "appl.zopeWritableMounts" . | nindent 10 }}
         {{- if .Values.instance.env.zipCacheEnabled }}
           - mountPath: /opt/zope/var/zip_cache
             name: {{ include "appl.fullname" . }}-zipcache-storage
@@ -101,8 +106,6 @@ spec:
           - mountPath: /opt/zope/var/blobstorage
             name: blobstorage
         {{- end }}
-          - mountPath: /sessions
-            name: {{ include "appl.fullname" . }}-sessions-storage
           - mountPath: /tmp
             name: {{ include "appl.fullname" . }}-tmpdir-storage
 
@@ -134,6 +137,7 @@ spec:
 
       restartPolicy: Always
       volumes:
+        {{- include "appl.zopeWritableVolumes" . | nindent 8 }}
         {{- if .Values.instance.env.zipCacheEnabled }}
         - name: {{ include "appl.fullname" . }}-zipcache-storage
           persistentVolumeClaim:
@@ -148,9 +152,6 @@ spec:
           emptyDir:
             sizeLimit: {{ .Values.instance.env.blobStorageCacheVolumeSize }}
         {{- end }}
-        - name: {{ include "appl.fullname" . }}-sessions-storage
-          persistentVolumeClaim:
-            claimName: {{ include "appl.fullname" . }}-sessions-storage
         - name: {{ include "appl.fullname" . }}-tmpdir-storage
           persistentVolumeClaim:
             claimName: {{ include "appl.fullname" . }}-tmpdir-storage

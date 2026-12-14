@@ -494,19 +494,6 @@ questions:
 
   # Networking
 
-  - variable: cronsessionscleanup.enabled
-    label: "Enable Sessions Cleanup Cron"
-    type: boolean
-    default: true
-    group: "Cron jobs"
-
-  - variable: cronsessionscleanup.schedule
-    label: "Sessions Cleanup Schedule"
-    type: string
-    default: "0 4 * * *"
-    show_if: "cronsessionscleanup.enabled=true"
-    group: "Cron jobs"
-
   - variable: cron.sharedCronJobImage
     label: "Shared Curl Cron Image"
     type: string
@@ -872,7 +859,7 @@ questions:
 
   - variable: instance.existingSecret
     label: "Instance Environment Secret"
-    description: "Existing Secret containing BEAKER_SECRET, SESSION_SECRET, RABBITMQ_PASS, and SENTRY_DSN."
+    description: "Existing Secret containing SESSION_SECRET, RABBITMQ_PASS, and SENTRY_DSN."
     type: string
     default: ""
     group: "Advanced Settings"
@@ -882,12 +869,6 @@ questions:
     description: "Required when no instance environment Secret is configured; inject at deploy time."
     type: password
     default: ""
-    group: "Advanced Settings"
-
-  - variable: instance.env.beakerPath
-    label: "Beaker Path"
-    type: string
-    default: "/sessions"
     group: "Advanced Settings"
 
   - variable: instance.env.sessionCookieExpires

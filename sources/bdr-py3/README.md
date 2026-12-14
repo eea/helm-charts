@@ -61,7 +61,7 @@ This Helm chart deploys Kubernetes Network Policies to enhance the security of t
 
 
 
-*   **Cron jobs (`cron.networkPolicy`):** on by default; one policy per kind of job, rendered with the jobs, none accepting connections. zeopack (component `cron-zeopack`): out to DNS and ZEO only. Sessions cleanup (`cron-sessions-cleanup`): no traffic at all (it only deletes files on the sessions volume). Sync jobs (`cron-sync`): out to DNS and `cron.networkPolicy.syncTargets` (default: `european-cache-registry` on 5000, `bdr-registry-notifications` on 12301, the services their `syncURL`s point at), plus `cron.networkPolicy.syncAdditionalEgress`. No cron job runs Zope code, so `cron` is not among the components this chart admits to ZEO, the converters and ClamAV.
+*   **Cron jobs (`cron.networkPolicy`):** on by default; one policy per kind of job, rendered with the jobs, none accepting connections. zeopack (component `cron-zeopack`): out to DNS and ZEO only. Sync jobs (`cron-sync`): out to DNS and `cron.networkPolicy.syncTargets` (default: `european-cache-registry` on 5000, `bdr-registry-notifications` on 12301, the services their `syncURL`s point at), plus `cron.networkPolicy.syncAdditionalEgress`. No cron job runs Zope code, so `cron` is not among the components this chart admits to ZEO, the converters and ClamAV.
 
 
 *   **Valkey and memcached (`valkey.networkPolicy`, `memcached.networkPolicy`):** on by default. Neither has authentication, so only the Zope instances of the release may connect (plus the registry notifications for Valkey); no egress. Add other sources with `extraFrom` (a list of NetworkPolicy peers).
@@ -131,10 +131,17 @@ If you're deploying for the first time:
   `zope-www`), no privilege escalation, all capabilities dropped. No fsGroup
   (the kubelet would change the group of every file on the volumes): the blob
   cache emptyDir is mounted as is, writable by every user, so there is no root
-  init container. The cron containers also have
-  a read-only root filesystem (a `/tmp` emptyDir); the Zope container does not
-  (its entrypoint edits `/opt/zope/etc` and Zope compiles translations into the
-  image).
+  init container. Read-only root filesystem: the cron containers write only
+  `/tmp` (an emptyDir); for Zope, the entrypoint's generated configuration and
+  Zope's clienthome go to emptyDirs on `/opt/zope/etc` (the image's files
+  copied in first by the `zope-etc` init container, as the Zope user) and
+  `/opt/zope/var`. Measured with the 6.3-16 images, read-only, in the paths tested (startup,
+  ZEO with shared and cached blobs, the zip cache, Beaker sessions in Valkey,
+  ZMI uploads, `zconsole run`): nothing else is written outside these, `/tmp`
+  and the data volumes. An image that does not compile
+  its translations at build only logs a warning per missing `.mo` file. The
+  entrypoint's `inituser` (with `ZOPE_ADMIN_PASSWORD`, which the chart does not
+  set) needs a base image that skips it on a read-only filesystem.
 - Valkey runs as 999:1000 and memcached as 11211, with the same restrictions
   (`valkey.securityContext`, `memcached.securityContext`). With
   `valkey.persistence.enabled` the Valkey Deployment uses the `Recreate`
@@ -148,6 +155,16 @@ If you're deploying for the first time:
 - None of the other in-scope pods mount a service account token. The registry
   charts (out of scope) still do: the notifications Deployments through their
   own ServiceAccounts, the European registry through `default`.
+
+## Sessions
+
+The Zope sessions are in Valkey (Beaker, `instance.env.useBeakerSession`), keyed
+by `SESSION_SECRET`. There is no sessions volume any more: the
+`<release>-sessions-storage` PVC, its cleanup cron job and `BEAKER_PATH` /
+`BEAKER_SECRET` were left from the file-based sessions and nothing read them.
+The PVC has `helm.sh/resource-policy: keep`, so an upgrade leaves it behind:
+delete it by hand once the upgrade is done
+(`kubectl -n <namespace> delete pvc <release>-sessions-storage`).
 
 ## LDAP cache (memcached)
 
@@ -365,7 +382,7 @@ map, while the `synccronjobs` list stays in `values-<env>.yaml` without tokens.
 
 The instance supports either:
 
-- `instance.existingSecret`, containing `BEAKER_SECRET`, `SESSION_SECRET`,
+- `instance.existingSecret`, containing `SESSION_SECRET`,
   `RABBITMQ_PASS`, and `SENTRY_DSN`; or
 - an inline `instance.env.sessionSecret` injected at deployment time.
 

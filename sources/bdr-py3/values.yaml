@@ -243,7 +243,6 @@ instance:
   env:
     reportekDeployment: BDR
     sessionSecret: ""
-    beakerPath: /sessions
     useBeakerSession: "1"
     redisUrl: "redis://bdr-py3-valkey:6379/0"
     # The pods share the answers of the registries (what a user can access)
@@ -324,15 +323,6 @@ cronzeopack:
       memory: 1Gi
     limits:
       memory: 1Gi
-
-cronsessionscleanup:
-  enabled: true
-  schedule: "0 4 * * *"
-  resources:
-    requests:
-      memory: 16Mi
-    limits:
-      memory: 16Mi
 
 synccronjobs:
   - name: sync-fgases
@@ -468,8 +458,11 @@ serviceAccount:
 podAnnotations: {}
 
 # The Zope instances and the cron jobs (not the subcharts). The images already
-# run as uid 1000; this makes Kubernetes enforce it. No fsGroup: the kubelet
-# would change the group of every file on the sessions, tmpdir and zipcache
+# run as uid 1000; this makes Kubernetes enforce it. Read-only root
+# filesystem: what Zope writes goes to emptyDirs on /opt/zope/etc (filled by
+# the zope-etc init container) and /opt/zope/var, /tmp and the data volumes
+# (see appl.zopeEtcInitContainer in _helpers.tpl). No fsGroup: the kubelet
+# would change the group of every file on the tmpdir and zipcache
 # volumes on the first rollout; the blob cache emptyDir
 # (instance.env.blobStorageCacheVolumeEnabled) is mounted as is, and an
 # emptyDir is writable by every user.
@@ -482,6 +475,7 @@ securityContext:
   runAsNonRoot: true
   runAsUser: 1000
   runAsGroup: 1000
+  readOnlyRootFilesystem: true
   privileged: false
   allowPrivilegeEscalation: false
   capabilities:
@@ -522,9 +516,8 @@ cron:
   sharedCronJobNodeSelector: {}
   sharedCronJobTolerations: []
   # One NetworkPolicy per kind of cron job, none accepting connections:
-  # zeopack (component cron-zeopack) out to ZEO, the sessions cleanup
-  # (cron-sessions-cleanup) no traffic, the sync jobs (cron-sync) out to
-  # syncTargets.
+  # zeopack (component cron-zeopack) out to ZEO, the sync jobs (cron-sync) out
+  # to syncTargets.
   networkPolicy:
     enabled: true
     # The in-release services the sync jobs' syncURLs point at: component
