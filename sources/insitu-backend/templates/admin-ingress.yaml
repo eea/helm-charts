@@ -20,11 +20,10 @@ metadata:
   {{- with .Values.ingress.annotations }}
     {{- toYaml . | nindent 4 }}
   {{- end }}
-  {{- if or .Values.nginx.basicAuth.existingSecret (and .Values.nginx.basicAuth.username .Values.nginx.basicAuth.password) }}
+  {{- /* Always require basic auth: without a password or existingSecret the auth Secret is missing and nginx denies /admin (fail closed). */}}
     nginx.ingress.kubernetes.io/auth-type: basic
     nginx.ingress.kubernetes.io/auth-secret: {{ include "appl.basicAuthSecretName" . }}
     nginx.ingress.kubernetes.io/auth-realm: "Restricted Area"
-  {{- end }}
 
 spec:
   ingressClassName: nginx
