@@ -56,6 +56,9 @@ an unrelated destination is blocked before enabling the same policy in productio
 
 ## Releases
 
+### Version 7.87.2 - 14 December 2026
+- security updates [GhitaB - [`bb0272232`](https://github.com/eea/helm-charts/commit/bb0272232601e63c7b93aa0df71e503becad9a8e)]
+
 ### Version 7.87.0 - 11 December 2026
 - Automated release of [eeacms/clms-frontend:3.606.0](https://github.com/eea/clms-frontend/releases) [EEA Jenkins - [`cc33ab408`](https://github.com/eea/helm-charts/commit/cc33ab408729e4249ef840e78bfd50ab2ceee0d9)]
 
