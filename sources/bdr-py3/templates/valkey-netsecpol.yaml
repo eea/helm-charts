@@ -18,8 +18,8 @@ spec:
   - Egress
 
   ingress:
-    # Valkey has no password and holds the sessions: only the pods that use
-    # it may connect.
+    # Valkey holds the sessions (and has no password unless valkey.auth is on):
+    # only the pods that use it may connect.
     - from:
         - podSelector:
             matchLabels:
