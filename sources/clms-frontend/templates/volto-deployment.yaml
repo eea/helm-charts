@@ -25,10 +25,32 @@ spec:
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
       automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: volto
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        # Preserve the Sentry release upload while bypassing the gosu entrypoint.
+        command: ["/bin/bash", "-ec"]
+        args:
+        - |
+          ./create-sentry-release.sh
+          exec yarn start:prod
         env:
+        - name: HOME
+          value: /tmp
+        - name: TMPDIR
+          value: /tmp
         - name: PORT
           value: "3000"
         - name: RAZZLE_SENTRY_RELEASE
@@ -46,7 +68,7 @@ spec:
           value: "http://rag-facts-check:8000"
         {{- end }}
         {{- range $key, $value := .Values.volto.environment }}
-        {{- if and ($value) (ne $key "RAZZLE_FRONTEND_VERSION") (ne $key "RAZZLE_FRONTEND_NAME") }}
+        {{- if and $value (not (has $key (list "RAZZLE_FRONTEND_VERSION" "RAZZLE_FRONTEND_NAME" "HOME" "TMPDIR"))) }}
         - name: {{ $key }}
           value: {{ $value | quote }}
         {{- end }}
@@ -73,7 +95,13 @@ spec:
 
         resources:
           {{- toYaml .Values.volto.resources | nindent 10 }}
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
 
+      volumes:
+      - name: tmp
+        emptyDir: {}
       {{- with .Values.volto.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
