@@ -37,16 +37,32 @@ spec:
             {{- toYaml . | nindent 12 }}
           {{- end }}
           imagePullPolicy: {{ .Values.valkey.image.pullPolicy }}
-          {{- if .Values.valkey.maxmemory }}
+          {{- if or .Values.valkey.maxmemory (include "appl.valkeyAuthEnabled" .) }}
           args:
+            {{- if .Values.valkey.maxmemory }}
             - "--maxmemory"
             - {{ .Values.valkey.maxmemory | quote }}
             - "--maxmemory-policy"
             - {{ .Values.valkey.maxmemoryPolicy | default "volatile-lru" | quote }}
+            {{- end }}
+            {{- if include "appl.valkeyAuthEnabled" . }}
+            # expanded by Kubernetes from the env below, not stored in the spec
+            - "--requirepass"
+            - "$(VALKEY_PASSWORD)"
+            {{- end }}
           {{- end }}
-          {{- with .Values.valkey.env }}
+          {{- if or .Values.valkey.env (include "appl.valkeyAuthEnabled" .) }}
           env:
+            {{- with .Values.valkey.env }}
             {{- toYaml . | nindent 12 }}
+            {{- end }}
+            {{- if include "appl.valkeyAuthEnabled" . }}
+            - name: VALKEY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "appl.valkeyAuthSecretName" . }}
+                  key: {{ .Values.valkey.auth.existingSecretKey | default "password" }}
+            {{- end }}
           {{- end }}
           ports:
             - name: valkey

@@ -116,7 +116,7 @@ The body of a NetworkPolicy ipBlock peer: cidr, and as except the entries of
 "except" plus those of "clusterCidrs" (global.clusterCidrs: the
 cluster's pod and service networks and link-local addresses) that lie inside
 cidr. Kubernetes rejects an except entry outside the cidr, so a narrow range
-(10.50.4.0/24) gets no except. IPv6 ranges get the explicit except only.
+(192.0.2.0/24) gets no except. IPv6 ranges get the explicit except only.
 Usage: include "appl.ipBlock" (dict "cidr" "0.0.0.0/0" "except" list "clusterCidrs" list)
 */}}
 {{- define "appl.ipBlock" -}}
@@ -178,4 +178,15 @@ volumes).
 */}}
 {{- define "appl.cronSecurityContext" -}}
 {{- toYaml (mustMergeOverwrite (deepCopy (.Values.securityContext | default dict)) (dict "readOnlyRootFilesystem" true)) }}
+{{- end }}
+
+{{/*
+Valkey's password Secret: valkey.auth.existingSecret, else the one this chart
+renders from valkey.auth.password. Key: valkey.auth.existingSecretKey (password).
+*/}}
+{{- define "appl.valkeyAuthSecretName" -}}
+{{- default (printf "%s-valkey-auth" (include "appl.fullname" .)) .Values.valkey.auth.existingSecret }}
+{{- end }}
+{{- define "appl.valkeyAuthEnabled" -}}
+{{- if and .Values.valkey.enabled (.Values.valkey.auth | default dict).enabled }}true{{ end }}
 {{- end }}

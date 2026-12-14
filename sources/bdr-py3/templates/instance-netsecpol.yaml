@@ -1,3 +1,17 @@
+{{- /*
+Measured / verified (bdr-dev, dev cluster, 2026-12-11), on top of the cdr-py3
+measurements (DNS by namespace, kubelet probes, the node with broken networking):
+- /registry, /notifications and /mailtrap are served through apache.
+- LDAP replication from Eionet works with the LDAP pod's egress limited to 636.
+- The zeopack cron packed ZEO through its own policy (DNS + ZEO only).
+- The registries reach postgres once it is off the node with broken networking.
+Derived from configuration, not measured (2026-12-11): the outside
+destinations in externalEgress (values files, Data.fs, Products.Reportek's
+outbound calls; see external-egress-netsecpol.yaml), for Zope, Apache and LDAP.
+Not verified yet: RabbitMQ publishing, uploads (ClamAV), mail to postfix :25,
+the sync jobs, QA / conversions, UNS, the webforms through Apache, the LDAP
+replication over the pinned address, and the ingressControllers rule.
+*/}}
 {{- if .Values.instance.networkPolicy.enabled }}
 {{- $np := .Values.instance.networkPolicy }}
 {{- $clusterCidrs := ((.Values.global).clusterCidrs | default list) }}
@@ -151,6 +165,21 @@ spec:
       ports:
         - protocol: TCP
           port: {{ .Values.instance.env.rabbitmqPort | default 5672 }}
+    {{- end }}
+
+    {{- with $np.egress.ingressControllers }}
+    # The release's own public hostname (and any other site served by this
+    # cluster's ingress): the ingress load balancer is a Service of this cluster,
+    # so a connection to its address is forwarded to an ingress-controller pod
+    # BEFORE the policy is checked, and the global.clusterCidrs exclusion would
+    # drop it. Allowed by the controllers' namespaces instead, on HTTP(S) only.
+    - to:
+        {{- toYaml . | nindent 8 }}
+      ports:
+        - protocol: TCP
+          port: 80
+        - protocol: TCP
+          port: 443
     {{- end }}
 
     {{- if and $np.egress $np.egress.ipBlockRules }}

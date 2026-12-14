@@ -75,6 +75,16 @@ spec:
             name: {{ include "appl.fullname" . }}-instance-env
         - secretRef:
             name: {{ include "appl.instanceSecretName" . }}
+        {{- if include "appl.valkeyAuthEnabled" . }}
+        # Valkey's password: Products.Reportek adds REDIS_PASSWORD to REDIS_URL
+        # when it is set (REDIS_URL itself stays without it)
+        env:
+          - name: REDIS_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: {{ include "appl.valkeyAuthSecretName" . }}
+                key: {{ .Values.valkey.auth.existingSecretKey | default "password" }}
+        {{- end }}
 
         volumeMounts:
         {{- if .Values.instance.env.zipCacheEnabled }}

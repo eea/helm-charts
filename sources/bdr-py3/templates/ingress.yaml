@@ -21,7 +21,7 @@ metadata:
     {{ $prefix }}/proxy-body-size: {{ $.Values.ingress.proxyBodySize | quote }}
     {{ $prefix }}/proxy-read-timeout: {{ $.Values.ingress.proxyReadTimeout | quote }}
     {{ $prefix }}/proxy-send-timeout: {{ $.Values.ingress.proxySendTimeout | quote }}
-    {{- if $.Values.ingress.responseHeaders }}
+    {{- if or $.Values.ingress.responseHeaders (eq $ingress "admin") }}
     {{ $prefix }}/configuration-snippet: |
       {{- range $.Values.ingress.responseHeaders }}
       {{- if eq (lower .name) "content-security-policy" }}
@@ -30,6 +30,10 @@ metadata:
       {{- else }}
       more_set_headers "{{ .name }}: {{ .value }}";
       {{- end }}
+      {{- end }}
+      {{- if eq $ingress "admin" }}
+      # the admin pages (behind basic auth) are kept out of browser and proxy caches
+      more_set_headers "Cache-Control: no-store";
       {{- end }}
     {{- end }}
     {{- if $.Values.ingress.nginx.serverSnippet }}
