@@ -28,16 +28,17 @@ spec:
       protocol: UDP
     - port: 53
       protocol: TCP
-  {{- if .Values.mtpPort }}
+  {{- $relayCidr := default "0.0.0.0/0" .Values.networkPolicy.relayEgressCidr }}
   - to:
     - ipBlock:
-        cidr: 0.0.0.0/0
+        cidr: {{ $relayCidr }}
+        {{- if eq $relayCidr "0.0.0.0/0" }}
         except:
         - 169.254.169.254/32
+        {{- end }}
     ports:
-    - port: {{ .Values.mtpPort | int }}
+    - port: {{ default 25 .Values.mtpPort | int }}
       protocol: TCP
-  {{- end }}
   {{- with .Values.networkPolicy.additionalEgress }}
   {{- toYaml . | nindent 2 }}
   {{- end }}

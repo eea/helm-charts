@@ -32,7 +32,7 @@ questions:
       required: true
     - variable: "mtpPass"
       label: "Postfix password"
-      description: "Leave empty when using mtpPassExistingSecret"
+      description: "Leave empty when using mtpPassExistingSecret. Leaving both mtpPass and mtpPassExistingSecret empty disables relay authentication and falls back to direct delivery, so emails will most likely not be delivered. Inline values are stored in Helm release Secrets; prefer mtpPassExistingSecret."
       type: "password"
       required: false
     - variable: "mtpPassExistingSecret"
@@ -93,6 +93,20 @@ questions:
     show_if: "mailtrap.ingress.enabled"
     description: "If empty, https will not be enabled"
     default: "mailtrap.01dev.eea.europa.eu-tls"
+
+  - variable: "networkPolicy.enabled"
+    label: "Enable NetworkPolicies"
+    description: "Restrict SMTP ingress to the same namespace and egress to cluster DNS plus the configured relay port"
+    type: "boolean"
+    default: true
+    required: true
+    show_subquestion_if: true
+    subquestions:
+    - variable: "networkPolicy.relayEgressCidr"
+      label: "SMTP relay egress CIDR"
+      description: "Destination IPv4 CIDR allowed on mtpPort (or TCP 25 when mtpPort is empty). Default 0.0.0.0/0 (excluding 169.254.169.254/32); set a specific gateway CIDR to restrict outbound SMTP further."
+      type: "string"
+      default: "0.0.0.0/0"
 
   - variable: "resources.requests.memory"
     label: "Memory reservation"
