@@ -7,6 +7,22 @@ This chart deployes the CLMS backend app.
 | Key           | Type | Default | Description                       |
 | ------------- | ---- | ------- | --------------------------------- |
 | debug.enabled | bool | false   | Activate the Plone debug instance |
+| ingress.apiAllowlist.enabled | bool | true | Restrict public `/api` paths and methods |
+
+## Public API allowlist
+
+The allowlist is enabled by default. It allows the eight Download API method
+and path pairs and GET access to the technical library importer and the two
+CDSE monitors. The general `/api` Ingress returns 403 for other methods
+and paths. The dedicated EGMS validation Ingress keeps its rate limit and uses
+an end-anchored path when enabled. Root OAuth token exchange and `/++api++`
+traffic follow their existing routes.
+
+Verify the download and monitoring workflows, EGMS validation, OAuth token
+exchange, and the FME callback after upgrading. Check that wrong methods and
+unlisted paths return 403. Set `ingress.apiAllowlist.enabled=false` to restore
+the previous routing. If the release overrides the Ingress configuration
+snippet or rewrite target, review those overrides before enabling the policy.
 
 ## Existing Secrets
 

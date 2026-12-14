@@ -6,12 +6,22 @@ metadata:
     {{- include "appl.labels" . | nindent 4 }}
     component: clms-api-path
   annotations:
+    {{- if not .Values.ingress.apiAllowlist.enabled }}
     nginx.ingress.kubernetes.io/rewrite-target: /VirtualHostBase/https/{{ .Values.plone.hostname }}:443/{{ .Values.plone.site }}/VirtualHostRoot/_vh_api/$1
+    {{- end }}
     nginx.ingress.kubernetes.io/configuration-snippet: |
 {{ include "appl.blockPortalModifier" . | indent 6 }}
       if ($request_uri ~* "contact-info") {
         return 403;
       }
+      {{- if .Values.ingress.apiAllowlist.enabled }}
+      # Match the original path and method before rewriting for Plone.
+      set $clms_api_request "$request_method:$request_uri";
+      if ($clms_api_request !~ "^(GET:/api/(@search|@format_conversion_table|@projections|@get-download-file-urls|@datarequest_search|@datarequest_status_get|technical-library-importer|cdse-status-monitor|cdse-usage-limits-monitor)|POST:/api/@datarequest_post|DELETE:/api/@datarequest_delete)([?].*)?$") {
+        return 403;
+      }
+      rewrite ^/api/(.*)$ /VirtualHostBase/https/{{ .Values.plone.hostname }}:443/{{ .Values.plone.site }}/VirtualHostRoot/_vh_api/$1 break;
+      {{- end }}
     nginx.ingress.kubernetes.io/use-regex: "true"
     nginx.ingress.kubernetes.io/proxy-body-size: 100m
   {{- with .Values.ingress.annotations }}
@@ -28,7 +38,7 @@ spec:
   - host: {{ .Values.plone.hostname }}
     http:
       paths:
-      - path: /api(.*)
+      - path: {{ ternary "/api(/.*)?$" "/api(.*)" .Values.ingress.apiAllowlist.enabled | quote }}
         pathType: ImplementationSpecific
         backend:
           service:
