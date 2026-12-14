@@ -10,6 +10,9 @@ This chart deployes the Wise Marine frontend app
 
 ## Releases
 
+### Version 1.52.0 - 14 December 2026
+- Automated release of [eeacms/marine-frontend:3.29.0](https://github.com/eea/marine-frontend/releases) [EEA Jenkins - [`edce93e36`](https://github.com/eea/helm-charts/commit/edce93e36303a038c6d1c3e2c4a51f3454ca0558)]
+
 ### Version 1.51.6 - 10 December 2026
 - release marine-frontend 3.28.0.beta.03 [laszlocseh - [`f38925380`](https://github.com/eea/helm-charts/commit/f38925380077485691f0133717fc7cc49a143f80)]
 
