@@ -40,12 +40,14 @@ spec:
           capabilities:
             drop:
             - ALL
-        # Preserve the Sentry release upload while bypassing the gosu entrypoint.
+        # Start the built server without Corepack fetching Yarn at runtime.
         command: ["/bin/bash", "-ec"]
         args:
         - |
-          ./create-sentry-release.sh
-          exec yarn start:prod
+          if [[ -n "${SENTRY_AUTH_TOKEN:-}" ]] && ! /bin/bash -e ./create-sentry-release.sh; then
+            echo "Sentry release upload failed. Starting Volto." >&2
+          fi
+          NODE_ENV=production exec node build/server.js
         env:
         - name: HOME
           value: /tmp
