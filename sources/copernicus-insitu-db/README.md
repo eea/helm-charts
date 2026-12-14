@@ -3,6 +3,9 @@
 Helm chart for the Copernicus In-Situ DB stack.
 ## Releases
 
+### Version 1.2.23 - 14 December 2026
+- Clean-up env variables [Diana Boiangiu - [`0f4594227`](https://github.com/eea/helm-charts/commit/0f45942274eb5f45d70ef76cb02d82d2f904e1a9)]
+
 ### Version 1.2.22 - 12 December 2026
 - Automated release of nginx:1.31.11 [EEA Jenkins - [`7389825a4`](https://github.com/eea/helm-charts/commit/7389825a40201cedcc2954dc31bfa79fd7de3fa2)]
 
