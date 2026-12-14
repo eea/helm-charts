@@ -790,6 +790,13 @@ questions:
     show_if: "synccronjobs.6.enabled=true"
     group: "BDR sync cron jobs"
 
+  - variable: externalEgress.restricted
+    label: "Restrict Egress to the Listed Destinations"
+    type: boolean
+    default: false
+    group: "Networking"
+    description: "Off: the pods may reach anywhere outside the cluster, on the ports of their destinations (externalEgress). On: only the listed destinations' addresses; check them first with scripts/check-egress.py"
+
   - variable: ingress.enabled
     label: "Enable Ingress"
     type: boolean
@@ -855,54 +862,6 @@ questions:
     default: "websecure"
     group: "Networking"
     show_if: "ingress.enabled=true&&ingress.type=gatewayAPI"
-
-  # Webforms Configuration
-  - variable: webforms.0.enabled
-    label: "Enable Webforms Integration"
-    type: boolean
-    default: false
-    group: "Webforms"
-    description: "Enable or disable the webforms external service integration"
-
-  - variable: webforms.0.upstream.host
-    label: "Webforms External Host"
-    type: string
-    default: "webforms.eionet.europa.eu"
-    group: "Webforms"
-    show_if: "webforms.0.enabled=true"
-    description: "External hostname of the webforms service (used as DNS name, Host header, and SNI)"
-
-  - variable: webforms.0.publicPath
-    label: "Webforms Path"
-    type: string
-    default: "/webforms"
-    group: "Webforms"
-    show_if: "webforms.0.enabled=true"
-    description: "URL path prefix exposed on the public ingress (the chart adds the rewrite for nginx and uses PathPrefix for gatewayAPI)"
-
-  - variable: webforms.0.proxyBodySize
-    label: "Maximum Request Body Size"
-    type: string
-    default: "10m"
-    group: "Webforms"
-    show_if: "webforms.0.enabled=true"
-    description: "Maximum allowed size of the client request body"
-
-  - variable: webforms.0.upstream.readTimeout
-    label: "Upstream Read Timeout"
-    type: string
-    default: "60"
-    group: "Webforms"
-    show_if: "webforms.0.enabled=true"
-    description: "Seconds to wait for a response from the external service"
-
-  - variable: webforms.0.upstream.sendTimeout
-    label: "Upstream Send Timeout"
-    type: string
-    default: "60"
-    group: "Webforms"
-    show_if: "webforms.0.enabled=true"
-    description: "Seconds to wait while sending a request to the external service"
 
   # Advanced Settings
   - variable: instance.env.zopeThreads

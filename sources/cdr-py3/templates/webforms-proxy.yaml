@@ -209,19 +209,8 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
-    # The upstream host, over HTTPS. A NetworkPolicy cannot name a host, so
-    # anywhere outside the cluster (global.clusterCidrs
-    # excepted)
-    - to:
-        - ipBlock:
-            cidr: 0.0.0.0/0
-            {{- with (include "appl.ipBlockExcept" (dict "cidr" "0.0.0.0/0" "clusterCidrs" (($.Values.global).clusterCidrs | default list)) | fromJsonArray) }}
-            except:
-              {{- toYaml . | nindent 14 }}
-            {{- end }}
-      ports:
-        - protocol: TCP
-          port: 443
+    # The upstream host: externalEgress.pods.webforms-proxy, in
+    # external-egress-netsecpol.yaml
 {{- end }}
 {{- end }}
 {{- end }}

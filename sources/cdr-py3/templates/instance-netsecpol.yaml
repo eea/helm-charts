@@ -1,3 +1,22 @@
+{{- /*
+Measured / verified (cdrdev, dev cluster, 2026-12-10/11):
+- DNS: a rule selecting the DNS pods by their k8s-app labels matched nothing on
+  this cluster (Zope: "Temporary failure in name resolution"); the
+  namespace-only rule (any pod of kube-system, :53) works.
+- Zope -> ZEO connected; the site is served through ingress-nginx -> varnish ->
+  Zope with only varnish admitted on :8080.
+- Kubelet probes (httpGet / tcpSocket) pass with ingress restricted to named
+  pods, on healthy nodes: reproduced with five policy variants. One node had
+  broken pod networking: pods there were unreachable even with no policy.
+- The EEA services Zope calls (dd, rod, uns, converters, the site itself)
+  resolve to addresses outside global.clusterCidrs.
+Derived from configuration, not measured (2026-12-11): the outside
+destinations in externalEgress (values files, Data.fs, Products.Reportek's
+outbound calls; see external-egress-netsecpol.yaml).
+Not verified yet: RabbitMQ publishing, uploads (ClamAV), QA / conversions, FME,
+UNS, LDAP over the pinned addresses, and the ingressControllers rule (Zope
+calling a site served by this cluster: Sentry).
+*/}}
 {{- if .Values.instance.networkPolicy.enabled }}
 {{- $clusterCidrs := ((.Values.global).clusterCidrs | default list) }}
 apiVersion: networking.k8s.io/v1
@@ -125,19 +144,19 @@ spec:
           port: {{ .Values.instance.env.rabbitmqPort | default 5672 }}
     {{- end }}
 
-    {{- if .Values.instance.networkPolicy.egress.publicHttp }}
-    # Plain HTTP outside the cluster: DATADICTIONARY_SCHEMAS_URL is http and
-    # redirects to https
+    {{- with .Values.instance.networkPolicy.egress.ingressControllers }}
+    # The release's own public hostname (and any other site served by this
+    # cluster's ingress): the ingress load balancer is a Service of this cluster,
+    # so a connection to its address is forwarded to an ingress-controller pod
+    # BEFORE the policy is checked, and the global.clusterCidrs exclusion would
+    # drop it. Allowed by the controllers' namespaces instead, on HTTP(S) only.
     - to:
-        - ipBlock:
-            cidr: 0.0.0.0/0
-            {{- with (include "appl.ipBlockExcept" (dict "cidr" "0.0.0.0/0" "clusterCidrs" $clusterCidrs) | fromJsonArray) }}
-            except:
-              {{- toYaml . | nindent 14 }}
-            {{- end }}
+        {{- toYaml . | nindent 8 }}
       ports:
         - protocol: TCP
           port: 80
+        - protocol: TCP
+          port: 443
     {{- end }}
 
     {{- if .Values.instance.networkPolicy.egress.ipBlockRules }}

@@ -18,6 +18,19 @@ metadata:
     {{ $prefix }}/proxy-body-size: {{ .proxyBodySize | quote }}
     {{ $prefix }}/proxy-read-timeout: {{ .upstream.readTimeout | quote }}
     {{ $prefix }}/proxy-send-timeout: {{ .upstream.sendTimeout | quote }}
+    {{- if $.Values.ingress.responseHeaders }}
+    # The same response headers as the site (ingress.responseHeaders): these
+    # pages are served from its hostname
+    {{ $prefix }}/configuration-snippet: |
+      {{- range $.Values.ingress.responseHeaders }}
+      {{- if eq (lower .name) "content-security-policy" }}
+      # added, not set: the policy a response of the backend has is kept
+      add_header {{ .name }} "{{ .value }}" always;
+      {{- else }}
+      more_set_headers "{{ .name }}: {{ .value }}";
+      {{- end }}
+      {{- end }}
+    {{- end }}
 spec:
   ingressClassName: {{ $.Values.ingress.nginx.className }}
   {{- if $.Values.ingress.tlsSecretName }}

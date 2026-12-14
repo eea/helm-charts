@@ -1,0 +1,119 @@
+{{- /*
+Egress outside the cluster, by destination: one NetworkPolicy per entry of
+externalEgress.pods, for the pods it selects and the destinations it names
+(externalEgress.destinations). Two modes, externalEgress.restricted:
+
+- false (the default): anywhere outside the cluster (0.0.0.0/0 except
+  global.clusterCidrs), on the ports of the pod's destinations. The
+  destinations then only document the hosts and choose the ports.
+- true: only the cidrs and ports of the pod's destinations. The chart has no
+  addresses: the deployment's values set each destination's cidrs, and a
+  restricted render fails while one is missing.
+
+Every destination is rendered as a comment, "# <name>: <hosts> (ports: ...;
+cidrs: ...)", in both modes: scripts/check-egress.py reads it.
+
+NetworkPolicies add up: these only allow more. Each selected pod must already
+have its own NetworkPolicy with Egress (DNS, the pods of the release), or this
+one would cut it off from everything else: a pod's entry is rendered only while
+the values path in its ownPolicy (the switch of the pod's own policy) is true,
+and its podSelector must not select pods without one (e.g. helm test pods). The
+pods' own policies no longer allow anywhere outside the cluster (except clamav,
+whose signatures come from a CDN, and what values still list in ipBlockRules /
+additionalEgress).
+
+Derived from configuration, not measured: the values files of every
+deployment, the CDR and BDR Data.fs (Applications, ReportekEngine, acl_users,
+Converters) and the outbound calls in Products.Reportek, 2026-12-11.
+*/}}
+{{- $ext := .Values.externalEgress | default dict }}
+{{- $destinations := $ext.destinations | default dict }}
+{{- $clusterCidrs := ((.Values.global).clusterCidrs | default list) }}
+{{- /* "true" from --set-string or a form counts as true, "false" as false */}}
+{{- $restricted := eq (toString $ext.restricted) "true" }}
+{{- range $pod, $cfg := ($ext.pods | default dict) }}
+{{- if and $cfg $cfg.destinations }}
+{{- if not $cfg.ownPolicy }}
+{{- fail (printf "externalEgress.pods.%s.ownPolicy: the values path of the switch of this pod's own NetworkPolicy (e.g. instance.networkPolicy.enabled)" $pod) }}
+{{- end }}
+{{- $own := $.Values }}
+{{- range (splitList "." $cfg.ownPolicy) }}
+{{- $own = index ($own | default dict) . }}
+{{- end }}
+{{- if $own }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "appl.fullname" $ }}-{{ $pod }}-outside
+  labels:
+    {{- include "appl.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+      {{- with ($cfg.podSelector).matchLabels }}
+      {{- toYaml . | nindent 6 }}
+      {{- end }}
+    {{- with ($cfg.podSelector).matchExpressions }}
+    matchExpressions:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+  policyTypes:
+    - Egress
+  egress:
+  {{- $ports := list }}
+  {{- range $name := $cfg.destinations }}
+  {{- $d := index $destinations $name }}
+  {{- if not $d }}
+  {{- fail (printf "externalEgress.pods.%s.destinations: %q is not in externalEgress.destinations" $pod $name) }}
+  {{- end }}
+  {{- if not $d.ports }}
+  {{- fail (printf "externalEgress.destinations.%s needs ports" $name) }}
+  {{- end }}
+  {{- if and $restricted (not $d.cidrs) }}
+  {{- fail (printf "externalEgress.destinations.%s has no cidrs: externalEgress.restricted needs the addresses of every destination a pod lists (set them in the deployment's values)" $name) }}
+  {{- end }}
+  {{- range $d.ports }}
+  {{- if not (regexMatch "^[0-9]+$" (toString .)) }}
+  {{- fail (printf "externalEgress.destinations.%s.ports: %v is not a port number" $name .) }}
+  {{- end }}
+  {{- end }}
+    # {{ $name }}: {{ join ", " ($d.hosts | default list) }} (ports: {{ join ", " $d.ports }}; cidrs: {{ join ", " ($d.cidrs | default list) | default "not set" }})
+  {{- if $restricted }}
+    - to:
+      {{- range $d.cidrs }}
+        - ipBlock:
+            cidr: {{ . }}
+      {{- end }}
+      ports:
+      {{- range $d.ports }}
+        - protocol: TCP
+          port: {{ . }}
+      {{- end }}
+  {{- else }}
+  {{- range $d.ports }}{{- $ports = append $ports (int .) }}{{- end }}
+  {{- end }}
+  {{- end }}
+  {{- if not $restricted }}
+    # externalEgress.restricted is off: anywhere outside the cluster, on the
+    # ports of the destinations above
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            {{- $except := list }}
+            {{- range $clusterCidrs }}{{- if not (contains ":" (toString .)) }}{{- $except = append $except (toString .) }}{{- end }}{{- end }}
+            {{- with $except }}
+            except:
+              {{- toYaml . | nindent 14 }}
+            {{- end }}
+      ports:
+      {{- range ($ports | uniq) }}
+        - protocol: TCP
+          port: {{ . }}
+      {{- end }}
+  {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
