@@ -56,6 +56,9 @@ an unrelated destination is blocked before enabling the same policy in productio
 
 ## Releases
 
+### Version 7.87.3 - 14 December 2026
+- fix clms volto start [GhitaB - [`3ceea066a`](https://github.com/eea/helm-charts/commit/3ceea066ac7ae82b6ec7641f7626afa6ed390b1b)]
+
 ### Version 7.87.2 - 14 December 2026
 - security updates [GhitaB - [`bb0272232`](https://github.com/eea/helm-charts/commit/bb0272232601e63c7b93aa0df71e503becad9a8e)]
 
