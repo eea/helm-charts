@@ -48,6 +48,9 @@ readable to anyone with Secret read access in that namespace.
 
 ## Releases
 
+### Version 3.5.0 - 14 December 2026
+- chore(postfix): non-breaking 3.x hardening (Secrets, fail-closed NetworkPolicies, ClusterIP, RuntimeDefault) [Alin Voinea - [`69b27b09d`](https://github.com/eea/helm-charts/commit/69b27b09d7c1ab591a4815216554422b1bd39536)]
+
 ### Version 3.3.2 - 11 decembrie 2026
 - add an 'enabled' gate: with enabled=false the chart renders nothing, so the mail path can be retired from values instead of by editing the chart. Default true, existing consumers unaffected [Tiberiu Ichim - [`a2c0d1b92`](https://github.com/eea/helm-charts/commit/a2c0d1b920b6c0ac48987f44fcbd6eaee2a46106)]
 
