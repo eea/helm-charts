@@ -1,6 +1,6 @@
 # CLMS backend - Plone 6
 
-This chart deployes the CLMS backend app
+This chart deployes the CLMS backend app.
 
 ## Values
 
