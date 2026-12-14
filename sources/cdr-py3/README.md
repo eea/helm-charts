@@ -286,6 +286,9 @@ between the two files.
 
 ## Releases
 
+### Version 1.1.3 - 14 December 2026
+- Hardening: instance.existingSecret, Valkey password (valkey.auth; Zope gets REDIS_PASSWORD), Zope to sites behind this cluster's ingress (instance.networkPolicy.egress.ingressControllers), outside egress by destination (externalEgress; restricted false by default: anywhere on the destinations' ports; no addresses in the chart: deployments set the cidrs), publicHttp and the webforms proxy's HTTPS to anywhere replaced by it, scripts/check-egress.py (not packaged), measured/verified notes, X-XSS-Protection 0, Permissions-Policy instead of Feature-Policy, the site's response headers on the /webforms routes, subcharts rn-zeoserver 0.3.3, rn-varnish 0.10.3, rn-local-converters 0.1.17, rn-clamav 1.0.3 [Olimpiu Rob - [`7e7226b17`](https://github.com/eea/helm-charts/commit/7e7226b17d758bbd3db71315f4ce127ddd2d3f20)]
+
 ### Version 1.0.0 - 10 December 2026
 - Security hardening: CSP added not set, REPORTEK_SITE_URL, clamavFailMode closed, non-root pods without SA tokens, tighter network policies, webforms TLS verify, fixed subchart conditions; bumped rn-zeoserver 0.3.1, rn-varnish 0.10.1, rn-clamav 1.0.1, rn-local-converters 0.1.15 [Olimpiu Rob - [`ccaf7eb5b`](https://github.com/eea/helm-charts/commit/ccaf7eb5b961bce74ed1655785c3195918eb3310)]
 
