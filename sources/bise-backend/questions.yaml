@@ -35,6 +35,21 @@ questions:
     type: "string"
     group: "General"
 
+  - variable: "networkPolicy.enabled"
+    label: "Enable NetworkPolicy"
+    description: "Apply strict ingress and egress NetworkPolicies (requires networkPolicy.ingressPeers)"
+    type: "boolean"
+    default: false
+    required: true
+    group: "General"
+
+  - variable: "existingSecret"
+    label: "Existing Secret for backend credentials"
+    description: "Optional Secret holding POSTGRES_PASSWORD and sensitive environment keys"
+    type: "string"
+    default: ""
+    group: "General"
+
   - variable: "links.memcached"
     label: "Memcached service"
     description: "Memcached service for python caching, SERVICE.NAMESPACE"
@@ -163,7 +178,7 @@ questions:
 
   - variable: "plone.database.POSTGRES_PASSWORD"
     label: "PostgreSQL password"
-    type: "string"
+    type: "password"
     default: "zope"
     required: true
     group: "Plone configuration"
@@ -429,7 +444,7 @@ questions:
       - variable: "postfix.mtpPass"
         label: "Postfix password"
         description: "Without authentication, emails will not be sent"
-        type: "string"
+        type: "password"
         required: true
       - variable: "postfix.serverName"
         label: "Application url"
