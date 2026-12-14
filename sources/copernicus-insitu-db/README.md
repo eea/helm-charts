@@ -3,6 +3,9 @@
 Helm chart for the Copernicus In-Situ DB stack.
 ## Releases
 
+### Version 1.2.24 - 14 December 2026
+- Upgraded eeacms/copernicus-insitu-db:4.2.1  [Diana Boiangiu - [`ba55e2a3e`](https://github.com/eea/helm-charts/commit/ba55e2a3e5a1ff47bd8b308f3f1261c6a6b5635a)]
+
 ### Version 1.2.23 - 14 December 2026
 - Clean-up env variables [Diana Boiangiu - [`0f4594227`](https://github.com/eea/helm-charts/commit/0f45942274eb5f45d70ef76cb02d82d2f904e1a9)]
 
