@@ -311,6 +311,24 @@ techlibimporter:
   affinity: {}
 
 postfix:
+  enabled: true
+  # The Postfix master needs root to manage the queue and switch worker users.
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+      add:
+        - NET_BIND_SERVICE
+        - SETUID
+        - SETGID
+        - SYS_CHROOT
+        - CHOWN
+        - FOWNER
+        - DAC_OVERRIDE
   fullnameOverride: ""
   dryrun: false
   serverName: dev-land.copernicus.01dev.eea.europa.eu
