@@ -35,6 +35,13 @@ questions:
     type: "string"
     group: "General"
 
+  - variable: "ingress.apiAllowlist.enabled"
+    label: "Restrict public /api routes"
+    description: "Allow only the documented Download API methods and the approved importer and monitor routes. Disable to restore the previous routing."
+    default: true
+    type: "boolean"
+    group: "General"
+
   - variable: "links.createServices"
     label: "Create postgres and memcached ExternalName services"
     description: "Set to false if the services already exist in the namespace (e.g. from a database release)"

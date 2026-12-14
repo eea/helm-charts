@@ -61,9 +61,10 @@ spec:
         - name: AIRFLOW__CORE__EXECUTOR
           value: "{{ .Values.flower.env.AIRFLOW__CORE__EXECUTOR }}"
         - name: AIRFLOW__CORE__FERNET_KEY
-          secretKeyRef:
-            name: {{ include "airflow.secrets.name" . }}
-            key: fernet-key
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "airflow.secrets.name" . }}
+              key: fernet-key
         - name: AIRFLOW__CORE__LOAD_EXAMPLES
           value: "{{ .Values.flower.env.AIRFLOW__CORE__LOAD_EXAMPLES }}"
         - name: AIRFLOW__CORE__PARALLELISM

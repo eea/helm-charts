@@ -1,5 +1,8 @@
 ## Releases
 
+### Version 0.2.6 - 14 December 2026
+- Fix secret-backed env vars rendered without their `valueFrom:` wrapper: the `secretKeyRef` for `AIRFLOW__CORE__FERNET_KEY` (scheduler, worker, webserver, dag-processor, flower, airflow-init job), `_AIRFLOW_WWW_USER_PASSWORD` (airflow-init job) and `AIRFLOW_VAR_SDI_AUTH` (worker) was nested directly under the env entry, an invalid position the API server prunes (with `unknown field ...secretKeyRef` warnings), leaving the vars empty at runtime. Symptoms on 01prod: the airflow-init job failed with "Airflow Admin password not set via _AIRFLOW_WWW_USER_PASSWORD" after a successful DB migration, and all Airflow components ran without a Fernet key. Found during the 01prod 0.2.5 rollout. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198)
+
 ### Version 0.2.5 - 14 December 2026
 - Fix the `airflow-init` job's `wait-for-postgres` init container: pass `-U airflow` to `pg_isready`. The 0.2.4 pod securityContext runs the job as `runAsUser: 50000`, which has no entry in the postgres image's `/etc/passwd`; without an explicit user, libpq's `pg_fe_getauthname()` fails to resolve the local username and `pg_isready` reports `no attempt` forever, so the init job (and therefore the Airflow 2→3 DB migration) never runs. Found during the 01prod 0.2.4 rollout. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198)
 

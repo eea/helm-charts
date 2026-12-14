@@ -10,6 +10,12 @@ This chart deployes the BISE frontend app
 
 ## Releases
 
+### Version 2.29.0 - 14 December 2026
+- bise-frontend - security hardening [pr](https://github.com/eea/helm-charts/pull/57)
+
+### Version 2.28.0 - 14 December 2026
+- Automated release of [eeacms/bise-frontend:4.11.0](https://github.com/eea/bise-frontend/releases) [EEA Jenkins - [`b4749b68c`](https://github.com/eea/helm-charts/commit/b4749b68c12a3f574820d92565b1cda4d9b33aee)]
+
 ### Version 2.27.0 - 30 November 2026
 - eeacms/bise-frontend:4.10.0 release [valentinab25 - [`b009398d4`](https://github.com/eea/helm-charts/commit/b009398d49f8a21f9e888dd8042d3dbeff3caa15)]
 
