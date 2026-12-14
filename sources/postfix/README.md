@@ -21,6 +21,7 @@ readable to anyone with Secret read access in that namespace.
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | debug.enable | bool | false | Set true to install the mailtrap image instead of the postfix one |
+| enabled | bool | true | Set false to render nothing at all, so the whole mail path can be retired from values instead of by editing the chart |
 | mtpPass | string | `""` | Inline SMTP relay password stored in a chart-managed Secret; prefer `mtpPassExistingSecret` |
 | mtpPassExistingSecret | string | `""` | Pre-created Secret holding the SMTP relay password (preferred over inline `mtpPass`) |
 | mtpPassSecretKey | string | `MTP_PASS` | Key inside `mtpPassExistingSecret` |
