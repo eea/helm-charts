@@ -63,6 +63,15 @@ securityContext:
 # The pods do not use the Kubernetes API: no service account token in them.
 automountServiceAccountToken: false
 
+# These commonEnv keys go into a Secret instead of the ConfigMap: the
+# ConfigMap is readable by anyone with read access to the namespace.
+# They are still set under commonEnv (and in the Rancher form).
+secretEnvKeys:
+  - API_TOKEN
+  - POSTGRES_EXPLORER_PASSWORD
+  - POSTGRES_PASSWORD
+  - SECRET_KEY
+
 image:
   repository: eeacms/copernicus-insitu-db
   tag: ""
@@ -98,6 +107,30 @@ persistence:
 
 web:
   replicaCount: 2
+  # Startup: up to 10 minutes for the migrations and collectstatic at start.
+  # Readiness: traffic only to pods that answer /healthz (no database check).
+  # Liveness: only that gunicorn accepts connections, so long reports that
+  # keep every worker busy do not get the pod restarted.
+  startupProbe:
+    httpGet:
+      path: /healthz
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 60
+  readinessProbe:
+    httpGet:
+      path: /healthz
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+  livenessProbe:
+    tcpSocket:
+      port: http
+    periodSeconds: 30
+    timeoutSeconds: 5
+    failureThreshold: 5
   service:
     type: ClusterIP
     port: 8000
@@ -115,6 +148,20 @@ web:
 
 cron:
   replicaCount: 1
+  # docker/healthcheck.py: the scheduler wrote its heartbeat in the last 3
+  # minutes. The startup probe allows 5 minutes to wait for the database.
+  startupProbe:
+    exec:
+      command: ["python", "docker/healthcheck.py"]
+    periodSeconds: 10
+    timeoutSeconds: 10
+    failureThreshold: 30
+  livenessProbe:
+    exec:
+      command: ["python", "docker/healthcheck.py"]
+    periodSeconds: 60
+    timeoutSeconds: 10
+    failureThreshold: 3
   command:
     - ./docker-entrypoint.cron.sh
   resources:
@@ -158,6 +205,15 @@ postfix:
 
 webserver:
   replicaCount: 1
+  readinessProbe:
+    tcpSocket:
+      port: http
+    periodSeconds: 10
+  livenessProbe:
+    tcpSocket:
+      port: http
+    periodSeconds: 30
+    failureThreshold: 5
   securityContext:
     readOnlyRootFilesystem: false
   image:
