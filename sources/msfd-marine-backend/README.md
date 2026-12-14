@@ -2,6 +2,9 @@
 
 ## Releases
 
+### Version 0.105.0 - 14 December 2026
+- release msfd-marine-backend 6.1.6-5 [laszlocseh - [`e2028540a`](https://github.com/eea/helm-charts/commit/e2028540aca77177a5b2093208c13a1ea15a9de2)]
+
 ### Version 0.104.1 - 12 November 2026
 - Automated release of [eeacms/plone-varnish:9.1-1.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`00e0d4f53`](https://github.com/eea/helm-charts/commit/00e0d4f5307137916aebcf7e86bed155b147e66e)]
 
