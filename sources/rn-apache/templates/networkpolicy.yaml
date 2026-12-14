@@ -80,6 +80,7 @@ spec:
       ports:
         - protocol: TCP
           port: 12301
+    {{- if .Values.networkPolicy.httpsEgress }}
     # HTTPS outside the cluster (global.clusterCidrs, else
     # networkPolicy.clusterCidrs: its pods, services and link-local addresses
     # are not reachable this way)
@@ -93,6 +94,7 @@ spec:
       ports:
         - protocol: TCP
           port: 443
+    {{- end }}
     {{- /* additionalEgress as given, except that every ipBlock for 0.0.0.0/0
     also excludes the cluster's ranges (an except outside a narrower cidr would
     be rejected, so other ipBlocks are left alone) */}}

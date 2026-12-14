@@ -17,14 +17,18 @@ BDR Apache Chart for BDR
 The vhost is passed as an env var and read only at start; a checksum annotation rolls the pods when it changes.
 
 Network Policy:
-- `networkPolicy.enabled` - Enable network policy. Defaults to false. Ingress on 80 only from `networkPolicy.ingressFrom`; egress to DNS (any pod of kube-system), Zope, the registries and HTTPS outside `networkPolicy.clusterCidrs`.
+- `networkPolicy.enabled` - Enable network policy. Defaults to false. Ingress on 80 only from `networkPolicy.ingressFrom`; egress to DNS (any pod of kube-system), Zope, the registries and, with `networkPolicy.httpsEgress` (default), HTTPS outside `networkPolicy.clusterCidrs`.
 - `networkPolicy.ingressFrom` - Peers allowed in on port 80: the ingress controllers and Gateway API implementations (NetworkPolicy peers, ex: a namespaceSelector for their namespace). Defaults to [] (no one): the parent chart sets it.
+- `networkPolicy.httpsEgress` - HTTPS (443) to anywhere outside `networkPolicy.clusterCidrs`. Defaults to true; set it to false when the parent chart allows the exact destinations itself.
 - `networkPolicy.clusterCidrs` - Address ranges excluded from the HTTPS egress rule and from every `0.0.0.0/0` ipBlock in `additionalEgress`: the cluster's pod and service networks and link-local addresses. Defaults to 10.42.0.0/16, 10.43.0.0/16, 169.254.0.0/16 (RKE2). `global.clusterCidrs`, when the parent chart sets it, takes precedence.
 - `networkPolicy.additionalIngress` - Additional ingress rules to be added to the default ones. Defaults to [].
 - `networkPolicy.additionalEgress` - Additional egress rules to be added to the default ones. Defaults to [].
 - `networkPolicy.spec` - Other NetworkPolicy spec keys; `podSelector`, `policyTypes`, `ingress` and `egress` are rejected (use the `additional*` lists). Defaults to {}.
 
 ## Releases
+
+### Version 0.4.0 - 14 December 2026
+- networkPolicy.httpsEgress, to drop the HTTPS-to-anywhere rule [Olimpiu Rob - [`6bc53e288`](https://github.com/eea/helm-charts/commit/6bc53e2881736870287c1ce51ef42cee94206403)]
 
 ### Version 0.3.4 - 11 December 2026
 - Read global.clusterCidrs (else networkPolicy.clusterCidrs) and also exclude it from every 0.0.0.0/0 ipBlock in additionalEgress [Olimpiu Rob - [`b9bf58ba8`](https://github.com/eea/helm-charts/commit/b9bf58ba8033106c2175d4abbf7e6bbd1986b91c)]

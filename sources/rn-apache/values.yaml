@@ -89,6 +89,10 @@ networkPolicy:
   # implementations (NetworkPolicy peers, ex: a namespaceSelector for their
   # namespace). Empty: no one; the parent chart sets it.
   ingressFrom: []
+  # -- HTTPS (443) to anywhere outside the cluster. false when the parent chart
+  # allows the exact destinations itself (another NetworkPolicy for these pods,
+  # or additionalEgress)
+  httpsEgress: true
   # -- Address ranges excluded from the HTTPS egress rule and from every
   # 0.0.0.0/0 ipBlock in additionalEgress: the cluster's pod and service
   # networks (RKE2 defaults) and link-local addresses (the cloud metadata
