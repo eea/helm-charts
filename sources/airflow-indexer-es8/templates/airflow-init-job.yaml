@@ -33,7 +33,7 @@ spec:
       initContainers:
       - name: wait-for-postgres
         image: postgres:13-bullseye
-        command: ['sh', '-c', 'until pg_isready -h postgres -p 5432; do echo "Waiting for postgres..."; sleep 2; done; echo "Postgres is ready!"']
+        command: ['sh', '-c', 'until pg_isready -h postgres -p 5432 -U airflow; do echo "Waiting for postgres..."; sleep 2; done; echo "Postgres is ready!"']
       containers:
       - name: airflow-init
         image: "{{ .Values.airflowInit.image.repository }}:{{ .Values.airflowInit.image.tag }}"
