@@ -3,6 +3,12 @@
 Helm chart for the Copernicus In-Situ DB stack.
 ## Releases
 
+### Version 1.2.26 - 14 December 2026
+- Move passwords to a Secret, add health probes [Diana Boiangiu - [`1aa2edd1e`](https://github.com/eea/helm-charts/commit/1aa2edd1e666adead75506f9dc3c0781b3237aa1)]
+
+### Version 1.2.25 - 14 December 2026
+- Harden web and cron pods, restart pods on config change [Diana Boiangiu - [`06f69a059`](https://github.com/eea/helm-charts/commit/06f69a05945b2306eafb3047934f2918a84678bf)]
+
 ### Version 1.2.24 - 14 December 2026
 - Upgraded eeacms/copernicus-insitu-db:4.2.1  [Diana Boiangiu - [`ba55e2a3e`](https://github.com/eea/helm-charts/commit/ba55e2a3e5a1ff47bd8b308f3f1261c6a6b5635a)]
 

@@ -6,5 +6,7 @@ metadata:
     {{- include "appl.labels" . | nindent 4 }}
 data:
   {{- range $key := keys .Values.commonEnv | sortAlpha }}
+  {{- if not (has $key $.Values.secretEnvKeys) }}
   {{ $key }}: {{ index $.Values.commonEnv $key | quote }}
+  {{- end }}
   {{- end }}

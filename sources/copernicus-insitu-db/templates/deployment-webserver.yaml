@@ -13,6 +13,9 @@ spec:
       component: webserver
   template:
     metadata:
+      annotations:
+        # a changed ConfigMap restarts the pods on helm upgrade
+        checksum/config: {{ include (print $.Template.BasePath "/configmap-nginx.yaml") . | sha256sum }}
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: webserver
@@ -22,6 +25,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.automountServiceAccountToken }}
       containers:
         - name: webserver
           image: nginx:1.31.11-alpine
@@ -32,6 +36,18 @@ spec:
               protocol: TCP
           securityContext:
             {{- toYaml .Values.webserver.securityContext | nindent 12 }}
+          {{- with .Values.webserver.startupProbe }}
+          startupProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.webserver.readinessProbe }}
+          readinessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.webserver.livenessProbe }}
+          livenessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           resources:
             {{- toYaml .Values.webserver.resources | nindent 12 }}
           volumeMounts:
