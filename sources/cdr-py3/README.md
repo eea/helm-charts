@@ -312,6 +312,9 @@ between the two files.
 
 ## Releases
 
+### Version 1.1.6 - 14 December 2026
+- Read-only root filesystem for Zope: emptyDirs on /opt/zope/etc (filled by a zope-etc init container) and /opt/zope/var, in the instances and the cron jobs that run Zope code; cron-auto-cleanup uses zconsole run [Olimpiu Rob - [`f110f1460`](https://github.com/eea/helm-charts/commit/f110f14603430fca3b69bf2f4e2d40dcef7e9233)]
+
 ### Version 1.1.5 - 14 December 2026
 - Egress to the ingress controllers on their container ports (Traefik 8000/8443, per-entry ports), also for the webforms proxy / Apache (externalEgress.pods.<pod>.ingressControllers): sites behind this cluster's own load balancer timed out. scripts/check-egress.py resolves with Zope's own Python in the pod (sh + getent as fallback) [Olimpiu Rob - [`e34a1e927`](https://github.com/eea/helm-charts/commit/e34a1e9275ceeef24ff1b3d84f40f3003d13e8a0)]
 
