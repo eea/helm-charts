@@ -67,6 +67,9 @@ in staging before enabling the same policy in production.
 
 ## Releases
 
+### Version 2.52.5 - 15 December 2026
+- Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`636b2e1be`](https://github.com/eea/helm-charts/commit/636b2e1be58b3de01e7267fa3ee8c19ffebc9f2a)]
+
 ### Version 2.52.4 - 14 December 2026
 - api whitelist [GhitaB - [`3f4caa224`](https://github.com/eea/helm-charts/commit/3f4caa2249124b699dbdf746700058300931f9d3)]
 
