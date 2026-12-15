@@ -2,6 +2,9 @@
 
 ## Releases
 
+### Version 0.106.0 - 15 December 2026
+- Automated release of [eeacms/msfd-backend:6.1.6-6](https://github.com/eea/msfd-backend/releases) [EEA Jenkins - [`ce2736006`](https://github.com/eea/helm-charts/commit/ce27360065062b0b4b0a05436bb18c7139d0f850)]
+
 ### Version 0.105.1 - 15 December 2026
 - Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`fc7737a4f`](https://github.com/eea/helm-charts/commit/fc7737a4f30f3fc35524c0b6d6d7bdd0b65bf1b0)]
 
