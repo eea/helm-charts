@@ -111,11 +111,14 @@ spec:
           {{- toYaml .Values.debug.resources | nindent 10 }}
       volumes:
       - name: data
-        emptyDir: {}
+        emptyDir:
+          sizeLimit: {{ .Values.debug.dataSizeLimit | default "2Gi" }}
       - name: tmp
-        emptyDir: {}
+        emptyDir:
+          sizeLimit: {{ .Values.debug.tmpSizeLimit | default "2Gi" }}
       - name: package-includes
-        emptyDir: {}
+        emptyDir:
+          sizeLimit: {{ .Values.debug.packageIncludesSizeLimit | default "16Mi" }}
       {{- with .Values.debug.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

@@ -108,9 +108,11 @@ spec:
           - key: default.vcl
             path: default.vcl
       - name: varnish-lib
-        emptyDir: {}
+        emptyDir:
+          sizeLimit: {{ .Values.varnish.workdirSizeLimit | default "512Mi" }}
       - name: tmp
-        emptyDir: {}
+        emptyDir:
+          sizeLimit: {{ .Values.varnish.tmpSizeLimit | default "256Mi" }}
       {{- with .Values.varnish.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

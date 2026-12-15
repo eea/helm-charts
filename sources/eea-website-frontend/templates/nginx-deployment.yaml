@@ -90,9 +90,11 @@ spec:
               - key: default.conf
                 path: default.conf
         - name: nginx-cache
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: {{ .Values.nginx.cacheSizeLimit | default "512Mi" }}
         - name: tmp
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: {{ .Values.nginx.tmpSizeLimit | default "256Mi" }}
         {{- if include "appl.hasBasicAuth" . }}
         - name: nginx-auth
           secret:

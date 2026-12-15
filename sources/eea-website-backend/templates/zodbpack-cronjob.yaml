@@ -99,9 +99,12 @@ spec:
               {{- toYaml .Values.cronjobs.zodbpack.resources | nindent 14 }}
           volumes:
           - name: data
-            emptyDir: {}
+            emptyDir:
+              sizeLimit: {{ .Values.cronjobs.zodbpack.dataSizeLimit | default "2Gi" }}
           - name: tmp
-            emptyDir: {}
+            emptyDir:
+              sizeLimit: {{ .Values.cronjobs.zodbpack.tmpSizeLimit | default "2Gi" }}
           - name: package-includes
-            emptyDir: {}
+            emptyDir:
+              sizeLimit: {{ .Values.cronjobs.zodbpack.packageIncludesSizeLimit | default "16Mi" }}
 {{- end }}
