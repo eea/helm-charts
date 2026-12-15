@@ -56,6 +56,9 @@ an unrelated destination is blocked before enabling the same policy in productio
 
 ## Releases
 
+### Version 7.87.4 - 15 December 2026
+- Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`8b235d68e`](https://github.com/eea/helm-charts/commit/8b235d68e41ea32c1edacfa558fac604016355b1)]
+
 ### Version 7.87.3 - 14 December 2026
 - fix clms volto start [GhitaB - [`3ceea066a`](https://github.com/eea/helm-charts/commit/3ceea066ac7ae82b6ec7641f7626afa6ed390b1b)]
 
