@@ -25,6 +25,9 @@ The chart deploys a three-tier architecture:
 
 ## Releases
 
+### Version 1.48.1 - 15 December 2026
+- Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`20f699889`](https://github.com/eea/helm-charts/commit/20f6998891d7d87f5d8fc60bef21c73a72c57c63)]
+
 ### Version 1.48.0 - 16 November 2026
 - Automated release of [eeacms/ask-copernicus-frontend:3.411.0](https://github.com/eea/ask-copernicus-frontend/releases) [EEA Jenkins - [`3cde5f521`](https://github.com/eea/helm-charts/commit/3cde5f521fee73edb877877d9487a79199688bfe)]
 
