@@ -67,6 +67,9 @@ in staging before enabling the same policy in production.
 
 ## Releases
 
+### Version 2.53.0 - 15 December 2026
+- Automated release of [eeacms/clms-backend:6.1.6-3](https://github.com/eea/clms-backend/releases) [EEA Jenkins - [`78b2db767`](https://github.com/eea/helm-charts/commit/78b2db7672b87b16619b4e3528d2728aadb7af4f)]
+
 ### Version 2.52.5 - 15 December 2026
 - Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`636b2e1be`](https://github.com/eea/helm-charts/commit/636b2e1be58b3de01e7267fa3ee8c19ffebc9f2a)]
 
