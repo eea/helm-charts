@@ -1,5 +1,8 @@
 ## Releases
 
+### Version 0.2.9 - 15 December 2026
+- The eea-crawler-config pre-upgrade hook no longer git-clones the crawler repo from github.com (needs github egress; disabled on 01prod since 0.1.4). It now copies the crawler code baked into the eeacms/eea-crawler image (/custom_config) onto the config PVC, so DAG code updates are: build image + bump eeaCrawlerConfig.image.tag + helm upgrade, no egress. Default tag 0.0.7. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198) [Silviu Panaite - [`d208764cf`](https://github.com/eea/helm-charts/commit/d208764cf3c275b84562c11de33022cbc8dd4713)]
+
 ### Version 0.2.6 - 14 December 2026
 - Fix secret-backed env vars rendered without their `valueFrom:` wrapper: the `secretKeyRef` for `AIRFLOW__CORE__FERNET_KEY` (scheduler, worker, webserver, dag-processor, flower, airflow-init job), `_AIRFLOW_WWW_USER_PASSWORD` (airflow-init job) and `AIRFLOW_VAR_SDI_AUTH` (worker) was nested directly under the env entry, an invalid position the API server prunes (with `unknown field ...secretKeyRef` warnings), leaving the vars empty at runtime. Symptoms on 01prod: the airflow-init job failed with "Airflow Admin password not set via _AIRFLOW_WWW_USER_PASSWORD" after a successful DB migration, and all Airflow components ran without a Fernet key. Found during the 01prod 0.2.5 rollout. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198)
 
