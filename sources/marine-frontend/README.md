@@ -10,6 +10,9 @@ This chart deployes the Wise Marine frontend app
 
 ## Releases
 
+### Version 1.52.1 - 15 December 2026
+- Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`f0d962416`](https://github.com/eea/helm-charts/commit/f0d9624168d111058103e504e98cd94c46b7a73c)]
+
 ### Version 1.52.0 - 14 December 2026
 - Automated release of [eeacms/marine-frontend:3.29.0](https://github.com/eea/marine-frontend/releases) [EEA Jenkins - [`edce93e36`](https://github.com/eea/helm-charts/commit/edce93e36303a038c6d1c3e2c4a51f3454ca0558)]
 
