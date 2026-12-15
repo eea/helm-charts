@@ -68,9 +68,9 @@ questions:
 
   - variable: "ingress.letsencrypt"
     label: "Ingress letsencrypt cluster-issuer"
-    description: "Leave empty when not using letsencrypt"
+    description: "Leave empty when not using letsencrypt (*.eea.europa.eu uses the ingress default certificate)"
     type: "string"
-    default: "01dev-eea-letsencrypt"
+    default: ""
     group: "General"
     show_if: "ingress.tls=true"
 
@@ -78,7 +78,7 @@ questions:
     label: "Certificate name"
     description: "Use a new name for letsencrypt certificates, for existing certificate write the correct name for the domain, leave blank for kube default"
     type: "string"
-    default: "cis2.eea.europa.eu-tls"
+    default: ""
     group: "General"
     show_if: "ingress.tls=true"
 

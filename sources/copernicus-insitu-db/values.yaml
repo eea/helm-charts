@@ -121,14 +121,16 @@ image:
 ingress:
   enabled: true
   className: nginx
-  letsencrypt: 01dev-eea-letsencrypt
+  # *.eea.europa.eu uses the ingress controller's default certificate:
+  # no Let's Encrypt issuer and no certificate Secret (both empty)
+  letsencrypt: ""
   annotations:
     nginx.ingress.kubernetes.io/proxy-read-timeout: '1800'
     nginx.ingress.kubernetes.io/proxy-send-timeout: '1800'
     nginx.ingress.kubernetes.io/proxy-connect-timeout: '60'
   host: cis2.eea.europa.eu
   tls: true
-  certificate: cis2.eea.europa.eu-tls
+  certificate: ""
 
 persistence:
   staticfiles:
@@ -189,20 +191,24 @@ web:
 
 cron:
   replicaCount: 1
-  # docker/healthcheck.py: the scheduler wrote its heartbeat in the last 3
-  # minutes. The startup probe allows 5 minutes to wait for the database.
-  startupProbe:
-    exec:
-      command: ["python", "docker/healthcheck.py"]
-    periodSeconds: 10
-    timeoutSeconds: 10
-    failureThreshold: 30
-  livenessProbe:
-    exec:
-      command: ["python", "docker/healthcheck.py"]
-    periodSeconds: 60
-    timeoutSeconds: 10
-    failureThreshold: 3
+  # No probes by default: cron has no port, so its only check is an exec
+  # probe (docker/healthcheck.py), and clusters with runtime protection
+  # refuse exec in the pods, which made cron restart forever.
+  # If exec gets allowed, turn them on by:
+  #   startupProbe:
+  #     exec:
+  #       command: ["python", "docker/healthcheck.py"]
+  #     periodSeconds: 10
+  #     timeoutSeconds: 10
+  #     failureThreshold: 30
+  #   livenessProbe:
+  #     exec:
+  #       command: ["python", "docker/healthcheck.py"]
+  #     periodSeconds: 60
+  #     timeoutSeconds: 10
+  #     failureThreshold: 3
+  startupProbe: {}
+  livenessProbe: {}
   command:
     - ./docker-entrypoint.cron.sh
   resources:
