@@ -2,6 +2,9 @@
 
 ## Releases
 
+### Version 3.59.2 - 15 December 2026
+- Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`6a9d157ab`](https://github.com/eea/helm-charts/commit/6a9d157ab1fb78b937cca3ffaba77afa1fc3b718)]
+
 ### Version 3.59.1 - 12 November 2026
 - Automated release of [eeacms/plone-varnish:9.1-1.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`3b538bec9`](https://github.com/eea/helm-charts/commit/3b538bec93ae059ee46a7b5ebaae70144e48d71b)]
 
