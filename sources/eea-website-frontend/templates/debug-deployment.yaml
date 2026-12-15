@@ -123,5 +123,6 @@ spec:
           claimName: debug-addons-pvc
       {{- end }}
       - name: tmp
-        emptyDir: {}
+        emptyDir:
+          sizeLimit: {{ .Values.debug.tmpSizeLimit | default "256Mi" }}
 {{- end }}

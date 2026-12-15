@@ -15,7 +15,7 @@ nameOverride: ""
 fullnameOverride: ""
 
 serviceAccount:
-  create: false
+  create: true
   annotations: {}
   name: ""
 
@@ -79,6 +79,9 @@ plone:
       memory: 2Gi
     requests:
       memory: 1Gi
+  dataSizeLimit: 2Gi
+  tmpSizeLimit: 2Gi
+  packageIncludesSizeLimit: 16Mi
   topologySpreadConstraints:
     enabled: true
     maxSkew: 1
@@ -171,6 +174,8 @@ varnish:
       memory: 3Gi
     requests:
       memory: 2Gi
+  workdirSizeLimit: 512Mi
+  tmpSizeLimit: 256Mi
   nodeSelector: {}
   tolerations: []
   affinity: {}
@@ -218,6 +223,9 @@ debug:
       memory: 4Gi
     requests:
       memory: 1Gi
+  dataSizeLimit: 2Gi
+  tmpSizeLimit: 2Gi
+  packageIncludesSizeLimit: 16Mi
   nodeSelector: {}
   tolerations: []
   affinity: {}
@@ -251,6 +259,8 @@ postfix:
   mtpRelay: ''
   mtpUser: ''
   serviceName: 'postfix'
+  serviceAccount:
+    create: true
   podSecurityContext:
     seccompProfile:
       type: RuntimeDefault
@@ -280,6 +290,9 @@ cronjobs:
       requests:
         cpu: 1
         memory: 4Gi
+    dataSizeLimit: 2Gi
+    tmpSizeLimit: 2Gi
+    packageIncludesSizeLimit: 16Mi
   entrasync:
     enabled: true
     schedule: "0 * * * *"
@@ -295,6 +308,9 @@ cronjobs:
       requests:
         cpu: 1
         memory: 2Gi
+    dataSizeLimit: 2Gi
+    tmpSizeLimit: 2Gi
+    packageIncludesSizeLimit: 16Mi
 
 memcached:
   external: true
@@ -314,6 +330,13 @@ redis:
   # Chown existing /data files (written by the old root Redis) to the non-root
   # user before start. Safe to turn off once all environments have migrated.
   fixDataOwnership: true
+  fixDataOwnershipResources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
   podSecurityContext:
     runAsNonRoot: true
     runAsUser: 999
@@ -354,6 +377,8 @@ redis:
       memory: 1Gi
     requests:
       memory: 1Gi
+  dataSizeLimit: 1Gi
+  tmpSizeLimit: 256Mi
   persistence:
     enabled: true
     storageClass: "efs"
@@ -389,6 +414,8 @@ nginx:
       memory: 128Mi
     limits:
       memory: 512Mi
+  cacheSizeLimit: 2Gi
+  tmpSizeLimit: 256Mi
   livenessProbe:
     tcpSocket:
       port: 8080

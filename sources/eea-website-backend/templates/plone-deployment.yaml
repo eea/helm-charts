@@ -115,11 +115,14 @@ spec:
           {{- toYaml .Values.plone.resources | nindent 10 }}
       volumes:
       - name: data
-        emptyDir: {}
+        emptyDir:
+          sizeLimit: {{ .Values.plone.dataSizeLimit | default "2Gi" }}
       - name: tmp
-        emptyDir: {}
+        emptyDir:
+          sizeLimit: {{ .Values.plone.tmpSizeLimit | default "2Gi" }}
       - name: package-includes
-        emptyDir: {}
+        emptyDir:
+          sizeLimit: {{ .Values.plone.packageIncludesSizeLimit | default "16Mi" }}
       {{- with .Values.plone.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

@@ -50,6 +50,10 @@ spec:
               - ALL
             add:
               - CHOWN
+        {{- with .Values.redis.fixDataOwnershipResources }}
+        resources:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
         volumeMounts:
         - name: redis-data
           mountPath: /data
@@ -99,10 +103,12 @@ spec:
         persistentVolumeClaim:
           claimName: {{ .Release.Name }}-pvc-redis
         {{- else }}
-        emptyDir: {}
+        emptyDir:
+          sizeLimit: {{ .Values.redis.dataSizeLimit | default "1Gi" }}
         {{- end }}
       - name: tmp
-        emptyDir: {}
+        emptyDir:
+          sizeLimit: {{ .Values.redis.tmpSizeLimit | default "256Mi" }}
       {{- with .Values.redis.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

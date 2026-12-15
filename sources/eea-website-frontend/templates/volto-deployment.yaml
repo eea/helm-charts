@@ -139,7 +139,8 @@ spec:
       {{- end }}
       volumes:
       - name: tmp
-        emptyDir: {}
+        emptyDir:
+          sizeLimit: {{ .Values.volto.tmpSizeLimit | default "256Mi" }}
       {{- if include "appl.releaseNotesEnabled" . }}
       - name: release-notes
         configMap:

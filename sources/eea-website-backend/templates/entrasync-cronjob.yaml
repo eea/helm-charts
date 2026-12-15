@@ -111,9 +111,12 @@ spec:
               {{- toYaml .Values.cronjobs.entrasync.resources | nindent 14 }}
           volumes:
           - name: data
-            emptyDir: {}
+            emptyDir:
+              sizeLimit: {{ .Values.cronjobs.entrasync.dataSizeLimit | default "2Gi" }}
           - name: tmp
-            emptyDir: {}
+            emptyDir:
+              sizeLimit: {{ .Values.cronjobs.entrasync.tmpSizeLimit | default "2Gi" }}
           - name: package-includes
-            emptyDir: {}
+            emptyDir:
+              sizeLimit: {{ .Values.cronjobs.entrasync.packageIncludesSizeLimit | default "16Mi" }}
 {{- end }}

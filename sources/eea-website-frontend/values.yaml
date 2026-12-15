@@ -25,7 +25,7 @@ nameOverride: ""
 fullnameOverride: ""
 
 serviceAccount:
-  create: false
+  create: true
   annotations: {}
   name: ""
 
@@ -96,6 +96,7 @@ volto:
       memory: 2Gi
     requests:
       memory: 2Gi
+  tmpSizeLimit: 256Mi
   topologySpreadConstraints:
     enabled: true
     maxSkew: 1
@@ -201,6 +202,7 @@ ragFactsCheck:
       memory: 1Gi
     requests:
       memory: 512Mi
+  tmpSizeLimit: 256Mi
   environment:
     LLM_API_BASE: "https://llmgw.eea.europa.eu/v1"
     LLM_API_KEY: ""
@@ -276,6 +278,7 @@ debug:
     capabilities:
       drop:
         - ALL
+  tmpSizeLimit: 256Mi
   serviceType: ClusterIP
   tolerations: []
   storage:
@@ -325,6 +328,8 @@ varnish:
       memory: 3Gi
     requests:
       memory: 3Gi
+  workdirSizeLimit: 512Mi
+  tmpSizeLimit: 256Mi
   nodeSelector: {}
   tolerations: []
   affinity: {}
@@ -381,6 +386,8 @@ nginx:
       memory: 128Mi
     limits:
       memory: 512Mi
+  cacheSizeLimit: 512Mi
+  tmpSizeLimit: 256Mi
   livenessProbe:
     tcpSocket:
       port: 8080

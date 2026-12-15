@@ -90,7 +90,8 @@ spec:
           {{- toYaml .Values.ragFactsCheck.resources | nindent 10 }}
       volumes:
       - name: tmp
-        emptyDir: {}
+        emptyDir:
+          sizeLimit: {{ .Values.ragFactsCheck.tmpSizeLimit | default "256Mi" }}
       {{- with .Values.ragFactsCheck.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
