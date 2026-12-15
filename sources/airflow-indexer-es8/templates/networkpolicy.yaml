@@ -51,8 +51,8 @@ spec:
     - port: 6379
       protocol: TCP
 {{- end }}
-{{- if has $component (list "airflow-worker" "flower") }}
-  # rabbitmq (celery broker)
+{{- if has $component (list "airflow-worker" "flower" "logstash") }}
+  # rabbitmq (celery broker; logstash search_queue consumer)
   - to:
     - namespaceSelector:
         matchLabels:
