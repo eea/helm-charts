@@ -10,6 +10,9 @@ This chart deployes the COPERNICUS IN-SITU COMPONENT frontend app
 
 ## Releases
 
+### Version 2.48.1 - 15 December 2026
+- Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`fd25c23de`](https://github.com/eea/helm-charts/commit/fd25c23decbfd58ea77ed0800b19c42c114ccb87)]
+
 ### Version 2.48.0 - 14 December 2026
 - chore(insitu-frontend): harden pods (non-root, read-only root, no SA token), move Sentry secrets to a Secret (optional existingSecret), non-root Varnish with chart VCL, Ingress security headers, hide internal headers, block *.map, drop unused ajax.googleapis.com, code.jquery.com, fonts.googleapis.com and fonts.gstatic.com from the default CSP, opt-in NetworkPolicy; requires eeacms/insitu-frontend:2.48.2
 
