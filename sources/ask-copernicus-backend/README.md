@@ -1,5 +1,8 @@
 ## Releases
 
+### Version 1.57.1 - 15 December 2026
+- Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`4ceb1d2e7`](https://github.com/eea/helm-charts/commit/4ceb1d2e77c195c2cc03b9d65e7cdb00a6b25420)]
+
 ### Version 1.57.0 - 18 November 2026
 - Automated release of [eeacms/clms-backend:6.1.6-2](https://github.com/eea/clms-backend/releases) [EEA Jenkins - [`52c3ca0b4`](https://github.com/eea/helm-charts/commit/52c3ca0b4633fb156b6de8eeee02281e238083d7)]
 
