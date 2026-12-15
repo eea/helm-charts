@@ -36,16 +36,18 @@ spec:
       - name: eea-crawler-config
         image: "{{ .Values.eeaCrawlerConfig.image.repository }}:{{ .Values.eeaCrawlerConfig.image.tag }}"
         imagePullPolicy: {{ .Values.eeaCrawlerConfig.image.pullPolicy }}
+        # Code is baked into the image at /custom_config (ADD . /custom_config);
+        # copy it onto the PVC. No git, no egress required.
+        command:
+        - sh
+        - -c
+        - cp -a /custom_config/. /custom_config-pvc/ && chown -R 50000:50000 /custom_config-pvc
         env:
-        - name: DEV_ENV
-          value: "{{ .Values.eeaCrawlerConfig.env.DEV_ENV }}"
         - name: TZ
           value: "{{ .Values.eeaCrawlerConfig.env.TZ }}"
-        - name: github_repo
-          value: "{{ .Values.eeaCrawlerConfig.env.github_repo }}"
         volumeMounts:
         - name: custom-config
-          mountPath: /custom_config
+          mountPath: /custom_config-pvc
         resources:
           limits:
             memory: "{{ .Values.eeaCrawlerConfig.resources.limits.memory }}"
