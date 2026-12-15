@@ -8,6 +8,9 @@ Using [eeacms/eea-query-intent](https://hub.docker.com/repository/docker/eeacms/
 
 ## Releases
 
+### Version 0.1.0 - 15 December 2026
+- chore(eea-query-intent): harden pod security and scope NetworkPolicy (#43) [Alin Voinea - [`08b60401c`](https://github.com/eea/helm-charts/commit/08b60401ce5b264b77fd96e351e582d9a09e529b)]
+
 ### Version 0.0.13 - 29 October 2026
 - Fix default securityEnabled [valentinab25 - [`1ec70b194`](https://github.com/eea/helm-charts/commit/1ec70b1947b52e3cc8dfb009cf5039bc4b793be0)]
 
