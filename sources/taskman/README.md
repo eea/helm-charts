@@ -601,6 +601,9 @@ Notes:
 
 ## Releases
 
+### Version 0.52.0 - 15 December 2026
+- Automated release of [eeacms/redmine:6.1.7-1.6](https://github.com/eea/eea.docker.redmine/releases) [EEA Jenkins - [`c1480646e`](https://github.com/eea/helm-charts/commit/c1480646ebea0772ecdd1e0cd9595353b3eb521a)]
+
 ### Version 0.51.26 - 15 December 2026
 - redmine default image 6.1.7-1.3 -> 6.1.7-1.5 (ci-runtime frozen-mode build fix, ADR ci-runtime-bundler-lock); appVersion 6.1.7-1.2 -> 6.1.7-1.5; runtime-verified on 02pre rev 239 [Silviu Panaite - [`a034b88d1`](https://github.com/eea/helm-charts/commit/a034b88d1935d5bcaf888261f1189aa7beaf5832)]
 
