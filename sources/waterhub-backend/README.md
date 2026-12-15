@@ -6,6 +6,9 @@ Deploy in the same namespace as `plone-postgres`, `waterhub-backend` and `waterh
 
 ## Releases
 
+### Version 0.2.2 - 15 December 2026
+- Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`b0dcffce2`](https://github.com/eea/helm-charts/commit/b0dcffce2ca1516e93866a56147f12a9f09f3282)]
+
 ### Version 0.2.1 - 19 November 2026
 - Keep credentials out of the pod spec: chart-managed Secret from values, existingSecret overrides it [Mihai Dobrescu - [`7f59df36f`](https://github.com/eea/helm-charts/commit/7f59df36f9be50f77a29ebd00efca7683cc34e0c)]
 
