@@ -10,6 +10,9 @@ This chart deployes the BISE backend app
 
 ## Releases
 
+### Version 1.91.1 - 15 December 2026
+- improve bise-backend: per-workload NetworkPolicies, Varnish header fixes, postfix bump [Claudia Ifrim - [`215c040cc`](https://github.com/eea/helm-charts/commit/215c040cca01eda97c62cfd8881e5542f67a6f43)]
+
 ### Version 1.91.0 - 15 December 2026
 - Automated release of [eeacms/bise-backend:6.1.7-1](https://github.com/eea/bise-backend/releases) [EEA Jenkins - [`b849d7a37`](https://github.com/eea/helm-charts/commit/b849d7a37f72eafb0debb34e55f67aa7ae3d6ab1)]
 
