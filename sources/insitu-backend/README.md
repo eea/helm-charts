@@ -10,6 +10,9 @@ This chart deployes the COPERNICUS IN-SITU COMPONENT website backend app
 
 ## Releases
 
+### Version 6.77.0 - 15 December 2026
+- Automated release of [eeacms/insitu-backend:6.1.6-4](https://github.com/eea/insitu-backend/releases) [EEA Jenkins - [`8367924a7`](https://github.com/eea/helm-charts/commit/8367924a7af88a3b416b585e261dcd0c0051e063)]
+
 ### Version 6.76.1 - 15 December 2026
 - Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`fb1093844`](https://github.com/eea/helm-charts/commit/fb109384451ca58b2d0ead97b8d3bffde06ca855)]
 
