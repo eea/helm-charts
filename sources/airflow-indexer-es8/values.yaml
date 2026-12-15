@@ -364,18 +364,17 @@ postgres:
       persistentVolumeClaim:
         claimName: postgresdata-es8
 eeaCrawlerConfig:
-  # pre-install/pre-upgrade hook that wipes the config PVC and re-clones the
-  # crawler repo from github.com. Disable on clusters without github egress
-  # (e.g. 01prod), where the config PVC is maintained manually.
+  # pre-install/pre-upgrade hook that wipes the config PVC and copies the crawler
+  # code baked into the eeacms/eea-crawler image (/custom_config) onto the PVC.
+  # No git, no github egress needed. To update the DAG code, build a new
+  # eeacms/eea-crawler image and bump image.tag, then helm upgrade.
   enabled: true
   image:
     repository: eeacms/eea-crawler
     pullPolicy: IfNotPresent
-    tag: 0.0.6
+    tag: 0.0.7
   env:
-    DEV_ENV: 'true'
     TZ: Europe/Copenhagen
-    github_repo: https://github.com/eea/eea-crawler
   resources:
     limits:
       memory: 512Mi
