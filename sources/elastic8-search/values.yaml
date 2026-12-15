@@ -124,6 +124,12 @@ environment:
     TELEMETRY_ENABLED: "false"
     TZ: Europe/Copenhagen
 
+# NetworkPolicy (0.3.1+): namespace of the ingress controller. It is the only
+# gateway allowed through the ES 9200 ingress rules for
+# outside/cross-namespace traffic (RKE2 built-in ingress-nginx default).
+netpol:
+  ingressNamespace: ingress-nginx
+
 ingresses:
   - name: elasticsearch
     enabled: true
