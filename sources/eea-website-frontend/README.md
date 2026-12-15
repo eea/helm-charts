@@ -36,6 +36,9 @@ ask for the password again for these paths.
 
 ## Releases
 
+### Version 3.46.2 - 15 December 2026
+- Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`88651e4b8`](https://github.com/eea/helm-charts/commit/88651e4b86ab1e4f9727ce70b269f50edaaecfc0)]
+
 ### Version 3.46.1 - 12 December 2026
 - Automated release of nginx:1.31.11 [EEA Jenkins - [`4f14dd542`](https://github.com/eea/helm-charts/commit/4f14dd5424b7ad5b3e95b9c7ac4962e384acb177)]
 
