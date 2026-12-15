@@ -10,6 +10,9 @@ This chart deployes the COPERNICUS IN-SITU COMPONENT website backend app
 
 ## Releases
 
+### Version 6.76.1 - 15 December 2026
+- Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`fb1093844`](https://github.com/eea/helm-charts/commit/fb109384451ca58b2d0ead97b8d3bffde06ca855)]
+
 ### Version 6.76.0 - 14 December 2026
 - chore(insitu-backend): harden pods (non-root, read-only root, no SA token), move credentials to a Secret (optional existingSecret), non-root Varnish with chart VCL, Ingress security headers, opt-in NetworkPolicy and /admin whitelist, /admin basic auth always on (fail closed), block anonymous @email-send and @email-notification, postfix 3.3.2, harden cis2import cron (calls Plone inside the cluster, token in the POST body, not in the URL), fix HPA target
 
