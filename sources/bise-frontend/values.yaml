@@ -23,15 +23,157 @@ serviceAccount:
 
 timezone: Europe/Copenhagen
 
+# Incoming-access allow-list, one NetworkPolicy per workload. Ported from
+# cca-backend/cca-frontend's production-measured pattern (2026-12-11):
+# without a policy, any pod in the cluster can open frontend-volto:3000 or
+# frontend-varnish:3000 directly and bypass every rule varnish/the ingress
+# controller enforces. See templates/ingress-networkpolicy.yaml for how
+# denyAll/allow/from are interpreted.
 networkPolicy:
   enabled: false
-  ingressPeers: []
-  backendVarnishPort: 8080
-  externalPorts:
-    - 80
-    - 443
-    - 9200
-  additionalEgress: []
+  # The one piece every cluster must supply for itself: how to recognise the
+  # ingress controller's own traffic. A namespaceSelector on kube-system
+  # works when the controller is not hostNetwork, i.e. its source address at
+  # varnish/species-gatekeeper is an ordinary pod IP - verify with a scratch
+  # pod in this namespace before relying on it, and re-verify on any other
+  # cluster. A wrong selector here makes the public site unreachable, and
+  # species-gatekeeper's auth-url subrequest is on this same path.
+  ingressController: {}
+  #   namespaceSelector:
+  #     matchLabels:
+  #       kubernetes.io/metadata.name: kube-system
+  # Shorthand for the common case: the namespace the ingress controller runs
+  # in (kube-system on RKE2). Used only when ingressController is empty, and
+  # expands to a namespaceSelector on kubernetes.io/metadata.name.
+  ingressControllerNamespace: kube-system
+  # Every component is on, so networkPolicy.enabled is the one switch. Turn a
+  # single component off here to exempt it.
+  ingress:
+    varnish:
+      enabled: true
+      ports:
+        - protocol: TCP
+          port: 3000
+      from:
+        - ingressController: true
+    volto:
+      enabled: true
+      ports:
+        - protocol: TCP
+          port: 3000
+      allow:
+        - varnish
+    debug:
+      enabled: true
+      denyAll: true
+    species-gatekeeper:
+      enabled: true
+      ports:
+        # Anchored here (first use) and aliased from egress.services and
+        # speciesFilter.port below, so there is exactly one literal value.
+        - protocol: TCP
+          port: &speciesGatekeeperPort 8080
+      from:
+        - ingressController: true
+      note: "nginx calls this directly via auth-url (a subrequest), not through volto/varnish"
+
+# Outgoing-access allow-list, one NetworkPolicy per workload. Off by default,
+# deliberately: selecting a pod for any egress rule makes every other
+# destination denied for that pod, and a denied connection hangs until it
+# times out rather than erroring cleanly. Volto is the risky one here - it is
+# server-side-rendered and reaches out to Matomo, Sentry, ONYX and the Plone
+# API during render, none of which are audited yet. Measure real
+# destinations from a scratch pod before enabling.
+egress:
+  enabled: false
+  dns:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+  # In-cluster targets, referenced by name from the components below.
+  #   link: <key>        scopes the peer to the namespace part of
+  #                      links.<key> (SERVICE.NAMESPACE).
+  #   sameRelease: true  adds this release's app.kubernetes.io/instance, so
+  #                      the peer keeps matching whatever the release is named.
+  services:
+    volto:
+      sameRelease: true
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: bise-frontend
+          component: volto
+      ports:
+        - port: 3000
+    species-gatekeeper:
+      sameRelease: true
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: bise-frontend
+          component: species-gatekeeper
+      ports:
+        # Aliases the anchor defined on networkPolicy.ingress.species-gatekeeper
+        # .ports above; speciesFilter.port below aliases the same anchor - one
+        # literal, so the three can't drift out of sync with each other.
+        - port: *speciesGatekeeperPort
+    backend-varnish:
+      # links.backend is SERVICE.NAMESPACE, so the backend chart may be
+      # released into a different namespace than this one - the peer is
+      # scoped to the namespace named there.
+      link: backend
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: bise-backend
+          component: varnish
+      ports:
+        - port: 8080
+    backend-plone:
+      # For the debug component below only - straight to the app server,
+      # bypassing backend's own varnish, same as bise-backend's own debug
+      # goes straight to plone/frontend-volto instead of through varnish.
+      link: backend
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: bise-backend
+          component: plone
+      ports:
+        - port: 8080
+  external:
+    https:
+      cidr: 0.0.0.0/0
+      except:
+        - 169.254.169.254/32
+      ports:
+        - { protocol: TCP, port: 80 }
+        - { protocol: TCP, port: 443 }
+        - { protocol: TCP, port: 9200 }
+  # varnish is on because everything it needs is listed, so egress.enabled
+  # alone restricts it. volto, debug and species-gatekeeper stay off until
+  # their external destinations are measured - they still point at the
+  # wide-open entry above.
+  components:
+    varnish:
+      enabled: true
+      services: [volto]
+      external: []
+    volto:
+      enabled: false
+      services: [backend-varnish, species-gatekeeper]
+      external: [https]
+      note: "https is wide-open on purpose: Volto's SSR calls to Matomo/Sentry/ONYX/ES aren't audited yet"
+    debug:
+      enabled: false
+      # Straight to volto/backend-plone, not through either chart's varnish -
+      # debug is for inspecting the app servers themselves.
+      services: [volto, backend-plone]
+      external: [https]
+    species-gatekeeper:
+      enabled: false
+      services: []
+      external: [https]
+      note: "needs DISCODATA_URL reachability; tighten once that endpoint's address is confirmed stable"
 
 ingress:
   certificate: dev-biodiversity-tls
@@ -48,6 +190,7 @@ ingress:
       more_set_headers
         'Strict-Transport-Security: max-age=31536000; includeSubDomains; preload'
         'X-Content-Type-Options: nosniff'
+        'X-Frame-Options: SAMEORIGIN'
         'Referrer-Policy: strict-origin-when-cross-origin'
         'Permissions-Policy: accelerometer=(), autoplay=(), camera=(), encrypted-media=(), fullscreen=(self), geolocation=(self), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), usb=()';
     nginx.ingress.kubernetes.io/proxy-body-size: 1024m
@@ -56,7 +199,9 @@ ingress:
 
 speciesFilter:
   enabled: true
-  port: 8080
+  # Aliased to the one literal in networkPolicy.ingress.species-gatekeeper.ports
+  # above, so the NetworkPolicy and the actual listening port can't drift.
+  port: *speciesGatekeeperPort
   discodataUrl: "https://discodata.eea.europa.eu/sql"
   refreshIntervalSeconds: 21600
   # Each filter routes `path` (ingress Prefix) through the gatekeeper; requests
