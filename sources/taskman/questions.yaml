@@ -399,6 +399,16 @@ questions:
     type: "string"
     required: true
     group: "Redmine configuration"
+  - variable: "redmine.environment.ENTRA_ID_EXCLUSIVE"
+    label: "Entra ID: exclusive mode"
+    description: "Set to true to disable password authentication. API keys remain available."
+    default: "false"
+    type: "enum"
+    options:
+      - "true"
+      - "false"
+    required: true
+    group: "Redmine configuration"
 
   - variable: "mysql.environment.MYSQL_DATABASE"
     label: "Redmine database name"

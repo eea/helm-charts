@@ -39,6 +39,10 @@ Use the settings below together when scaling Redmine web pods.
 
 ### Taskman stack variables
 
+Set `redmine.environment.ENTRA_ID_EXCLUSIVE` to the string `"true"` to disable
+password authentication when using the Entra ID plugin. It defaults to `"false"`.
+API keys continue to work. Restart the Redmine pod after changing this value.
+
 1. RESTART_CRON - Crontab schedule (for example 0 2 * * *) to stop redmine container, will be started by Rancher ( not recreated), not mandatory
 1. INCOMING_MAIL_API_KEY - Incoming mail API key: Administration -> Settings -> Incoming email - API key
 1. REDMINE_SMTP_HOST - Default SMTP host for outgoing email ( default postfix )
