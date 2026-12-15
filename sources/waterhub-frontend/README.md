@@ -6,6 +6,9 @@ Deploy in the same namespace as `plone-postgres`, `waterhub-backend` and `waterh
 
 ## Releases
 
+### Version 0.3.1 - 15 December 2026
+- Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`624387d58`](https://github.com/eea/helm-charts/commit/624387d58769d8a069267a97f935073d09c3bdbd)]
+
 ### Version 0.3.0 - 20 November 2026
 - Automated release of [eeacms/waterhub-frontend:1.1.0](https://github.com/eea/waterhub-frontend/releases) [EEA Jenkins - [`c861f8204`](https://github.com/eea/helm-charts/commit/c861f8204c159d6ebb9e22b77293829a82b709fd)]
 

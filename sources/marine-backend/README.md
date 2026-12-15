@@ -2,6 +2,9 @@
 
 ## Releases
 
+### Version 1.112.1 - 15 December 2026
+- Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`3e22817b1`](https://github.com/eea/helm-charts/commit/3e22817b1c6c9ee69758ec489062f222ca64b11f)]
+
 ### Version 1.112.0 - 10 December 2026
 - release marine-backend 6.1.6-4.beta.01 [laszlocseh - [`7d5ee8bb0`](https://github.com/eea/helm-charts/commit/7d5ee8bb08ab80f8a2e5bd7776a0c5e86b44ad31)]
 
