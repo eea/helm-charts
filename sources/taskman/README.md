@@ -601,6 +601,9 @@ Notes:
 
 ## Releases
 
+### Version 0.51.26 - 15 December 2026
+- redmine default image 6.1.7-1.3 -> 6.1.7-1.5 (ci-runtime frozen-mode build fix, ADR ci-runtime-bundler-lock); appVersion 6.1.7-1.2 -> 6.1.7-1.5; runtime-verified on 02pre rev 239 [Silviu Panaite - [`a034b88d1`](https://github.com/eea/helm-charts/commit/a034b88d1935d5bcaf888261f1189aa7beaf5832)]
+
 ### Version 0.51.25 - 14 December 2026
 - fix: drawio ingress gate - 'default true' turned an explicit enabled:false into true (default treats false as empty); use the plain value (chart default is true) [Silviu Panaite - [`3d3a44eca`](https://github.com/eea/helm-charts/commit/3d3a44ecae479e3eeae1d377c657fe00ab5fb23f)]
 
