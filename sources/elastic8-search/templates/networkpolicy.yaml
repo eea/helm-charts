@@ -2,9 +2,11 @@
 Scoped NetworkPolicies for the elasticsearch workloads (Pod Security strict [8]):
 DNS is scoped to kube-system; every other rule has an explicit destination.
 - transport 9300 is only allowed between es-master and es-data
-- http 9200: only the known in-cluster clients may reach ES. The client
-  selectors reference labels from other charts (nlp-service,
-  airflow-indexer-es8); if those charts rename pod labels, update here.
+- http 9200: only the known in-cluster clients may reach ES, plus the
+  ingress controller (netpol.ingressNamespace), the only gateway for
+  outside/cross-namespace traffic. The client selectors reference labels
+  from other charts (nlp-service, airflow-indexer-es8); if those charts
+  rename pod labels, update here.
 - kibana and cluster-health get egress scoping only; their ingress is not
   scoped (external traffic arrives via the ingress controller)
 - NFS egress (nfs-rancher PVCs) needs no carve-out on this cluster: the
@@ -88,8 +90,13 @@ spec:
       protocol: UDP
   {{- if has $component (list "es-master" "es-data") }}
   ingress:
-  # http: known in-cluster clients only
+  # http: the ingress controller (only gateway for outside/cross-namespace
+  # traffic; namespace-scoped, no pod label, so it cannot drift) and the
+  # known in-cluster clients
   - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $.Values.netpol.ingressNamespace }}
     - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: {{ $ns }}
