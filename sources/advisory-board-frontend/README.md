@@ -11,6 +11,9 @@ This chart deployes the Climate Advisory Board frontend app
 
 ## Releases
 
+### Version 1.24.0 - 16 December 2026
+- Security: return 404 for the local login and account pages (fallback_login, register, passwordreset, change-password), like eea-website
+
 ### Version 1.23.1 - 15 December 2026
 - Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`4e184d113`](https://github.com/eea/helm-charts/commit/4e184d11348317ecf024874c741bb01c272435e4)]
 
