@@ -9,6 +9,29 @@ metadata:
     nginx.ingress.kubernetes.io/configuration-snippet: |
 {{ include "appl.blockSnippet" . | indent 6 }}
 {{ include "appl.securityHeadersSnippet" . | indent 6 }}
+{{- if .Values.ingress.blockLocalLogin }}
+
+      # Local (password) accounts: refuse POST to @login, @users,
+      # reset-password and the classic login forms reached through ++api++;
+      # GET @login stays open for the Entra login button.
+      set $block_local_login "";
+      if ($request_method = POST) {
+        set $block_local_login "P";
+      }
+      if ($uri ~* "/@login$") {
+        set $block_local_login "${block_local_login}L";
+      }
+      if ($uri ~* "/@users(/.*/reset-password)?$") {
+        set $block_local_login "${block_local_login}L";
+      }
+      if ($uri ~* "/(@@)?(login|login_form|failsafe_login)$") {
+        set $block_local_login "${block_local_login}L";
+      }
+      if ($block_local_login = "PL") {
+        return 403;
+      }
+{{- end }}
+
       rewrite ^/(\+\+api\+\+)(.*)$ /VirtualHostBase/https/{{ .Values.plone.hostname }}:443/{{ .Values.plone.site }}/$1/VirtualHostRoot$2 break;
     nginx.ingress.kubernetes.io/use-regex: "true"
     nginx.ingress.kubernetes.io/proxy-body-size: 100m

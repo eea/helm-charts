@@ -241,6 +241,14 @@ ingress:
   # any depth, e.g. /portal_modifier/... and /folder/page/portal_modifier/...
   blockedPaths:
     - portal_modifier
+  # Refuse password login on the public site: POST to @login, @users
+  # (registration), reset-password and the classic login forms through
+  # ++api++. GET @login stays open (Volto reads the Entra login button from
+  # it). Local accounts have no 2FA; users log in with Entra ID only.
+  blockLocalLogin: true
+  # Optional comma-separated CIDRs allowed to reach /admin (e.g. the EEA
+  # VPN). Empty means no restriction.
+  adminWhitelistSourceRange: ""
 
 plone:
   serviceType: ClusterIP

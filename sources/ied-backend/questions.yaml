@@ -35,6 +35,20 @@ questions:
     type: "string"
     group: "General"
 
+  - variable: "ingress.adminWhitelistSourceRange"
+    label: "Allowed CIDRs for /admin"
+    description: "Optional comma-separated CIDRs (e.g. the EEA VPN) allowed to reach /admin; everyone else gets 403. Leave empty for no restriction."
+    type: "string"
+    default: ""
+    group: "General"
+
+  - variable: "ingress.blockLocalLogin"
+    label: "Block local (password) login"
+    description: "Refuse password login, registration and password reset on the public site; users log in with Entra ID only"
+    type: "boolean"
+    default: true
+    group: "General"
+
   - variable: "networkPolicy.enabled"
     label: "Restrict incoming access to these workloads"
     description: "Creates one NetworkPolicy per component: varnish accepts only the ingress controller, the ied-frontend Volto pods and debug; plone accepts only varnish plus debug; debug/entrasync/zodbpack accept nothing inbound. Needs the ingress controller namespace below - a wrong value there makes the public site unreachable, so verify it for this cluster first."
