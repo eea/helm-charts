@@ -14,7 +14,8 @@ LDAP Service Chart for BDR
 The database section of the configuration (with `rootpw` and the syncrepl credentials) is rendered into the `<release>-db` Secret; the rest is in the `<release>-conf` ConfigMap. Both reach slapd as env vars read at start, and checksum annotations roll the pod when they change.
 
 Network Policy:
-- `networkPolicy.enabled` - Enable network policy. Defaults to false. Ingress on 389/636 only from `networkPolicy.allowedComponents`; egress to DNS (any pod of kube-system) and, with `networkPolicy.ldapsEgress` (default), LDAPS (636) everywhere, for the sync from `syncURL`.
+- `networkPolicy.enabled` - Enable network policy. Defaults to false. Ingress on 389/636 only from `networkPolicy.allowedComponents`; egress to DNS (any pod of kube-system, or `global.clusterDnsPodSelector`) and, with `networkPolicy.ldapsEgress` (default), LDAPS (636) everywhere, for the sync from `syncURL`.
+- `global.clusterDnsPodSelector` - Pod selector narrowing the DNS egress rule from any pod of kube-system to the DNS pods (ex: `{matchExpressions: [{key: k8s-app, operator: In, values: [kube-dns, coredns]}]}`), read from the parent chart's global values. Defaults to empty (any pod of kube-system). Set it only where it was checked on the cluster: a selector that matches no pod blocks name resolution.
 - `networkPolicy.ldapsEgress` - LDAPS (636) to anywhere, for the sync from `syncURL`. Defaults to true; set it to false when the parent chart allows the upstream server's exact address itself.
 - `networkPolicy.allowedComponents` - Components (`app.kubernetes.io/component`) of the pods of the same release allowed in on 389/636. Defaults to [] (no one): the parent chart sets it.
 - `networkPolicy.additionalIngress` - Additional ingress rules to be added to the default ones. Defaults to [].
