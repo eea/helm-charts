@@ -36,6 +36,9 @@ ask for the password again for these paths.
 
 ## Releases
 
+### Version 3.46.3 - 16 December 2026
+- Add epanet.eea.europa.eu host to the production ingress, redirected by the redirect-for-epanet action (like datahub) [nileshgulia1 - [`ffda4b30f`](https://github.com/eea/helm-charts/commit/ffda4b30fe690882bb4c452f5e0fa772df35a6b4)]
+
 ### Version 3.46.2 - 15 December 2026
 - Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`88651e4b8`](https://github.com/eea/helm-charts/commit/88651e4b86ab1e4f9727ce70b269f50edaaecfc0)]
 
