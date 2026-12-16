@@ -2,6 +2,9 @@
 
 ## Releases
 
+### Version 1.118.0 - 16 December 2026
+- release marine-backend [laszlocseh - [`9fbed9a0c`](https://github.com/eea/helm-charts/commit/9fbed9a0c0807198fa7f1cea4101f435a4ec5fe8)]
+
 ### Version 1.117.0 - 16 December 2026
 - improve marine-backend: harden pods, Secrets, per-workload NetworkPolicies, Varnish VCL, VPN-only /admin
 
