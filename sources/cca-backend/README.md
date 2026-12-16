@@ -10,6 +10,9 @@ and the broken-links cron job.
 Sensitive values are intentionally left empty in `values.yaml`.
 ## Releases
 
+### Version 0.24.0 - 16 December 2026
+- Automated release of [eeacms/eea.docker.plone-climateadapt:v11.0.104-plone6.1](https://github.com/eea/eea.docker.plone-climateadapt/releases) [EEA Jenkins - [`e559d5366`](https://github.com/eea/helm-charts/commit/e559d5366872e711c61c64fb876494a527075283)]
+
 ### Version 0.23.0 - 11 December 2026
 - restrict converter ingress to plone and plone-translate. measured from a scratch pod, converter:8000 was open to any pod in the cluster. the only callers are the two workloads that run the add-on: CONVERTER_URL is unset in production so both fall back to the code default http://converter:8000 in eea/climateadapt/translation/core.py, and plone-translate runs the same image as plone. there is no ingress rule for converter and the async worker does not use it. adds an allow shorthand that expands to this release selector labels plus the component, because writing the podSelector by hand hardcodes app.kubernetes.io/instance and stops matching if the release is renamed - a silently non-matching allow-list denies the caller rather than failing [Tiberiu Ichim - [`3c734d4bb`](https://github.com/eea/helm-charts/commit/3c734d4bb5ffae5aa11ee9e0f1cb100b72082734)]
 
