@@ -1,5 +1,8 @@
 # Releases
 
+### Version 1.1.0 - 16 December 2026
+- Automated release of [eeacms/jenkins-master:2.595](https://github.com/eea/eea.docker.jenkins.master/releases) [EEA Jenkins - [`a7ccb85cc`](https://github.com/eea/helm-charts/commit/a7ccb85cc14aedc1a013095cb63136828335f237)]
+
 ### Version 1.0.0 - 16 December 2026
 - Use postfix chart, add more netsecpol on incoming ports [valentinab25 - [`6a2e95d74`](https://github.com/eea/helm-charts/commit/6a2e95d74bc1db937cafde9ed4cca39abe43db99)]
 
