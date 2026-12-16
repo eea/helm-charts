@@ -15,6 +15,7 @@ metadata:
 {{ include "appl.blockSnippet" . | indent 6 }}
     nginx.ingress.kubernetes.io/configuration-snippet: |
 {{ include "appl.blockSnippet" . | indent 6 }}
+{{ include "appl.securityHeadersSnippet" . | indent 6 }}
   {{- with .Values.ingress.annotations }}
     {{- toYaml . | nindent 4 }}
   {{- end }}
