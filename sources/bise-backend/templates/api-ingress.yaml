@@ -1,10 +1,10 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: ied-api
+  name: bise-api
   labels:
     {{- include "appl.labels" . | nindent 4 }}
-    component: ied-api
+    component: bise-api
   annotations:
     nginx.ingress.kubernetes.io/configuration-snippet: |
 {{ include "appl.blockSnippet" . | indent 6 }}

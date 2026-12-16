@@ -3,10 +3,10 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: ied-google-admin
+  name: bise-google-admin
   labels:
     {{- include "appl.labels" . | nindent 4 }}
-    component: ied-google-admin
+    component: bise-google-admin
   annotations:
     nginx.ingress.kubernetes.io/configuration-snippet: |
 {{ include "appl.blockSnippet" . | indent 6 }}

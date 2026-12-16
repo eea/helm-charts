@@ -240,6 +240,19 @@ ingress:
   # any depth, e.g. /portal_modifier/... and /folder/page/portal_modifier/...
   blockedPaths:
     - portal_modifier
+  # -------------------------------------------------------------------------
+  # VPN-only access to /admin (the Plone ZMI, see templates/admin-ingress.yaml).
+  # Off by default: until sourceRanges is set for a cluster, enabling this
+  # closes /admin entirely rather than leaving it open, because the render
+  # FAILS when enabled is true and sourceRanges is empty. No Basic Auth here
+  # on purpose - VPN membership is the only control asked for.
+  # Do not copy a CIDR list unchanged from another chart: it must not include
+  # this cluster's own node/LB network (e.g. 10.50.0.0/16), or the allow-list
+  # becomes a no-op that lets the whole internet in while looking restricted.
+  # -------------------------------------------------------------------------
+  admin:
+    enabled: false
+    sourceRanges: []
 
 plone:
   serviceType: ClusterIP
