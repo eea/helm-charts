@@ -17,7 +17,8 @@ BDR Apache Chart for BDR
 The vhost is passed as an env var and read only at start; a checksum annotation rolls the pods when it changes.
 
 Network Policy:
-- `networkPolicy.enabled` - Enable network policy. Defaults to false. Ingress on 80 only from `networkPolicy.ingressFrom`; egress to DNS (any pod of kube-system), Zope, the registries and, with `networkPolicy.httpsEgress` (default), HTTPS outside `networkPolicy.clusterCidrs`.
+- `networkPolicy.enabled` - Enable network policy. Defaults to false. Ingress on 80 only from `networkPolicy.ingressFrom`; egress to DNS (any pod of kube-system, or `global.clusterDnsPodSelector`), Zope, the registries and, with `networkPolicy.httpsEgress` (default), HTTPS outside `networkPolicy.clusterCidrs`.
+- `global.clusterDnsPodSelector` - Pod selector narrowing the DNS egress rule from any pod of kube-system to the DNS pods (ex: `{matchExpressions: [{key: k8s-app, operator: In, values: [kube-dns, coredns]}]}`), read from the parent chart's global values. Defaults to empty (any pod of kube-system). Set it only where it was checked on the cluster: a selector that matches no pod blocks name resolution.
 - `networkPolicy.ingressFrom` - Peers allowed in on port 80: the ingress controllers and Gateway API implementations (NetworkPolicy peers, ex: a namespaceSelector for their namespace). Defaults to [] (no one): the parent chart sets it.
 - `networkPolicy.httpsEgress` - HTTPS (443) to anywhere outside `networkPolicy.clusterCidrs`. Defaults to true; set it to false when the parent chart allows the exact destinations itself.
 - `networkPolicy.clusterCidrs` - Address ranges excluded from the HTTPS egress rule and from every `0.0.0.0/0` ipBlock in `additionalEgress`: the cluster's pod and service networks and link-local addresses. Defaults to 10.42.0.0/16, 10.43.0.0/16, 169.254.0.0/16 (RKE2). `global.clusterCidrs`, when the parent chart sets it, takes precedence.

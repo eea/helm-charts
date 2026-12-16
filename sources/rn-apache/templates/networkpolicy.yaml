@@ -36,12 +36,17 @@ spec:
     {{- toYaml . | nindent 4 }}
     {{- end }}
   egress:
-    # Allow DNS resolution, to any pod of kube-system: the labels of the DNS
-    # pods differ between distributions (k8s-app: kube-dns, coredns, ...)
+    # Allow DNS resolution, to any pod of kube-system (the labels of the DNS
+    # pods differ between distributions), or to the pods matching
+    # global.clusterDnsPodSelector
     - to:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: kube-system
+          {{- with (.Values.global).clusterDnsPodSelector }}
+          podSelector:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
       ports:
         - protocol: UDP
           port: 53
