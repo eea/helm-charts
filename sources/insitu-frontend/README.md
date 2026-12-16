@@ -10,6 +10,9 @@ This chart deployes the COPERNICUS IN-SITU COMPONENT frontend app
 
 ## Releases
 
+### Version 2.49.0 - 16 December 2026
+- Security: return 404 for the local login and account pages (fallback_login, register, passwordreset, change-password), like eea-website
+
 ### Version 2.48.1 - 15 December 2026
 - Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`fd25c23de`](https://github.com/eea/helm-charts/commit/fd25c23decbfd58ea77ed0800b19c42c114ccb87)]
 
