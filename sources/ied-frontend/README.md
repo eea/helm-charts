@@ -10,6 +10,9 @@ This chart deployes the European Industrial Emissions Portal frontend app
 
 ## Releases
 
+### Version 1.49.0 - 16 December 2026
+- Security hardening (same as BISE): non-root read-only pods, credentials in a Secret, opt-in NetworkPolicies, dedicated ServiceAccounts, emptyDir sizeLimits [Dobricean Ioan Dorian - [`54ea01c`](https://github.com/eea/helm-charts/commit/54ea01c7c6d35a0cd95a36924b676371b65b6212)]
+
 ### Version 1.48.1 - 15 December 2026
 - Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`e1d14ef9f`](https://github.com/eea/helm-charts/commit/e1d14ef9f8286aab9a6d022e38a6b39d813079a6)]
 
