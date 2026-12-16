@@ -10,6 +10,9 @@ This chart deployes the BISE backend app
 
 ## Releases
 
+### Version 1.92.2 - 16 December 2026
+- Automated release of [eeacms/bise-backend:6.1.7-3.beta-1](https://github.com/eea/bise-backend/releases) [EEA Jenkins - [`3105b013d`](https://github.com/eea/helm-charts/commit/3105b013d935c472af9128fad7ab1e3a20719d37)]
+
 ### Version 1.92.1 - 16 December 2026
 - improve bise-backend: restrict /admin to VPN, rename ied- resources to bise- [Claudia Ifrim - [`b703e59e4`](https://github.com/eea/helm-charts/commit/b703e59e41589d9c8825f455e590b6b4bb4a2b69)]
 
