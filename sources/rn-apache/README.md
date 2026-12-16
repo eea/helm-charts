@@ -29,6 +29,9 @@ Network Policy:
 
 ## Releases
 
+### Version 0.4.2 - 16 December 2026
+- Added securityHeaders true/false, default true [Olimpiu Rob - [`56d5c59a0`](https://github.com/eea/helm-charts/commit/56d5c59a0377cc6891e26a3035d01741967e75ba)]
+
 ### Version 0.4.1 - 16 December 2026
 - global.clusterDnsPodSelector: optional pod selector for the DNS egress rule (default unchanged: any pod of kube-system) [Olimpiu Rob - [`c80320deb`](https://github.com/eea/helm-charts/commit/c80320debe7c333ffff577073397161e066f2844)]
 
