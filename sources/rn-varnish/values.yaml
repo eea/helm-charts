@@ -135,3 +135,12 @@ nodeSelector: {}
 tolerations: []
 
 affinity: {}
+
+# Read from "global" (a parent chart's global values reach every subchart):
+# global:
+#   # Narrows the DNS egress rule from any pod of kube-system to the DNS pods,
+#   # e.g. {matchExpressions: [{key: k8s-app, operator: In, values: [kube-dns,
+#   # coredns]}]}. Empty: any pod of kube-system. Set it only where it was
+#   # checked on the cluster: a selector that matches nothing breaks name
+#   # resolution.
+#   clusterDnsPodSelector: {}
