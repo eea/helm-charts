@@ -2,6 +2,15 @@
 
 ## Releases
 
+### Version 1.115.0 - 16 December 2026
+- Automated release of [eeacms/marine-backend:6.1.7-2](https://github.com/eea/marine-backend/releases) [EEA Jenkins - [`48aaa0871`](https://github.com/eea/helm-charts/commit/48aaa087175528a6128b66d0a0ed26ac68043096)]
+
+### Version 1.114.0 - 15 December 2026
+- Automated release of [eeacms/marine-backend:6.1.7-1](https://github.com/eea/marine-backend/releases) [EEA Jenkins - [`8e424c527`](https://github.com/eea/helm-charts/commit/8e424c52755deb4f67d45755843b98a9d183a5e0)]
+
+### Version 1.113.0 - 15 December 2026
+- Automated release of [eeacms/marine-backend:6.1.6-6](https://github.com/eea/marine-backend/releases) [EEA Jenkins - [`72e09a03c`](https://github.com/eea/helm-charts/commit/72e09a03cb6166fe4ec33e7b2713f9f4ad72b5db)]
+
 ### Version 1.112.1 - 15 December 2026
 - Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`3e22817b1`](https://github.com/eea/helm-charts/commit/3e22817b1c6c9ee69758ec489062f222ca64b11f)]
 

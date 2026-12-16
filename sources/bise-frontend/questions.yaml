@@ -45,12 +45,27 @@ questions:
     group: "General"
 
   - variable: "networkPolicy.enabled"
-    label: "Enable NetworkPolicy"
-    description: "Apply strict ingress and egress NetworkPolicies (requires networkPolicy.ingressPeers)"
+    label: "Restrict incoming access to these workloads"
+    description: "Creates one NetworkPolicy per component: varnish and species-gatekeeper accept only the ingress controller, Volto accepts only varnish, debug accepts nothing inbound. Needs the ingress controller namespace below - a wrong value there makes the public site unreachable, so verify it for this cluster first."
     type: "boolean"
     default: false
     required: true
-    group: "General"
+    group: "Network policy"
+    show_subquestion_if: true
+    subquestions:
+      - variable: "networkPolicy.ingressControllerNamespace"
+        label: "Ingress controller namespace"
+        description: "Namespace the ingress controller pods run in (kube-system on RKE2). Only correct when the controller is not hostNetwork; for anything else set networkPolicy.ingressController in the values YAML instead."
+        type: "string"
+        default: "kube-system"
+
+  - variable: "egress.enabled"
+    label: "Restrict outgoing access (allow-list)"
+    description: "Restricts varnish (DNS + Volto). Volto, debug and species-gatekeeper stay unrestricted until their external destinations (Matomo, Sentry, ONYX, Elasticsearch, discodata) are measured and enabled under egress.components in the values YAML - a missing destination hangs until it times out rather than failing cleanly."
+    type: "boolean"
+    default: false
+    required: true
+    group: "Network policy"
 
   - variable: "existingSecret"
     label: "Existing Secret for frontend credentials"

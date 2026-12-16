@@ -36,12 +36,27 @@ questions:
     group: "General"
 
   - variable: "networkPolicy.enabled"
-    label: "Enable NetworkPolicy"
-    description: "Apply strict ingress and egress NetworkPolicies (requires networkPolicy.ingressPeers)"
+    label: "Restrict incoming access to these workloads"
+    description: "Creates one NetworkPolicy per component: varnish accepts only the ingress controller, the bise-frontend Volto pods and debug; plone accepts only varnish plus debug; debug/entrasync/zodbpack accept nothing inbound. Needs the ingress controller namespace below - a wrong value there makes the public site unreachable, so verify it for this cluster first."
     type: "boolean"
     default: false
     required: true
-    group: "General"
+    group: "Network policy"
+    show_subquestion_if: true
+    subquestions:
+      - variable: "networkPolicy.ingressControllerNamespace"
+        label: "Ingress controller namespace"
+        description: "Namespace the ingress controller pods run in (kube-system on RKE2). Only correct when the controller is not hostNetwork; for anything else set networkPolicy.ingressController in the values YAML instead."
+        type: "string"
+        default: "kube-system"
+
+  - variable: "egress.enabled"
+    label: "Restrict outgoing access (allow-list)"
+    description: "Restricts varnish (DNS + plone) and zodbpack (DNS + PostgreSQL). Plone, debug and entrasync stay unrestricted until their external destinations are measured and enabled under egress.components in the values YAML - a missing destination hangs until it times out rather than failing cleanly."
+    type: "boolean"
+    default: false
+    required: true
+    group: "Network policy"
 
   - variable: "existingSecret"
     label: "Existing Secret for backend credentials"
@@ -443,9 +458,14 @@ questions:
         required: true
       - variable: "postfix.mtpPass"
         label: "Postfix password"
-        description: "Without authentication, emails will not be sent"
+        description: "Without authentication, emails will not be sent. Leave empty when using postfix.mtpPassExistingSecret. Anything typed here stays in the Helm release values, readable by anyone with Secret read access in the namespace."
         type: "password"
-        required: true
+        required: false
+      - variable: "postfix.mtpPassExistingSecret"
+        label: "Existing Secret for Postfix password"
+        description: "Name of a pre-created Secret holding MTP_PASS (preferred over the inline postfix.mtpPass)"
+        type: "string"
+        default: ""
       - variable: "postfix.serverName"
         label: "Application url"
         type: "string"
@@ -489,3 +509,18 @@ questions:
     description: "If empty, https will not be enabled"
     default: "mailtrap.01dev.eea.europa.eu-tls"
     group: "Mail"
+
+  - variable: "postfix.networkPolicy.enabled"
+    label: "Enable Postfix NetworkPolicies"
+    description: "Restrict SMTP ingress to the same namespace and egress to cluster DNS plus the relay port"
+    type: "boolean"
+    default: true
+    required: true
+    group: "Mail"
+    show_subquestion_if: true
+    subquestions:
+      - variable: "postfix.networkPolicy.relayEgressCidr"
+        label: "SMTP relay egress CIDR"
+        description: "Destination allowed on postfix.mtpPort, or on TCP 25 when mtpPort is empty. Default covers ironports.eea.europa.eu (10.92.27.5 and 10.92.27.14). Must not cover 169.254.169.254/32."
+        type: "string"
+        default: "10.92.27.0/28"

@@ -10,6 +10,9 @@ This chart deployes the BISE frontend app
 
 ## Releases
 
+### Version 2.29.2 - 15 December 2026
+- improve bise-frontend: per-workload NetworkPolicies, header/cache fixes [Claudia Ifrim - [`24bb4f31a`](https://github.com/eea/helm-charts/commit/24bb4f31a45d26532b8d48b684659620f9895de5)]
+
 ### Version 2.29.1 - 15 December 2026
 - Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`d555614d4`](https://github.com/eea/helm-charts/commit/d555614d4ea0e8d3d76b70f8d0620803faaccddc)]
 

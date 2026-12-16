@@ -68,12 +68,23 @@ spec:
             name: redirect-for-datahub
             port:
               name: use-annotation
+  - host: epanet.eea.europa.eu
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: redirect-for-epanet
+            port:
+              name: use-annotation
 
   tls:
   - hosts:
     - www.eea.europa.eu
     - eea.europa.eu
     - datahub.eea.europa.eu
+    - epanet.eea.europa.eu
 {{- end }}
 
 {{- if not .Values.ingress.production }}

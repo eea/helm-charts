@@ -86,6 +86,7 @@ more_clear_headers 'Server' 'X-Powered-By' 'X-Backend-Name' 'X-Backend' 'Via' 'X
 more_set_headers
   'Strict-Transport-Security: max-age=31536000; includeSubDomains; preload'
   'X-Content-Type-Options: nosniff'
+  'X-Frame-Options: SAMEORIGIN'
   'Referrer-Policy: strict-origin-when-cross-origin'
   'Permissions-Policy: accelerometer=(), autoplay=(), camera=(), encrypted-media=(), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), usb=()';
 {{- end }}
@@ -136,4 +137,14 @@ Renders files/varnish/default.vcl with <VARNISH_*> placeholders substituted from
 {{- fail (printf "varnish VCL has unresolved placeholders: %s" $left) -}}
 {{- end -}}
 {{- $vcl -}}
+{{- end }}
+
+{{/*
+Checksum of only the data of a rendered ConfigMap/Secret template, so that
+chart version bumps (which change labels) do not restart pods.
+Usage: include "appl.dataChecksum" (dict "root" $ "file" "/varnish-configmap.yaml")
+*/}}
+{{- define "appl.dataChecksum" -}}
+{{- $doc := include (print .root.Template.BasePath .file) .root | fromYaml | default dict -}}
+{{- pick $doc "data" "stringData" "binaryData" | toJson | sha256sum -}}
 {{- end }}

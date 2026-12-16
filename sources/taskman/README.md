@@ -39,6 +39,10 @@ Use the settings below together when scaling Redmine web pods.
 
 ### Taskman stack variables
 
+Set `redmine.environment.ENTRA_ID_EXCLUSIVE` to the string `"true"` to disable
+password authentication when using the Entra ID plugin. It defaults to `"false"`.
+API keys continue to work. Restart the Redmine pod after changing this value.
+
 1. RESTART_CRON - Crontab schedule (for example 0 2 * * *) to stop redmine container, will be started by Rancher ( not recreated), not mandatory
 1. INCOMING_MAIL_API_KEY - Incoming mail API key: Administration -> Settings -> Incoming email - API key
 1. REDMINE_SMTP_HOST - Default SMTP host for outgoing email ( default postfix )
@@ -600,6 +604,12 @@ Notes:
 
 
 ## Releases
+
+### Version 0.53.0 - 16 December 2026
+- Automated release of [eeacms/redmine:6.1.7-1.7](https://github.com/eea/eea.docker.redmine/releases) [EEA Jenkins - [`d59cc8af7`](https://github.com/eea/helm-charts/commit/d59cc8af734aa987658fb15c583ec3d27bac4908)]
+
+### Version 0.52.0 - 15 December 2026
+- Automated release of [eeacms/redmine:6.1.7-1.6](https://github.com/eea/eea.docker.redmine/releases) [EEA Jenkins - [`c1480646e`](https://github.com/eea/helm-charts/commit/c1480646ebea0772ecdd1e0cd9595353b3eb521a)]
 
 ### Version 0.51.26 - 15 December 2026
 - redmine default image 6.1.7-1.3 -> 6.1.7-1.5 (ci-runtime frozen-mode build fix, ADR ci-runtime-bundler-lock); appVersion 6.1.7-1.2 -> 6.1.7-1.5; runtime-verified on 02pre rev 239 [Silviu Panaite - [`a034b88d1`](https://github.com/eea/helm-charts/commit/a034b88d1935d5bcaf888261f1189aa7beaf5832)]

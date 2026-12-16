@@ -29,6 +29,11 @@ sub vcl_recv {
     set req.backend_hint = cluster.backend("<VARNISH_BACKEND>");
     set req.http.X-Varnish-Routed = "1";
 
+    # Don't let clients override the effective request path/routing via these
+    # headers - refs CVE-2018-14773 (Request URL Override / cache poisoning)
+    unset req.http.X-Rewrite-URL;
+    unset req.http.X-Original-URL;
+
 
     if (req.http.X-Forwarded-Proto == "https" ) {
         set req.http.X-Forwarded-Port = "443";
@@ -333,9 +338,12 @@ sub vcl_backend_response {
     
 
 
-    # Header does not exist
+    # Header does not exist - without this, Varnish still decides whether to
+    # cache internally via beresp.ttl, but the client never sees a
+    # Cache-Control header on the response at all
     if (!beresp.http.Cache-Control) {
          set beresp.ttl = <VARNISH_BERESP_TTL>;
+         set beresp.http.Cache-Control = "no-cache, max-age=0, must-revalidate";
     }
 
     # The object is not cacheable
