@@ -605,6 +605,11 @@ Notes:
 
 ## Releases
 
+### Version 0.53.1 - 16 December 2026
+- taskman: whitelist public-host *.json/*.xml by source IP (apiGuard, on by default)
+- values.yaml: + ingress.apiGuard {enabled: true, whitelistSourceRange: "192.168.60.0/22,192.168.64.0/21,10.92.24.0/21,10.50.0.0/16,87.54.7.0/24,10.20.30.0/24,10.0.9.0/24,10.42.0.0/16"}
+- templates/httpd-configmap.yaml: flat $api_forbidden map replaced by geo $api_src_allow + map $api_reject (public host: 403 unless source IP whitelisted; dedicated API host: exempt, ingress-level whitelist unchanged) [Silviu Panaite - [`5806e00ba`](https://github.com/eea/helm-charts/commit/5806e00ba8de296e49e5e048dd4ef805a6d6c7ad)]
+
 ### Version 0.53.0 - 16 December 2026
 - Automated release of [eeacms/redmine:6.1.7-1.7](https://github.com/eea/eea.docker.redmine/releases) [EEA Jenkins - [`d59cc8af7`](https://github.com/eea/helm-charts/commit/d59cc8af734aa987658fb15c583ec3d27bac4908)]
 
