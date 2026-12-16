@@ -67,6 +67,9 @@ in staging before enabling the same policy in production.
 
 ## Releases
 
+### Version 2.54.0 - 16 December 2026
+- Automated release of [eeacms/clms-backend:6.1.7-1](https://github.com/eea/clms-backend/releases) [EEA Jenkins - [`9b438bd9f`](https://github.com/eea/helm-charts/commit/9b438bd9f9ad6d8df2645fcfcdecb0ac1dedf94a)]
+
 ### Version 2.53.0 - 15 December 2026
 - Automated release of [eeacms/clms-backend:6.1.6-3](https://github.com/eea/clms-backend/releases) [EEA Jenkins - [`78b2db767`](https://github.com/eea/helm-charts/commit/78b2db7672b87b16619b4e3528d2728aadb7af4f)]
 
