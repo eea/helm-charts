@@ -1,5 +1,8 @@
 # Releases
 
+### Version 0.11.0 - 16 December 2026
+- Add ingress in netsecpol to swarm-client port, add proxy to node commands [valentinab25 - [`f1998bfc4`](https://github.com/eea/helm-charts/commit/f1998bfc453eb2c136789564ad26b47db4ca3416)]
+
 ### Version 0.10.0 - 11 December 2026
 - add hardening [valentinab25 - [`c5aab4b1c`](https://github.com/eea/helm-charts/commit/c5aab4b1c8a2d798329af1e72c43224d5df71552)]
 
