@@ -75,48 +75,38 @@ API keys continue to work. Restart the Redmine pod after changing this value.
 1. POSTFIX_USER - Postfix user used to send email, not used in development mode
 1. POSTFIX_PASS - Postfix password used for MTP_USER, not used in development mode
 
-### Access model: public web UI and internal-only API entry point
+### Access model: public host with source-IP-guarded API
 
-Since 0.51.8 Taskman has two entry points:
-
-1. **Public web UI** - `redmine.hostname` (e.g. taskman.eionet.europa.eu). Reachable
-   from the internet, no source IP restriction (`ingress.defaultWhitelistSourceRange`
-   is empty). Serves the Redmine web UI, the helpdesk widget and keyless
-   (session-based) requests.
-2. **Internal-only API entry point** - `ingress.api.host`
-   (e.g. api.taskman.eionet.europa.eu). Restricted at the ingress level
-   (`whitelist-source-range`) to `ingress.api.whitelistSourceRange`
-   (comma-separated CIDRs/hosts). Only this host serves the key-based API.
+Since 0.53.1 Taskman has a single entry point: `redmine.hostname`
+(e.g. taskman.eionet.europa.eu). There is no dedicated API subdomain.
 
 The API is the set of `.json`/`.xml` requests (e.g. /issues.json, /journals.json),
 typically key-based via `?key=...` in the query string or an
-`Authorization: Token key=...` header. Only the API host serves them; on the public
-UI host **every** `.json`/`.xml` request gets **403**, whether or not it carries a key.
-The web UI (HTML) is unaffected. Exceptions (browser UI features that legitimately
-call `.json` on the public host): the public helpdesk widget's endpoints
-(`/helpdesk_widget/*.json`, e.g. `load_form.json`, while `ingress.widget.enabled` is
-true) and the redmine_contacts deals board (`/deals/*.json`, drag & drop status
-updates).
+`Authorization: Token key=...` header. The nginx **API guard**
+(`ingress.apiGuard`, on by default) rejects every `.json`/`.xml` request with **403**
+unless the source IP is in `ingress.apiGuard.whitelistSourceRange` (comma-separated
+CIDRs/hosts). The guard is flat: it covers key-based API calls and UI AJAX alike, so
+browsers outside the whitelisted networks lose `.json` calls. The web UI (HTML) and
+non-`.json` paths are unaffected. Exceptions (browser UI features that legitimately
+call `.json`): the public helpdesk widget's endpoints (`/helpdesk_widget/*.json`, e.g.
+`load_form.json`, while `ingress.widget.enabled` is true) and the redmine_contacts deals
+board (`/deals/*.json`, drag & drop status updates) — they are exempted in the nginx
+config before the guard.
 
 To whitelist an integration that calls the API (e.g. OTRS), add its exact source IP to
-`ingress.api.whitelistSourceRange` and re-deploy:
+`ingress.apiGuard.whitelistSourceRange` and re-deploy:
 
     ingress:
-      api:
+      apiGuard:
         enabled: true
-        host: api.taskman.eionet.europa.eu
-        certificate: <secret containing the API host as a SAN>
-        tls: true
         whitelistSourceRange: 192.168.60.0/22,192.168.64.0/21,10.50.7.57
 
 Notes:
-- The API host needs a DNS record pointing at the cluster ingress VIP and a TLS
-  certificate covering the host before enabling `tls: true`.
-- `ingress.api.tls: false` disables TLS on the API host; use it only while no
-  certificate can be issued for the host, because ingress-nginx rejects a secret that
-  does not cover the API host and re-syncs in a warning loop. `certificate` falls back
-  to `ingress.certificate`.
-- 02pre runs the API host with `tls: false` (no certificate can be issued there).
+- The earlier dedicated API host (`ingress.api`, 0.51.8-0.53.1) is retired: its
+  ingress template and values are removed. Environments that ran it (02pre) lose the
+  API host at their next chart upgrade; API consumers move to the public host and
+  their source IPs go into `ingress.apiGuard.whitelistSourceRange`.
+- `ingress.apiGuard.enabled: false` disables the guard entirely (pre-0.53.1 behavior).
 
 ### Setting up Taskman development replica
 
