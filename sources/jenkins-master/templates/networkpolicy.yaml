@@ -1,7 +1,8 @@
 {{- if .Values.networkPolicy.enabled }}
-# Egress of the jenkins-master and postfix pods: DNS, the internal networks (pods, services,
-# HTTP proxy, EEA services, SMTP relay) and git over SSH to GitHub. Public HTTP(S) goes
-# through the HTTP proxy, which is in privateCIDRs. Ingress is not restricted here.
+# Egress of the jenkins-master pod: DNS, the internal networks (pods, services, HTTP proxy,
+# EEA services) and git over SSH to GitHub. Public HTTP(S) goes through the HTTP proxy,
+# which is in privateCIDRs. The postfix pod (postfix chart) has its own NetworkPolicy and
+# is not selected here: policies add up, so selecting it would widen its egress again.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -11,7 +12,8 @@ metadata:
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/instance: {{ .Release.Name }}
+      {{- include "appl.selectorLabels" . | nindent 6 }}
+      component: jenkins-master
   policyTypes:
     - Egress
   egress:
@@ -40,4 +42,55 @@ spec:
     {{- with .Values.networkPolicy.egress.extra }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
+{{- with .Values.networkPolicy.ingress }}
+{{- if .enabled }}
+---
+# Ingress of the jenkins-master pod: the web UI/API (8080) only from the ingress controller
+# (where the IP whitelist applies) and from the agents, the agent port (50000) only from
+# the agents. Other pods of the cluster cannot reach Jenkins directly.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $.Release.Name }}-ingress
+  labels:
+    {{- include "appl.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "appl.selectorLabels" $ | nindent 6 }}
+      component: jenkins-master
+  policyTypes:
+    - Ingress
+  ingress:
+    {{- with .ingressController }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .namespace }}
+          podSelector:
+            matchLabels:
+              {{- toYaml .podLabels | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: 8080
+    {{- end }}
+    {{- with .agentNamespaces }}
+    - from:
+        - namespaceSelector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values:
+                  {{- toYaml . | nindent 18 }}
+      ports:
+        - protocol: TCP
+          port: 8080
+        - protocol: TCP
+          port: 50000
+    {{- end }}
+    {{- with .extra }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}
+{{- end }}
 {{- end }}

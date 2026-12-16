@@ -63,61 +63,51 @@ questions:
     group: "Storage Configuration"
     required: true
 
-  # Postfix Settings
-  - variable: postfix.image
-    default: "eeacms/postfix:3.5-1.0"
-    description: "Docker image for Postfix"
-    type: string
-    required: true
-    label: Postfix Image
-    group: "Postfix Settings"
-
-  - variable: postfix.environment.MTP_HOST
-    default: ""
-    description: "MTP Host for Postfix"
+  # Postfix Settings (eea postfix chart)
+  - variable: postfix.serverName
+    default: "ci.eionet.europa.eu"
+    description: "Host name postfix uses (MTP_HOST)"
     type: string
     required: true
     label: MTP Host
     group: "Postfix Settings"
 
-  - variable: postfix.environment.MTP_PASS
+  - variable: postfix.mtpRelay
     default: ""
-    description: "MTP Password for Postfix"
-    type: password
-    required: true
-    label: MTP Password
-    group: "Postfix Settings"
-
-  - variable: postfix.environment.MTP_PORT
-    default: "8587"
-    description: "MTP Port for Postfix"
-    type: string
-    required: true
-    label: MTP Port
-    group: "Postfix Settings"
-
-  - variable: postfix.environment.MTP_RELAY
-    default: ""
-    description: "MTP Relay for Postfix"
+    description: "SMTP relay (MTP_RELAY)"
     type: string
     required: true
     label: MTP Relay
     group: "Postfix Settings"
 
-  - variable: postfix.environment.MTP_USER
+  - variable: postfix.mtpPort
+    default: "8587"
+    description: "SMTP relay port (MTP_PORT); postfix egress is limited to this port and DNS"
+    type: string
+    required: true
+    label: MTP Port
+    group: "Postfix Settings"
+
+  - variable: postfix.mtpUser
     default: "jenkins"
-    description: "MTP User for Postfix"
+    description: "SMTP relay user (MTP_USER)"
     type: string
     required: true
     label: MTP User
     group: "Postfix Settings"
 
-  - variable: postfix.environment.TZ
-    default: "Europe/Copenhagen"
-    description: "Timezone for Postfix"
+  - variable: postfix.mtpPassExistingSecret
+    default: ""
+    description: "Name of a Secret with the relay password under key MTP_PASS (preferred over MTP Password)"
     type: string
-    required: true
-    label: Timezone
+    label: MTP Password Secret
+    group: "Postfix Settings"
+
+  - variable: postfix.mtpPass
+    default: ""
+    description: "SMTP relay password (MTP_PASS), if no secret is used"
+    type: password
+    label: MTP Password
     group: "Postfix Settings"
 
   # Security
@@ -130,7 +120,14 @@ questions:
 
   - variable: networkPolicy.enabled
     default: true
-    description: "Restrict egress of the jenkins-master and postfix pods to DNS, internal networks and SSH to GitHub"
+    description: "Restrict egress of the jenkins-master pod to DNS, internal networks and SSH to GitHub (postfix has its own policy)"
     type: boolean
     label: Egress NetworkPolicy
+    group: "Security"
+
+  - variable: networkPolicy.ingress.enabled
+    default: true
+    description: "Allow traffic to jenkins-master only from the ingress controller (8080) and the agents (8080, 50000)"
+    type: boolean
+    label: Ingress NetworkPolicy
     group: "Security"

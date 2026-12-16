@@ -31,15 +31,25 @@ ingress:
     - /github-webhook
     - /buildStatus/icon
 
+# Mail relay: the eea "postfix" chart (dependency). Jenkins sends mail to
+# postfix-service:25 (Manage Jenkins > System > E-mail), so the service name is kept.
+# Its NetworkPolicy allows port 25 only from pods of this namespace and, with mtpPort
+# set, egress only to the relay port and DNS.
 postfix:
-  image: eeacms/postfix:3.5-1.0
-  environment:
-    MTP_HOST: ""
-    MTP_PASS: ""
-    MTP_PORT: "8587"
-    MTP_RELAY: ""
-    MTP_USER: ""
-    TZ: Europe/Copenhagen
+  enabled: true
+  serviceName: postfix-service
+  serverName: ci.eionet.europa.eu   # MTP_HOST
+  mtpRelay: ""                      # MTP_RELAY, e.g. ironports.eea.europa.eu
+  mtpPort: "8587"                   # MTP_PORT; also limits the postfix egress to this port
+  mtpUser: "jenkins"                # MTP_USER
+  mtpPass: ""                       # MTP_PASS; prefer mtpPassExistingSecret
+  # name of a Secret (created out-of-band) with the relay password under key MTP_PASS
+  mtpPassExistingSecret: ""
+  timezone: Europe/Copenhagen
+  # postfix's master process needs root (port 25, privilege separation): no runAsNonRoot
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
 
 # ---------------------------------------------------------------------------
 # Security hardening
@@ -83,11 +93,24 @@ tmpSizeLimit: 5Gi
 volumePermissions:
   enabled: false
 
-# Egress NetworkPolicy for the jenkins-master and postfix pods. Allowed: DNS, the
-# internal networks below (all ports) and SSH to GitHub; all other egress is dropped.
-# Public HTTP(S) must go through the HTTP proxy (javaOpts / proxy.xml / extraEnv).
+# NetworkPolicies for the jenkins-master pod (postfix has its own, from the postfix chart).
+# Egress allowed: DNS, the internal networks below (all ports) and SSH to GitHub; all other
+# egress is dropped. Public HTTP(S) must go through the HTTP proxy (javaOpts / proxy.xml /
+# extraEnv). Ingress allowed: 8080 from the ingress controller, 8080 and 50000 from the agents.
 networkPolicy:
   enabled: true
+  ingress:
+    enabled: true
+    # pods that serve ci.eionet.europa.eu (the ingress IP whitelist applies there)
+    ingressController:
+      namespace: kube-system
+      podLabels:
+        app.kubernetes.io/name: rke2-ingress-nginx
+    # namespaces of the jenkins-slave agents (swarm client: HTTP 8080 + inbound agent 50000)
+    agentNamespaces:
+      - jenkins-workers
+    # more NetworkPolicyIngressRule items, e.g. a Prometheus that scrapes Jenkins
+    extra: []
   egress:
     # pods/services (10.42/10.43), HTTP proxy (10.50.4.89), EEA services (10.50.x,
     # 192.168.x), SMTP relay ironports (10.92.27.x)

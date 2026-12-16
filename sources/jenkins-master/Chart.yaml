@@ -12,3 +12,9 @@ keywords:
 version: 0.45.1
 # Version for the main container
 appVersion: "2.594-1"
+# Remember to do helm dep up
+dependencies:
+  - name: postfix
+    version: 3.3.2
+    repository: https://eea.github.io/helm-charts
+    condition: postfix.enabled
