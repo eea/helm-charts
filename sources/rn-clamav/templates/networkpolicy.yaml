@@ -45,10 +45,15 @@ spec:
     {{- toYaml . | nindent 4 }}
     {{- end }}
   egress:
+    # DNS: any pod of kube-system, or the pods matching global.clusterDnsPodSelector
     - to:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: kube-system
+          {{- with (.Values.global).clusterDnsPodSelector }}
+          podSelector:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
       ports:
         - protocol: UDP
           port: 53

@@ -14,6 +14,7 @@ Clamav scanner for Reportek.
 - `podSecurityContext` / `securityContext` - freshclam and clamd run as the image's `clamav` user (uid 100, gid 101), started by the chart instead of the image's root-only `/init`. Defaults: runAsNonRoot, RuntimeDefault seccomp, no privilege escalation, all capabilities dropped, read-only root filesystem (sockets, pid and scan temp files in a `/tmp` emptyDir, signatures on the volume). fsGroup 101 makes the signature volume writable.
 - `tmpSizeLimit` - Size limit of the `/tmp` emptyDir, where clamd writes the files it scans. Defaults to "" (no limit).
 - `networkPolicy.enabled` - Enable network policy. Defaults to true: ingress on 3310 only from `networkPolicy.allowedComponents`; egress to DNS and to public HTTPS (signature updates).
+- `global.clusterDnsPodSelector` - Pod selector narrowing the DNS egress rule from any pod of kube-system to the DNS pods (ex: `{matchExpressions: [{key: k8s-app, operator: In, values: [kube-dns, coredns]}]}`), read from the parent chart's global values. Defaults to empty (any pod of kube-system). Set it only where it was checked on the cluster: a selector that matches no pod blocks name resolution.
 - `networkPolicy.allowedComponents` - Components (`app.kubernetes.io/component`) of the pods of the same release allowed in on 3310. Defaults to [] (no one): the parent chart sets it.
 - `networkPolicy.nodeCidr` - Extra CIDR allowed in on 3310. Defaults to empty.
 - `networkPolicy.additionalIngress` / `networkPolicy.additionalEgress` - Extra rules. Default [].
