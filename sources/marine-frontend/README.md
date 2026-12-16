@@ -10,6 +10,9 @@ This chart deployes the Wise Marine frontend app
 
 ## Releases
 
+### Version 1.53.0 - 16 December 2026
+- improve marine-frontend: harden pods, Secrets, per-workload NetworkPolicies, Varnish VCL, VPN-only /fallback_login
+
 ### Version 1.52.1 - 15 December 2026
 - Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`f0d962416`](https://github.com/eea/helm-charts/commit/f0d9624168d111058103e504e98cd94c46b7a73c)]
 

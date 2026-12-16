@@ -7,6 +7,12 @@ image:
 
 imagePullSecrets: []
 
+existingSecret: ""
+secretEnvKeys:
+  - SENTRY_AUTH_TOKEN
+  - RAZZLE_SENTRY_DSN
+  - ONYX_API_KEY
+
 nameOverride: ""
 fullnameOverride: ""
 
@@ -16,6 +22,130 @@ serviceAccount:
   name: ""
 
 timezone: Europe/Copenhagen
+
+# Incoming-access allow-list, one NetworkPolicy per workload. Ported from
+# cca-backend/cca-frontend's production-measured pattern (2026-12-11):
+# without a policy, any pod in the cluster can open frontend-volto:3000 or
+# frontend-varnish:3000 directly and bypass every rule varnish/the ingress
+# controller enforces. See templates/ingress-networkpolicy.yaml for how
+# denyAll/allow/from are interpreted.
+networkPolicy:
+  enabled: false
+  # The one piece every cluster must supply for itself: how to recognise the
+  # ingress controller's own traffic. A namespaceSelector on kube-system
+  # works when the controller is not hostNetwork, i.e. its source address at
+  # varnish is an ordinary pod IP - verify with a scratch pod in this
+  # namespace before relying on it, and re-verify on any other cluster. A
+  # wrong selector here makes the public site unreachable.
+  ingressController: {}
+  #   namespaceSelector:
+  #     matchLabels:
+  #       kubernetes.io/metadata.name: kube-system
+  # Shorthand for the common case: the namespace the ingress controller runs
+  # in (kube-system on RKE2). Used only when ingressController is empty, and
+  # expands to a namespaceSelector on kubernetes.io/metadata.name.
+  ingressControllerNamespace: kube-system
+  # Every component is on, so networkPolicy.enabled is the one switch. Turn a
+  # single component off here to exempt it.
+  ingress:
+    varnish:
+      enabled: true
+      ports:
+        - protocol: TCP
+          port: 3000
+      from:
+        - ingressController: true
+    volto:
+      enabled: true
+      ports:
+        - protocol: TCP
+          port: 3000
+      allow:
+        - varnish
+    debug:
+      enabled: true
+      denyAll: true
+
+# Outgoing-access allow-list, one NetworkPolicy per workload. Off by default,
+# deliberately: selecting a pod for any egress rule makes every other
+# destination denied for that pod, and a denied connection hangs until it
+# times out rather than erroring cleanly. Volto is the risky one here - it is
+# server-side-rendered and reaches out to Matomo, Sentry, ONYX and the Plone
+# API during render, none of which are audited yet. Measure real
+# destinations from a scratch pod before enabling.
+egress:
+  enabled: false
+  dns:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+  # In-cluster targets, referenced by name from the components below.
+  #   link: <key>        scopes the peer to the namespace part of
+  #                      links.<key> (SERVICE.NAMESPACE).
+  #   sameRelease: true  adds this release's app.kubernetes.io/instance, so
+  #                      the peer keeps matching whatever the release is named.
+  services:
+    volto:
+      sameRelease: true
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: marine-frontend
+          component: volto
+      ports:
+        - port: 3000
+    backend-varnish:
+      # links.backend is SERVICE.NAMESPACE, so the backend chart may be
+      # released into a different namespace than this one - the peer is
+      # scoped to the namespace named there.
+      link: backend
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: marine-backend
+          component: varnish
+      ports:
+        - port: 8080
+    backend-plone:
+      # For the debug component below only - straight to the app server,
+      # bypassing backend's own varnish, same as marine-backend's own debug
+      # goes straight to plone/frontend-volto instead of through varnish.
+      link: backend
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: marine-backend
+          component: plone
+      ports:
+        - port: 8080
+  external:
+    https:
+      cidr: 0.0.0.0/0
+      except:
+        - 169.254.169.254/32
+      ports:
+        - { protocol: TCP, port: 80 }
+        - { protocol: TCP, port: 443 }
+        - { protocol: TCP, port: 9200 }
+  # varnish is on because everything it needs is listed, so egress.enabled
+  # alone restricts it. volto and debug stay off until their external
+  # destinations are measured - they still point at the wide-open entry above.
+  components:
+    varnish:
+      enabled: true
+      services: [volto]
+      external: []
+    volto:
+      enabled: false
+      services: [backend-varnish]
+      external: [https]
+      note: "https is wide-open on purpose: Volto's SSR calls to Matomo/Sentry/ONYX/ES aren't audited yet"
+    debug:
+      enabled: false
+      # Straight to volto/backend-plone, not through either chart's varnish -
+      # debug is for inspecting the app servers themselves.
+      services: [volto, backend-plone]
+      external: [https]
 
 
 landing:
@@ -29,19 +159,35 @@ ingress:
   annotations:
     cert-manager.io/cluster-issuer: 01dev-eea-letsencrypt
     nginx.ingress.kubernetes.io/configuration-snippet: |-
-      more_set_headers 'Server HTTPS'
-        'Strict-Transport-Security max-age=31536000; includeSubDomains; preload'
-        "Expect-CT max-age=604800, report-uri='https://sentry.eea.europa.eu/api/62/security/?sentry_key=524cdf94d5f24d2da6f89cd25a07bf9a'"
-        'X-Content-Type-Options nosniff'
-        'X-XSS-Protection "1; mode=block"'
-        "X-Frame-Options 'SAMEORIGIN'"
-        "Referrer-Policy origin"
-        "Content-Security-Policy default-src 'self'; object-src 'self'; base-uri 'self'; form-action 'self'; connect-src 'self' https://*.arcgisonline.com/ https://*.ec.europa.eu https://api.openaire.com https://api.zotero.org/ https://*.discomap.eea.europa.eu/ https://*.arcgis.com https://*.eionet.europa.eu http://*.eea.europa.eu; font-src 'self' data: https://cdnjs.cloudflare.com/ https://fonts.gstatic.com/ https://*.arcgis.com/ https://*.eea.europa.eu https://*.eionet.europa.eu; frame-src 'self' https://europa.eu/ https://*.discomap.eea.europa.eu/ https://*.europa.eu/ https://*.eea.europa.eu https://*.eionet.europa.eu http://*.eea.europa.eu https://*.arcgis.com/; img-src http: https: blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data: https://matomo.eea.europa.eu https://api.openaire.eu https://api.openaire.com https://api.zotero.org/ https://*.google.com https://*.arcgis.com https://*.discomap.eea.europa.eu/ https://www.gstatic.com/ https://public.tableau.com https://*.eea.europa.eu https://*.eionet.europa.eu http://*.eea.europa.eu https://d3js.org https://cdnjs.cloudflare.com https://code.jquery.com; frame-ancestors 'self' *.eionet.europa.eu *.eea.europa.eu; style-src 'self' 'unsafe-inline' https://www.google.com/uds/ https://api.openaire.eu https://api.openaire.com https://api.zotero.org/ https://*.googleapis.com https://*.discomap.eea.europa.eu/ https://*.arcgis.com/ https://www.gstatic.com/ https://*.eionet.europa.eu https://*.eea.europa.eu https://cdnjs.cloudflare.com https://code.jquery.com; report-uri https://sentry.eea.europa.eu/api/62/security/?sentry_key=524cdf94d5f24d2da6f89cd25a07bf9a"
-        "Permissions-Policy accelerometer=(), autoplay=(), camera=(), encrypted-media=(), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), sync-xhr=(self 'https://js.arcgis.com' 'https://maps.eea.europa.eu'), usb=()";
+      if ($uri ~* "\.map$") { return 404; }
+      more_clear_headers 'Server' 'X-Powered-By' 'X-Backend-Name' 'X-Backend' 'Via' 'X-Varnish' 'X-Varnish-Caching-Rule-Id' 'X-Varnish-Header-Set-Id' 'X-Cacheable' 'X-Cache-Stream' 'x-url' 'grace';
+      more_set_headers
+        'Strict-Transport-Security: max-age=31536000; includeSubDomains; preload'
+        'X-Content-Type-Options: nosniff'
+        'X-Frame-Options: SAMEORIGIN'
+        'Referrer-Policy: strict-origin-when-cross-origin'
+        "Content-Security-Policy: default-src 'self'; object-src 'self'; base-uri 'self'; form-action 'self'; connect-src 'self' https://*.arcgisonline.com/ https://*.ec.europa.eu https://api.openaire.com https://api.zotero.org/ https://*.discomap.eea.europa.eu/ https://*.arcgis.com https://*.eionet.europa.eu http://*.eea.europa.eu; font-src 'self' data: https://cdnjs.cloudflare.com/ https://fonts.gstatic.com/ https://*.arcgis.com https://*.eea.europa.eu https://*.eionet.europa.eu; frame-src 'self' https://europa.eu/ https://*.discomap.eea.europa.eu/ https://*.europa.eu/ https://*.eea.europa.eu https://*.eionet.europa.eu http://*.eea.europa.eu https://*.arcgis.com/; img-src http: https: blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data: https://matomo.eea.europa.eu https://api.openaire.eu https://api.openaire.com https://api.zotero.org/ https://*.google.com https://*.arcgis.com https://*.discomap.eea.europa.eu/ https://www.gstatic.com/ https://public.tableau.com https://*.eea.europa.eu https://*.eionet.europa.eu http://*.eea.europa.eu https://d3js.org https://cdnjs.cloudflare.com https://code.jquery.com; frame-ancestors 'self' *.eionet.europa.eu *.eea.europa.eu; style-src 'self' 'unsafe-inline' https://www.google.com/uds/ https://api.openaire.eu https://api.openaire.com https://api.zotero.org/ https://*.googleapis.com https://*.discomap.eea.europa.eu/ https://*.arcgis.com/ https://www.gstatic.com/ https://*.eionet.europa.eu https://*.eea.europa.eu https://cdnjs.cloudflare.com https://code.jquery.com; report-uri https://sentry.eea.europa.eu/api/62/security/?sentry_key=524cdf94d5f24d2da6f89cd25a07bf9a"
+        'Permissions-Policy accelerometer=(), autoplay=(), camera=(), encrypted-media=(), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), sync-xhr=(self 'https://js.arcgis.com' 'https://maps.eea.europa.eu'), usb=()';
     nginx.ingress.kubernetes.io/proxy-body-size: 1024m
     nginx.ingress.kubernetes.io/proxy-read-timeout: '480'
     nginx.ingress.kubernetes.io/proxy-send-timeout: '120'
-   
+  # -------------------------------------------------------------------------
+  # VPN-only access to /fallback_login (Volto's local-login page, bypassed by
+  # SSO). Off by default: until sourceRanges is set for a cluster, enabling
+  # this closes /fallback_login entirely rather than leaving it open, because
+  # the render FAILS when enabled is true and sourceRanges is empty. No Basic
+  # Auth here on purpose - VPN membership is the only control asked for.
+  # See templates/fallback-login-ingress.yaml for why this needs its own
+  # Ingress object: whitelist-source-range is per Ingress/location, so a
+  # single path can't be source-range-restricted from inside the catch-all
+  # ingress above.
+  # Do not copy a CIDR list unchanged from another chart: it must not include
+  # this cluster's own node/LB network, or the allow-list becomes a no-op.
+  # -------------------------------------------------------------------------
+  fallbackLogin:
+    enabled: false
+    sourceRanges: []
+
 ingressredirects:
 - enabled: false
   certificate: www.plone.eea.europa.eu-tls
@@ -56,7 +202,7 @@ links:
 
     
 volto:
-  serviceType: NodePort
+  serviceType: ClusterIP
   hostname: dev-wise.01dev.eea.europa.eu
   autoscaling:
     enabled: false
@@ -64,6 +210,34 @@ volto:
     maxReplicas: 6
     targetMemoryUtilizationPercentage: 60
   replicaCount: 1
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  # entrypoint.sh ends in `exec gosu node "$@"` for a yarn/node command, and
+  # gosu can only switch users from uid 0. Starting the container directly as
+  # uid 1000 (the same "node" uid the entrypoint would drop to) makes gosu
+  # fail with "operation not permitted". command/args below are exactly what
+  # the entrypoint would have exec'd (the image's default CMD), minus gosu -
+  # Kubernetes' runAsUser does that job instead. The $REBUILD branch of that
+  # script is not reachable this way, which is fine since nothing here sets it.
+  command:
+    - node
+  args:
+    - build/server.js
   resources:
     limits:
       memory: 2Gi
@@ -136,26 +310,74 @@ volto:
   
 debug:
   addonsPath: /app/src/addons
+  mountAddonsPvc: false
   affinity: {}
   enabled: false
   environment: {}
   nodeSelector: {}
   podAnnotations: {}
-  podSecurityContext: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
   resources:
     limits:
       memory: 3Gi
     requests:
       memory: 3Gi
-  securityContext: {}
-  serviceType: NodePort
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  serviceType: ClusterIP
   tolerations: []
 
 varnish:
-  serviceType: NodePort
+  serviceType: ClusterIP
   serviceName: frontend-varnish
   port: 3000
   backend: "frontend-volto"
+  podAnnotations: {}
+  command:
+    - /usr/sbin/varnishd
+  proxyPort: 8443
+  size: ""
+  extraParams:
+    - ban_any_variant=100
+    - thread_pools=8
+    - thread_pool_timeout=120
+    - thread_pool_add_delay=0.002
+    - ban_lurker_sleep=0.1
+    - send_timeout=3600
+    - connect_timeout=2s
+    - first_byte_timeout=300s
+    - between_bytes_timeout=60s
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   resources:
     limits:
       memory: 3Gi
@@ -166,7 +388,6 @@ varnish:
   affinity: {}
   environment:
     VARNISH_SIZE: '2G'
-    VARNISH_DNS_TTL: '20s'
     VARNISH_DNS_TTL: '20s'
     VARNISH_BERESP_TTL: '60s'
     VARNISH_BERESP_GRACE: '120s'
