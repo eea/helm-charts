@@ -196,6 +196,22 @@ ingress:
     nginx.ingress.kubernetes.io/proxy-body-size: 1024m
     nginx.ingress.kubernetes.io/proxy-read-timeout: '480'
     nginx.ingress.kubernetes.io/proxy-send-timeout: '120'
+  # -------------------------------------------------------------------------
+  # VPN-only access to /fallback_login (Volto's local-login page, bypassed by
+  # SSO). Off by default: until sourceRanges is set for a cluster, enabling
+  # this closes /fallback_login entirely rather than leaving it open, because
+  # the render FAILS when enabled is true and sourceRanges is empty. No Basic
+  # Auth here on purpose - VPN membership is the only control asked for.
+  # See templates/fallback-login-ingress.yaml for why this needs its own
+  # Ingress object: whitelist-source-range is per Ingress/location, so a
+  # single path can't be source-range-restricted from inside the catch-all
+  # ingress above.
+  # Do not copy a CIDR list unchanged from another chart: it must not include
+  # this cluster's own node/LB network, or the allow-list becomes a no-op.
+  # -------------------------------------------------------------------------
+  fallbackLogin:
+    enabled: false
+    sourceRanges: []
 
 speciesFilter:
   enabled: true

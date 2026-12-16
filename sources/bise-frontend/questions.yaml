@@ -44,6 +44,20 @@ questions:
     type: "string"
     group: "General"
 
+  - variable: "ingress.fallbackLogin.enabled"
+    label: "Restrict /fallback_login to VPN"
+    description: "OFF by default. When on, a dedicated route (templates/fallback-login-ingress.yaml) restricts Volto's local-login page to ingress.fallbackLogin.sourceRanges - the render FAILS if that list is empty, so /fallback_login never opens unrestricted. No Basic Auth: VPN membership is the only control asked for."
+    default: false
+    type: "boolean"
+    group: "General"
+
+  - variable: "ingress.fallbackLogin.sourceRanges"
+    label: "Fallback login VPN source ranges"
+    description: "Comma-separated CIDRs allowed to reach /fallback_login, e.g. 192.168.60.0/22,10.0.9.0/24. Never include this cluster's own node/load-balancer network - public traffic arrives from there, so including it makes the restriction a no-op."
+    default: ""
+    type: "string"
+    group: "General"
+
   - variable: "networkPolicy.enabled"
     label: "Restrict incoming access to these workloads"
     description: "Creates one NetworkPolicy per component: varnish and species-gatekeeper accept only the ingress controller, Volto accepts only varnish, debug accepts nothing inbound. Needs the ingress controller namespace below - a wrong value there makes the public site unreachable, so verify it for this cluster first."
