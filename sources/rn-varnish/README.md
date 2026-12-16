@@ -67,6 +67,9 @@ rn-varnish: # Assuming you named your rn-varnish subchart "rn-varnish"
 
 ## Releases
 
+### Version 0.10.4 - 16 December 2026
+- global.clusterDnsPodSelector: optional pod selector for the DNS egress rule (default unchanged: any pod of kube-system) [Olimpiu Rob - [`04e0e03a0`](https://github.com/eea/helm-charts/commit/04e0e03a0d16958f680882fc9be827942658b834)]
+
 ### Version 0.10.3 - 11 December 2026
 - Comments: varnishCFGContent works as non-root, the backend port in the policy must equal the container port [Olimpiu Rob - [`b57592fb6`](https://github.com/eea/helm-charts/commit/b57592fb6d63af8a02d8c25ae3114f7f23051840)]
 
