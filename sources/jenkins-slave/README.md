@@ -1,5 +1,8 @@
 # Releases
 
+### Version 0.12.0 - 16 December 2026
+- Automated release of [eeacms/jenkins-slave-dind:29.6-1258-3](https://github.com/eea/eea.docker.jenkins.slave-dind/releases) [EEA Jenkins - [`d51c3b412`](https://github.com/eea/helm-charts/commit/d51c3b412895c3c3a520535a8b5e92c8705ec8e6)]
+
 ### Version 0.11.0 - 16 December 2026
 - Add ingress in netsecpol to swarm-client port, add proxy to node commands [valentinab25 - [`f1998bfc4`](https://github.com/eea/helm-charts/commit/f1998bfc453eb2c136789564ad26b47db4ca3416)]
 
