@@ -24,6 +24,9 @@ Network Policy:
 
 ## Releases
 
+### Version 0.1.8 - 16 December 2026
+- global.clusterDnsPodSelector: optional pod selector for the DNS egress rule (default unchanged: any pod of kube-system) [Olimpiu Rob - [`2af5923ba`](https://github.com/eea/helm-charts/commit/2af5923ba3bb7c372e56bda4a2927f49afdf4de5)]
+
 ### Version 0.1.7 - 14 December 2026
 - networkPolicy.ldapsEgress, to drop the LDAPS-to-anywhere rule [Olimpiu Rob - [`b4f2f3dc2`](https://github.com/eea/helm-charts/commit/b4f2f3dc2120e59098b73dbb75a17620379088a8)]
 
