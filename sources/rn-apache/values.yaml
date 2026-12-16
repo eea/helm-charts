@@ -45,8 +45,14 @@ registriesHealthChecks:
 zopeBackend: "instance"
 timeout: 30
 proxyTimeout: 30
-# The sentry report uri is used to populate the sentry report in the htconf
+# Where browsers send the violation reports of the Content-Security-Policy
+# below (securityHeaders); empty: no report-uri
 sentryReportUri: ""
+# Apache's own security headers (Content-Security-Policy, X-Content-Type-Options,
+# Referrer-Policy, X-Frame-Options, X-Xss-Protection, Strict-Transport-Security,
+# Server). Set it to false when a proxy in front sets them: browsers enforce
+# every Content-Security-Policy a response has.
+securityHeaders: true
 timezone: Europe/Copenhagen
 # Access log target. stdout by default, so it shows in kubectl logs and is not
 # a file growing in the container's writable layer (was /var/log/bdr_access).

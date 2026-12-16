@@ -11,6 +11,7 @@ BDR Apache Chart for BDR
 - `registriesHealthChecks` - Exact paths (`/<name>` or `/<name>/`) proxied to fixed URLs.
 - `mailtrap.enabled` / `mailtrap.path` / `mailtrap.service` - Optional `/<path>` proxy to an in-cluster mail catcher.
 - `livenessProbe` - TCP check on the HTTP port by default, so Apache is not restarted when Zope is slow or down (an HTTP check on `/` is proxied to Zope). `readinessProbe` stays an HTTP check on `/`.
+- `securityHeaders` - Apache's own security headers (Content-Security-Policy, with `report-uri` from `sentryReportUri` when set, X-Content-Type-Options, Referrer-Policy, X-Frame-Options, X-Xss-Protection, Strict-Transport-Security, Server). Defaults to true; set it to false when the ingress in front sets them, else browsers enforce both Content-Security-Policies. Feature-Policy and Expect-CT, which browsers no longer use, are no longer sent.
 - `accessLog` - Access log target. Defaults to `/proc/self/fd/1` (stdout).
 - `podSecurityContext` / `securityContext` - The image's entrypoint and the httpd master start as root (they write the vhost, chown `logs/`, bind 80/443) and run the workers as `www-data`. The default keeps only NET_BIND_SERVICE, SETUID, SETGID, CHOWN and DAC_OVERRIDE, with RuntimeDefault seccomp and no privilege escalation.
 
