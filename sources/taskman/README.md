@@ -595,6 +595,13 @@ Notes:
 
 ## Releases
 
+### Version 0.53.2 - 16 December 2026
+- taskman: retire the dedicated API host (ingress.api); the flat public-host apiGuard is the single API whitelist
+- templates/taskman-api-ingress.yaml: removed
+- values.yaml: - ingress.api {enabled, host, certificate, tls, whitelistSourceRange}
+- templates/httpd-configmap.yaml: $is_api_host map + $api_reject composite removed; guard = geo $api_src_allow + if ($api_src_allow = 0) return 403
+- README.md: access-model section rewritten for the single public host [Silviu Panaite - [`6fda7c465`](https://github.com/eea/helm-charts/commit/6fda7c465608b7d99a3be6a9cc4ee07f3c98cda2)]
+
 ### Version 0.53.1 - 16 December 2026
 - taskman: whitelist public-host *.json/*.xml by source IP (apiGuard, on by default)
 - values.yaml: + ingress.apiGuard {enabled: true, whitelistSourceRange: "192.168.60.0/22,192.168.64.0/21,10.92.24.0/21,10.50.0.0/16,87.54.7.0/24,10.20.30.0/24,10.0.9.0/24,10.42.0.0/16"}
