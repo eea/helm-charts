@@ -34,7 +34,7 @@ questions:
     group: "Proxy Settings"
 
   - variable: proxy.noProxy
-    default: "localhost,127.0.0.1,.svc,.cluster.local,172.16.0.0/12,10.42.0.0/16,10.43.0.0/16,plone,backend,frontend"
+    default: "localhost,127.0.0.1,0.0.0.0,.svc,.cluster.local,172.16.0.0/12,10.42.0.0/16,10.43.0.0/16,plone,backend,frontend"
     description: "Comma-separated hosts/domains/CIDRs that bypass the proxy; keep cluster-internal names, the dind docker networks (172.16.0.0/12), the pod/service CIDRs and the short container names used by tests (plone, backend, frontend)"
     type: string
     required: false
@@ -47,6 +47,14 @@ questions:
     type: boolean
     required: false
     label: Transparent proxy for docker builds
+    group: "Proxy Settings"
+
+  - variable: proxy.nodeUseEnvProxy
+    default: true
+    description: "Set NODE_USE_ENV_PROXY=1 on the agent, so Node.js 24 built-in fetch (corepack downloading the pinned pnpm/yarn) uses HTTP(S)_PROXY; the transparent proxy does not cover steps run on the agent itself"
+    type: boolean
+    required: false
+    label: Node.js uses the proxy variables
     group: "Proxy Settings"
 
   # Docker Settings
@@ -186,4 +194,11 @@ questions:
     description: "Restrict egress of the agent pods to DNS, internal networks and SSH to GitHub (public HTTP(S) only through the proxy)"
     type: boolean
     label: Egress NetworkPolicy
+    group: "Security"
+
+  - variable: networkPolicy.ingress.enabled
+    default: true
+    description: "Drop all incoming traffic to the agent pods, except the kubelet probe of the transparent proxy from the node addresses"
+    type: boolean
+    label: Ingress NetworkPolicy
     group: "Security"

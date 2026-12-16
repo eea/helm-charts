@@ -52,6 +52,12 @@ proxy:
   httpProxy: ""
   httpsProxy: ""
   noProxy: "localhost,127.0.0.1,0.0.0.0,.svc,.cluster.local,172.16.0.0/12,10.42.0.0/16,10.43.0.0/16,plone,backend,frontend"
+  # Sets NODE_USE_ENV_PROXY=1 on the jenkins-slave container, when a proxy is set: Node.js
+  # 24.5+ / 22.21+ built-in fetch (corepack, which downloads the pinned pnpm/yarn) ignores
+  # HTTP(S)_PROXY without it, and the transparent proxy does not cover the agent's own
+  # processes (Jenkins NodeJS tool steps). Node's NO_PROXY matching may not support CIDR
+  # ranges: Node fetch calls to pod IPs could go to the proxy.
+  nodeUseEnvProxy: true
   # Transparent proxy sidecar (jenkins-slave-dind 29.6-1258-1 or newer), on when a proxy is set:
   # TCP 80/443 from the dind docker networks (docker build RUN steps, docker run containers,
   # buildx builders) to public addresses is redirected with iptables and sent through the proxy
@@ -125,4 +131,12 @@ networkPolicy:
       - 185.199.108.0/22
       - 192.30.252.0/22
     # more NetworkPolicyEgressRule items, e.g. a public host that cannot use the proxy
+    extra: []
+  # Ingress: drop everything (agents only connect out), except the kubelet liveness probe
+  # of the transparent proxy port from the node addresses (02dev nodes: 10.50.4.x)
+  ingress:
+    enabled: true
+    nodeCIDRs:
+      - 10.50.4.0/24
+    # more NetworkPolicyIngressRule items
     extra: []

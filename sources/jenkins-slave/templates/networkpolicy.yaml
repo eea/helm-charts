@@ -1,7 +1,7 @@
 {{- if .Values.networkPolicy.enabled }}
 # Egress of the agent pods (dind traffic leaves with the pod address): DNS, the internal networks
 # (pods, services, HTTP proxy, EEA services) and git over SSH to GitHub. Public HTTP(S) goes
-# through the HTTP proxy, which is in privateCIDRs. Ingress is not restricted here.
+# through the HTTP proxy, which is in privateCIDRs.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -40,4 +40,38 @@ spec:
     {{- with .Values.networkPolicy.egress.extra }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
+{{- with .Values.networkPolicy.ingress }}
+{{- if .enabled }}
+---
+# Ingress of the agent pods: nothing connects to them (the swarm client connects out to
+# jenkins-master), so everything is dropped except the kubelet liveness probe of the
+# transparent proxy port, which comes from the node addresses.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $.Release.Name }}-ingress
+  labels:
+    {{- include "appl.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+  policyTypes:
+    - Ingress
+  ingress:
+    {{- if and $.Values.proxy.transparent.enabled (or $.Values.proxy.httpProxy $.Values.proxy.httpsProxy) .nodeCIDRs }}
+    - from:
+        {{- range .nodeCIDRs }}
+        - ipBlock:
+            cidr: {{ . }}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: {{ $.Values.proxy.transparent.port }}
+    {{- end }}
+    {{- with .extra }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}
+{{- end }}
 {{- end }}

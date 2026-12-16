@@ -153,6 +153,10 @@ spec:
             {{- with include "appl.proxyEnv" . | trim }}
             {{- . | nindent 12 }}
             {{- end }}
+            {{- if and .Values.proxy.nodeUseEnvProxy (or .Values.proxy.httpProxy .Values.proxy.httpsProxy) }}
+            - name: NODE_USE_ENV_PROXY
+              value: "1"
+            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
