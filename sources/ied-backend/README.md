@@ -10,6 +10,9 @@ This chart deployes the European Industrial Emissions Portal backend app
 
 ## Releases
 
+### Version 2.41.0 - 16 December 2026
+- Block local password login on the public site (Entra only, like advisory-board) and optional IP allow-list for /admin [Dobricean Ioan Dorian - [`e22767a`](https://github.com/eea/helm-charts/commit/e22767a54e33b84646058af9bcdba9a5eef12a1f)]
+
 ### Version 2.40.0 - 16 December 2026
 - Security hardening (same as BISE): non-root read-only pods, credentials in a Secret, opt-in NetworkPolicies, dedicated ServiceAccounts, emptyDir sizeLimits, postfix 3.5.0 [Dobricean Ioan Dorian - [`13e9d8d`](https://github.com/eea/helm-charts/commit/13e9d8d734661120cb4fb2a725b89b5fed1ea047)]
 
