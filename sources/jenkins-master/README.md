@@ -1,5 +1,8 @@
 # Releases
 
+### Version 1.0.0 - 16 December 2026
+- Use postfix chart, add more netsecpol on incoming ports [valentinab25 - [`6a2e95d74`](https://github.com/eea/helm-charts/commit/6a2e95d74bc1db937cafde9ed4cca39abe43db99)]
+
 ### Version 0.45.1 - 11 December 2026
 - Disable migration pod [valentinab25 - [`8f269a5e7`](https://github.com/eea/helm-charts/commit/8f269a5e7442164c701f4e1e5b8633a30aec1707)]
 
