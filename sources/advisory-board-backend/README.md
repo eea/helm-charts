@@ -11,6 +11,9 @@ This chart deployes the Climate Advisory Board backend app
 
 ## Releases
 
+### Version 1.72.0 - 16 December 2026
+- Automated release of [eeacms/advisory-board-backend:6.1.7-2](https://github.com/eea/advisory-board-backend/releases) [EEA Jenkins - [`c4befaeb8`](https://github.com/eea/helm-charts/commit/c4befaeb8120a9ba3ad7ac0168684df6dac60df1)]
+
 ### Version 1.71.0 - 15 December 2026
 - Automated release of [eeacms/advisory-board-backend:6.1.7-1](https://github.com/eea/advisory-board-backend/releases) [EEA Jenkins - [`283b1efc4`](https://github.com/eea/helm-charts/commit/283b1efc44a75886aac685bca8dfc0e17838911a)]
 

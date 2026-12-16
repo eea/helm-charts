@@ -1,5 +1,8 @@
 ## Releases
 
+### Version 1.59.0 - 16 December 2026
+- Automated release of [eeacms/clms-backend:6.1.7-1](https://github.com/eea/clms-backend/releases) [EEA Jenkins - [`7c29a351c`](https://github.com/eea/helm-charts/commit/7c29a351c39459d3e2519a96aec25c2487513f31)]
+
 ### Version 1.58.0 - 15 December 2026
 - Automated release of [eeacms/clms-backend:6.1.6-3](https://github.com/eea/clms-backend/releases) [EEA Jenkins - [`fb10d2ac5`](https://github.com/eea/helm-charts/commit/fb10d2ac557d7850a85d6ce11b946f1824336d0c)]
 
