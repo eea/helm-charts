@@ -42,6 +42,27 @@ questions:
     default: ""
     group: "General"
 
+  - variable: "ingress.basicAuth.username"
+    label: "Basic auth username for /admin"
+    description: "Username for the HTTP basic auth prompt in front of /admin"
+    type: "string"
+    default: "eeaploneadmin"
+    group: "General"
+
+  - variable: "ingress.basicAuth.password"
+    label: "Basic auth password for /admin"
+    description: "Set to turn on HTTP basic auth for /admin. Leave empty for none."
+    type: "password"
+    default: ""
+    group: "General"
+
+  - variable: "ingress.basicAuth.existingSecret"
+    label: "Existing Secret for /admin basic auth"
+    description: "Optional Secret with an htpasswd 'auth' key; used instead of the username/password above"
+    type: "string"
+    default: ""
+    group: "General"
+
   - variable: "ingress.blockLocalLogin"
     label: "Block local (password) login"
     description: "Refuse password login, registration and password reset on the public site; users log in with Entra ID only"
