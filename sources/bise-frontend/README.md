@@ -10,6 +10,9 @@ This chart deployes the BISE frontend app
 
 ## Releases
 
+### Version 2.29.3 - 16 December 2026
+- improve bise-frontend: restrict paths to VPN, rename ied- resources to bise- [Claudia Ifrim - [`0c0848a05`](https://github.com/eea/helm-charts/commit/0c0848a0501715adc4a75c3650bcde06010c3f12)]
+
 ### Version 2.29.2 - 15 December 2026
 - improve bise-frontend: per-workload NetworkPolicies, header/cache fixes [Claudia Ifrim - [`24bb4f31a`](https://github.com/eea/helm-charts/commit/24bb4f31a45d26532b8d48b684659620f9895de5)]
 
