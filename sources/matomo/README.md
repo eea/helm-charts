@@ -471,6 +471,9 @@ You don't need to change anything on this container, it should work by having th
 
 ## Releases
 
+### Version 3.19.0 - 16 December 2026
+- Security changes [miahi - [`2da7e7b7e`](https://github.com/eea/helm-charts/commit/2da7e7b7e7402fc5c7571765c492fd8e77ae3fa5)]
+
 ### Version 3.18.5 - 26 November 2026
 - Automated release of nginx:1.31.10 [Valentina Balan - [`e15abf6e8`](https://github.com/eea/helm-charts/commit/e15abf6e83c79625284fcc53aefe273642c43a19)]
 
