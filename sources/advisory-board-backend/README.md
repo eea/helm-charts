@@ -11,6 +11,9 @@ This chart deployes the Climate Advisory Board backend app
 
 ## Releases
 
+### Version 1.73.0 - 16 December 2026
+- Security: deny /admin (classic Plone UI and ZMI) and, like eea-website, portal_setup, acl_users, manage_* and sentry views; refuse POST to @login, @users, reset-password and classic login forms through ++api++ (ingress.blockLocalLogin, on by default) so only Entra ID login is possible
+
 ### Version 1.72.0 - 16 December 2026
 - Automated release of [eeacms/advisory-board-backend:6.1.7-2](https://github.com/eea/advisory-board-backend/releases) [EEA Jenkins - [`c4befaeb8`](https://github.com/eea/helm-charts/commit/c4befaeb8120a9ba3ad7ac0168684df6dac60df1)]
 

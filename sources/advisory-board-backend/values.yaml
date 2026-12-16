@@ -42,6 +42,20 @@ ingress:
   tls: enabled
   blockedPaths:
     - portal_modifier
+    # Same denylist as eea-website (www.eea.europa.eu): Zope management and
+    # setup tools, the root user folder, Sentry views.
+    - (^|/)portal_setup(/|$)
+    - (^|/)acl_users(/|$)
+    - (^|/)manage(_main|_workspace)?(/|$)
+    - (^|/)@@?sentry(/|$)
+    # Classic Plone UI and ZMI. Disabled on all environments until EEA agrees
+    # on a common way to expose it; remove this entry to open /admin again.
+    - ^/admin(/|$)
+  # Refuse POST to the plone.restapi endpoints used for local (password)
+  # accounts: @login (password login; GET stays open, Volto reads the Entra
+  # login button from it), @users (registration) and reset-password. Local
+  # accounts have no 2FA; users log in with Entra ID only.
+  blockLocalLogin: true
 
 nginx:
   adminWhitelistSourceRange: ""
