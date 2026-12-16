@@ -56,6 +56,9 @@ an unrelated destination is blocked before enabling the same policy in productio
 
 ## Releases
 
+### Version 7.87.5 - 16 December 2026
+- Security: return 404 for the local login and account pages (fallback_login, register, passwordreset, change-password), like eea-website
+
 ### Version 7.87.4 - 15 December 2026
 - Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`8b235d68e`](https://github.com/eea/helm-charts/commit/8b235d68e41ea32c1edacfa558fac604016355b1)]
 

@@ -57,6 +57,8 @@ ingress:
   annotations:
     cert-manager.io/cluster-issuer: 01dev-eea-letsencrypt
     nginx.ingress.kubernetes.io/configuration-snippet: |-
+      if ($uri ~* "\.map$") { return 404; }
+      if ($uri ~* "(^|/)(fallback_login|register|passwordreset|change-password)(/|$)") { return 404; }
       more_set_headers 'Server HTTPS'
         'Strict-Transport-Security max-age=31536000; includeSubDomains; preload'
         'X-Content-Type-Options nosniff'
