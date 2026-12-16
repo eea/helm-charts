@@ -117,20 +117,30 @@ data:
 
         # ================================================================
         # API ENTRY-POINT GUARD
-        # The API (*.json/*.xml) is served only on the dedicated internal
-        # API host (source IPs restricted at its ingress). On the public UI
-        # host EVERY *.json/*.xml request gets 403, whether or not it
-        # carries an API key. Session-based UI requests and the helpdesk
-        # widget (non-*.json paths) are unaffected.
+        # *.json/*.xml is rejected (403) on every host that is not the
+        # dedicated API host unless the source IP is whitelisted
+        # (ingress.apiGuard.whitelistSourceRange). Flat: UI AJAX is
+        # covered too. The dedicated API host is exempt at this level;
+        # its ingress restricts source IPs itself.
         # ================================================================
-        {{- if .Values.ingress.api.enabled }}
+        {{- if or .Values.ingress.apiGuard.enabled .Values.ingress.api.enabled }}
+        geo $api_src_allow {
+            default 0;
+        {{- if .Values.ingress.apiGuard.whitelistSourceRange }}
+        {{- range splitList "," .Values.ingress.apiGuard.whitelistSourceRange }}
+            {{ trim . }} 1;
+        {{- end }}
+        {{- end }}
+        }
         map $host $is_api_host {
             default 0;
+        {{- if .Values.ingress.api.host }}
             {{ .Values.ingress.api.host }} 1;
+        {{- end }}
         }
-        map $is_api_host $api_forbidden {
+        map "$is_api_host:$api_src_allow" $api_reject {
             default 0;
-            "0" 1;
+            "0:0" 1;
         }
         {{- end }}
 
@@ -259,10 +269,11 @@ data:
             }
 
             # ===========================================================
-            # API (JSON/XML): 403 on the public host, proxied on the API
-            # host (source IPs already restricted at the ingress)
+            # API (JSON/XML): 403 on non-API hosts unless the source IP
+            # is whitelisted; proxied on the API host (its ingress
+            # restricts source IPs)
             # ===========================================================
-            {{- if .Values.ingress.api.enabled }}
+            {{- if or .Values.ingress.apiGuard.enabled .Values.ingress.api.enabled }}
             # UI features that legitimately call .json from the browser on
             # the public host are exempt from the guard (first regex match
             # wins, so these precede the API location).
@@ -287,7 +298,7 @@ data:
                 proxy_cache off;
             }
             location ~* \.(json|xml)$ {
-                if ($api_forbidden = 1) {
+                if ($api_reject = 1) {
                     return 403;
                 }
                 proxy_pass http://redmine;
