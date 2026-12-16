@@ -1,3 +1,19 @@
+{{- /*
+VPN-only access to /admin (the Plone ZMI).
+
+Off by default. When ingress.admin.enabled is true the render FAILS unless
+ingress.admin.sourceRanges is also set - an admin path with no allow-list is
+the exposure this exists to close. No Basic Auth: VPN membership is the only
+control asked for here, not a second factor.
+*/}}
+{{- if .Values.ingress.admin.enabled }}
+{{- $ranges := .Values.ingress.admin.sourceRanges }}
+{{- if kindIs "string" $ranges }}
+  {{- $ranges = regexSplit ",\\s*" $ranges -1 }}
+{{- end }}
+{{- if not $ranges }}
+  {{- fail "ingress.admin.enabled requires ingress.admin.sourceRanges - an admin path with no allow-list is the exposure this exists to close" }}
+{{- end }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -6,18 +22,27 @@ metadata:
     {{- include "appl.labels" . | nindent 4 }}
     component: fise-admin
   annotations:
+    {{- /*
+      Shared annotations are merged FIRST, admin-specific ones last, so a
+      future ingress.annotations override can never silently replace the
+      whitelist-source-range (or any other key) below via YAML's
+      last-duplicate-key-wins rule - the same footgun cca-frontend's own
+      admin-ingress.yaml documents.
+    */}}
+    {{- with .Values.ingress.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
     nginx.ingress.kubernetes.io/rewrite-target: /VirtualHostBase/https/{{ .Values.plone.hostname }}:443/{{ .Values.plone.site }}/VirtualHostRoot/_vh_admin/$1
     nginx.ingress.kubernetes.io/use-regex: "true"
     nginx.ingress.kubernetes.io/proxy-body-size: 100m
+    nginx.ingress.kubernetes.io/whitelist-source-range: {{ join "," $ranges | quote }}
     # Blocked at server level so that it also covers the paths of this host that
     # are served by other ingresses (e.g. the site root).
     nginx.ingress.kubernetes.io/server-snippet: |
 {{ include "appl.blockSnippet" . | indent 6 }}
     nginx.ingress.kubernetes.io/configuration-snippet: |
 {{ include "appl.blockSnippet" . | indent 6 }}
-  {{- with .Values.ingress.annotations }}
-    {{- toYaml . | nindent 4 }}
-  {{- end }}
+{{ include "appl.securityHeadersSnippet" . | indent 6 }}
 
 spec:
   ingressClassName: nginx
@@ -40,4 +65,4 @@ spec:
     secretName: {{ .Values.ingress.certificate }}
     {{- end  }}
   {{- end  }}
-   
+{{- end }}
