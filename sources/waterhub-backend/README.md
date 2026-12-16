@@ -6,6 +6,9 @@ Deploy in the same namespace as `plone-postgres`, `waterhub-backend` and `waterh
 
 ## Releases
 
+### Version 0.4.0 - 16 December 2026
+- Automated release of [eeacms/waterhub-backend:6.1.7-2](https://github.com/eea/waterhub-backend/releases) [EEA Jenkins - [`6a042d780`](https://github.com/eea/helm-charts/commit/6a042d7805bb22828071ec35a366327015de947f)]
+
 ### Version 0.3.0 - 15 December 2026
 - Automated release of [eeacms/waterhub-backend:6.1.7-1](https://github.com/eea/waterhub-backend/releases) [EEA Jenkins - [`43065d381`](https://github.com/eea/helm-charts/commit/43065d3813e39915ba9cf36eca0ec72f8a49d487)]
 
