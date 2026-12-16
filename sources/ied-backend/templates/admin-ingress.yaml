@@ -22,6 +22,11 @@ metadata:
   {{- with .Values.ingress.annotations }}
     {{- toYaml . | nindent 4 }}
   {{- end }}
+  {{- if or .Values.ingress.basicAuth.existingSecret (and .Values.ingress.basicAuth.username .Values.ingress.basicAuth.password) }}
+    nginx.ingress.kubernetes.io/auth-type: basic
+    nginx.ingress.kubernetes.io/auth-secret: {{ include "appl.basicAuthSecretName" . }}
+    nginx.ingress.kubernetes.io/auth-realm: "Restricted Area"
+  {{- end }}
 
 spec:
   ingressClassName: nginx

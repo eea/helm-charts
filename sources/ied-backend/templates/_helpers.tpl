@@ -148,3 +148,14 @@ Usage: include "appl.dataChecksum" (dict "root" $ "file" "/varnish-configmap.yam
 {{- $doc := include (print .root.Template.BasePath .file) .root | fromYaml | default dict -}}
 {{- pick $doc "data" "stringData" "binaryData" | toJson | sha256sum -}}
 {{- end }}
+
+{{/*
+Name of the Secret holding the htpasswd "auth" key for /admin basic auth.
+*/}}
+{{- define "appl.basicAuthSecretName" -}}
+{{- if .Values.ingress.basicAuth.existingSecret -}}
+{{- .Values.ingress.basicAuth.existingSecret -}}
+{{- else -}}
+{{- printf "%s-basic-auth" (include "appl.fullname" .) -}}
+{{- end -}}
+{{- end }}

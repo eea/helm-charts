@@ -53,6 +53,50 @@
     required: true
     group: "General"
     
+  - variable: "ingress.admin.enabled"
+    label: "Restrict /admin to VPN"
+    description: "OFF by default. When on, the existing /admin route (templates/admin-ingress.yaml) is restricted to ingress.admin.sourceRanges - the render FAILS if that list is empty, so /admin never opens unrestricted. No Basic Auth: VPN membership is the only control asked for."
+    default: false
+    type: "boolean"
+    group: "General"
+
+  - variable: "ingress.admin.sourceRanges"
+    label: "Admin VPN source ranges"
+    description: "Comma-separated CIDRs allowed to reach /admin, e.g. 192.168.60.0/22,10.0.9.0/24. Never include this cluster's own node/load-balancer network - public traffic arrives from there, so including it makes the restriction a no-op."
+    default: ""
+    type: "string"
+    group: "General"
+
+  - variable: "networkPolicy.enabled"
+    label: "Restrict incoming access to these workloads"
+    description: "Creates one NetworkPolicy per component: varnish accepts only the ingress controller, the fise-frontend Volto pods and debug; plone accepts only varnish plus debug; debug/entrasync/zodbpack accept nothing inbound. Needs the ingress controller namespace below - a wrong value there makes the public site unreachable, so verify it for this cluster first."
+    type: "boolean"
+    default: false
+    required: true
+    group: "Network policy"
+    show_subquestion_if: true
+    subquestions:
+      - variable: "networkPolicy.ingressControllerNamespace"
+        label: "Ingress controller namespace"
+        description: "Namespace the ingress controller pods run in (kube-system on RKE2). Only correct when the controller is not hostNetwork; for anything else set networkPolicy.ingressController in the values YAML instead."
+        type: "string"
+        default: "kube-system"
+
+  - variable: "egress.enabled"
+    label: "Restrict outgoing access (allow-list)"
+    description: "Restricts varnish (DNS + plone) and zodbpack (DNS + PostgreSQL). Plone, debug and entrasync stay unrestricted until their external destinations are measured and enabled under egress.components in the values YAML - a missing destination hangs until it times out rather than failing cleanly."
+    type: "boolean"
+    default: false
+    required: true
+    group: "Network policy"
+
+  - variable: "existingSecret"
+    label: "Existing Secret for backend credentials"
+    description: "Optional Secret holding POSTGRES_PASSWORD and sensitive environment keys"
+    type: "string"
+    default: ""
+    group: "General"
+
   - variable: "links.memcached"
     label: "Memcached service"
     description: "Memcached service for python caching, SERVICE.NAMESPACE"
@@ -188,7 +232,7 @@
 
   - variable: "plone.database.POSTGRES_PASSWORD"
     label: "PostgreSQL password"
-    type: "string"
+    type: "password"
     default: "zope"
     required: true
     group: "Plone configuration"
@@ -406,33 +450,37 @@
     show_subquestion_if: false
     group: "Mail"
     subquestions:
-    - variable: "postfix.mtpRelay"
-      label: "Postfix relay"
-      required: true
-      description: "Postfix SMTP relay"
-      type: "string"
-      default: "ironports.eea.europa.eu"
-    - variable: "postfix.mtpPort"
-      label: "Postfix relay port"
-      description: "Postfix SMTP relay port"
-      type: "int"
-      required: true
-      default: 8587
-    - variable: "postfix.mtpUser"
-      label: "Postfix user"
-      description: "Without authentication, emails will not be sent"
-      type: "string"
-      required: true
-    - variable: "postfix.mtpPass"
-      label: "Postfix password"
-      description: "Without authentication, emails will not be sent"
-      type: "string"
-      required: true
-    - variable: "postfix.serverName"
-      label: "Application url"
-      type: "string"
-      required: true
-
+      - variable: "postfix.mtpRelay"
+        label: "Postfix relay"
+        required: true
+        description: "Postfix SMTP relay"
+        type: "string"
+        default: "ironports.eea.europa.eu"
+      - variable: "postfix.mtpPort"
+        label: "Postfix relay port"
+        description: "Postfix SMTP relay port"
+        type: "int"
+        required: true
+        default: 8587
+      - variable: "postfix.mtpUser"
+        label: "Postfix user"
+        description: "Without authentication, emails will not be sent"
+        type: "string"
+        required: true
+      - variable: "postfix.mtpPass"
+        label: "Postfix password"
+        description: "Without authentication, emails will not be sent. Leave empty when using postfix.mtpPassExistingSecret. Anything typed here stays in the Helm release values, readable by anyone with Secret read access in the namespace."
+        type: "password"
+        required: false
+      - variable: "postfix.mtpPassExistingSecret"
+        label: "Existing Secret for Postfix password"
+        description: "Name of a pre-created Secret holding MTP_PASS (preferred over the inline postfix.mtpPass)"
+        type: "string"
+        default: ""
+      - variable: "postfix.serverName"
+        label: "Application url"
+        type: "string"
+        required: true
 
   - variable: "postfix.mailtrap.httpenabled"
     label: "Create mailtrap service for port 80"
@@ -472,3 +520,18 @@
     description: "If empty, https will not be enabled"
     default: "mailtrap.01dev.eea.europa.eu-tls"
     group: "Mail"
+
+  - variable: "postfix.networkPolicy.enabled"
+    label: "Enable Postfix NetworkPolicies"
+    description: "Restrict SMTP ingress to the same namespace and egress to cluster DNS plus the relay port"
+    type: "boolean"
+    default: true
+    required: true
+    group: "Mail"
+    show_subquestion_if: true
+    subquestions:
+      - variable: "postfix.networkPolicy.relayEgressCidr"
+        label: "SMTP relay egress CIDR"
+        description: "Destination allowed on postfix.mtpPort, or on TCP 25 when mtpPort is empty. Default covers ironports.eea.europa.eu (10.92.27.5 and 10.92.27.14). Must not cover 169.254.169.254/32."
+        type: "string"
+        default: "10.92.27.0/28"

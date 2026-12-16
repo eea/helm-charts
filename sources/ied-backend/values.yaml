@@ -249,6 +249,13 @@ ingress:
   # Optional comma-separated CIDRs allowed to reach /admin (e.g. the EEA
   # VPN). Empty means no restriction.
   adminWhitelistSourceRange: ""
+  # Optional HTTP basic auth in front of /admin (a browser prompt before the
+  # Plone login). On when existingSecret is set (a Secret with an htpasswd
+  # "auth" key) or when both username and password are set.
+  basicAuth:
+    existingSecret: ""
+    username: eeaploneadmin
+    password: ""
 
 plone:
   serviceType: ClusterIP
