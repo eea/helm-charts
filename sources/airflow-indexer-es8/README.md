@@ -1,5 +1,8 @@
 ## Releases
 
+### Version 0.2.13 - 16 December 2026
+- Add the Airflow 3 execution API task JWT secret, shared by all airflow components. The execution API authenticates task instances with JWTs signed by the scheduler with `[api_auth] jwt_secret` and verified by the webserver; the chart set no value, so each component generated its own random key at startup and every task failed with `403 Invalid auth token` once 0.2.11 made the webserver reachable. Changes: `airflowSecrets.executionApiJwtSecret` value (empty = generated at render time, pin it in your values to keep it stable across upgrades), the chart Secret now always carries `execution-api-jwt-secret`, and the worker/scheduler/dag-processor/webserver deployments read it as `AIRFLOW__API_AUTH__JWT_SECRET`. Verified live on 01prod: with the shared secret the previously failing tasks authenticate. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198)
+
 ### Version 0.2.12 - 16 December 2026
 - Raise the `airflow-dag-processor` memory limit from 2Gi (request 1Gi) to 8Gi (request 4Gi), in line with the scheduler (8Gi/4Gi). On 01prod the 2Gi limit made the container exit 137 (SIGKILL of the whole pod cgroup) within ~1-2s of start, in the entrypoint's DB connection check, crash-looping on every node it was scheduled to; the same image/command with 8Gi/4Gi starts and stays up (verified live on 01prod before cutting this release). Found during the 0.2.11 rollout on 01prod. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198)
 

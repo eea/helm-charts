@@ -4,6 +4,11 @@ airflowSecrets:
   create: false
   existingSecretName: ""
   fernetKey: ""
+  # Airflow 3 execution API task JWT: the scheduler signs task tokens with
+  # [api_auth] jwt_secret and the webserver verifies them, so all airflow
+  # components must share one value. Empty => generated at render time;
+  # pin a value in your values file to keep it stable across upgrades.
+  executionApiJwtSecret: ""
   wwwPassword: ""
   sdiAuth: ""
 airflowInit:
