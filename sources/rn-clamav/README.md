@@ -22,6 +22,9 @@ Clamav scanner for Reportek.
 
 ## Releases
 
+### Version 1.0.4 - 16 December 2026
+- global.clusterDnsPodSelector: optional pod selector for the DNS egress rule (default unchanged: any pod of kube-system) [Olimpiu Rob - [`58a8de24c`](https://github.com/eea/helm-charts/commit/58a8de24cd6342f8686486f2cca2f6b72b9825f7)]
+
 ### Version 1.0.3 - 11 December 2026
 - Docs: runs as clamav (100:101) without the image's /init, read-only root filesystem, tmpSizeLimit, ingress from allowedComponents [Olimpiu Rob - [`7ab738199`](https://github.com/eea/helm-charts/commit/7ab738199b1139356e0981c8f202f763a74ebe17)]
 
