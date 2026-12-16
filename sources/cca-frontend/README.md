@@ -33,6 +33,9 @@ then bumps `appVersion` and releases through `release.sh`.
 
 ## Releases
 
+### Version 0.103.0 - 16 December 2026
+- Automated release of [eeacms/cca-frontend:4.56.0](https://github.com/eea/cca-frontend/releases) [EEA Jenkins - [`43a543654`](https://github.com/eea/helm-charts/commit/43a54365402ca34bb58c4d12635929dca2ea4965)]
+
 ### Version 0.102.1 - 12 December 2026
 - Automated release of nginx:1.31.11 [EEA Jenkins - [`e4b7b5ab2`](https://github.com/eea/helm-charts/commit/e4b7b5ab2a6d150f4230573d8ab46d0746b4373f)]
 
