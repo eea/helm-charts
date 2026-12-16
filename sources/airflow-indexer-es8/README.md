@@ -1,5 +1,8 @@
 ## Releases
 
+### Version 0.2.12 - 16 December 2026
+- Raise the `airflow-dag-processor` memory limit from 2Gi (request 1Gi) to 8Gi (request 4Gi), in line with the scheduler (8Gi/4Gi). On 01prod the 2Gi limit made the container exit 137 (SIGKILL of the whole pod cgroup) within ~1-2s of start, in the entrypoint's DB connection check, crash-looping on every node it was scheduled to; the same image/command with 8Gi/4Gi starts and stays up (verified live on 01prod before cutting this release). Found during the 0.2.11 rollout on 01prod. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198)
+
 ### Version 0.2.11 - 16 December 2026
 - Fix Airflow 3 task execution failing with `Could not reach the Execution API server ... server=http://localhost:8080/execution/ error=[Errno 111] Connection refused` (first seen on 01prod 2026-12-16 when a task actually ran). Two gaps: (1) the chart never set `AIRFLOW__CORE__EXECUTION_API_SERVER_URL` — the Airflow 3 task runner defaults to `localhost:8080`, valid only in a single-container setup (the crawler repo's reference docker-compose sets it explicitly on every service); it is now set to `http://<release>-<chart>-airflow-webserver:8080/execution/` on the scheduler, worker, dag-processor and webserver deployments. (2) the per-workload egress NetworkPolicies had no airflow → webserver 8080 rule, so even the correct service URL was dropped (timeout); added egress from `airflow-scheduler`/`airflow-worker`/`airflow-dag-processor` to the `airflow-webserver` pod 8080. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198)
 
