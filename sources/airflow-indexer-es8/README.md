@@ -1,5 +1,8 @@
 ## Releases
 
+### Version 0.2.11 - 16 December 2026
+- Fix Airflow 3 task execution failing with `Could not reach the Execution API server ... server=http://localhost:8080/execution/ error=[Errno 111] Connection refused` (first seen on 01prod 2026-12-16 when a task actually ran). Two gaps: (1) the chart never set `AIRFLOW__CORE__EXECUTION_API_SERVER_URL` — the Airflow 3 task runner defaults to `localhost:8080`, valid only in a single-container setup (the crawler repo's reference docker-compose sets it explicitly on every service); it is now set to `http://<release>-<chart>-airflow-webserver:8080/execution/` on the scheduler, worker, dag-processor and webserver deployments. (2) the per-workload egress NetworkPolicies had no airflow → webserver 8080 rule, so even the correct service URL was dropped (timeout); added egress from `airflow-scheduler`/`airflow-worker`/`airflow-dag-processor` to the `airflow-webserver` pod 8080. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198)
+
 ### Version 0.2.10 - 15 December 2026
 - Backport to main the logstash changes that shipped in 0.2.7/0.2.8 (deployed to 01prod from the `release/airflow-indexer-es8-0.2.8` branch) but were never merged: logstash image `eeacms/logstash:v0.0.3` → `8.19.26-ro` (read-only-rootfs-safe entrypoint, runtime config assembled in /tmp via `--path.settings`; v0.0.3's `rm`/`ln -s` fails under `readOnlyRootFilesystem`) and logstash egress to rabbitmq 5672 in the per-workload egress NetworkPolicies (the `search_queue` consumer). 0.2.9 was cut before the merge and lacks these — deploying 0.2.9 to 01prod would have regressed logstash to 7.16.1 and dropped the 5672 rule. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198)
 

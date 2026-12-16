@@ -51,6 +51,19 @@ spec:
     - port: 6379
       protocol: TCP
 {{- end }}
+{{- if has $component (list "airflow-scheduler" "airflow-worker" "airflow-dag-processor") }}
+  # airflow-webserver (execution API, Airflow 3 task state / heartbeat)
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $ns }}
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/component: airflow-webserver
+    ports:
+    - port: 8080
+      protocol: TCP
+{{- end }}
 {{- if has $component (list "airflow-worker" "flower" "logstash") }}
   # rabbitmq (celery broker; logstash search_queue consumer)
   - to:

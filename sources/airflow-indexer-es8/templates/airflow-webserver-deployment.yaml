@@ -58,6 +58,8 @@ spec:
           value: "{{ .Values.airflowWebserver.env.AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION }}"
         - name: AIRFLOW__CORE__DAG_CONCURRENCY
           value: "{{ .Values.airflowWebserver.env.AIRFLOW__CORE__DAG_CONCURRENCY }}"
+        - name: AIRFLOW__CORE__EXECUTION_API_SERVER_URL
+          value: "http://{{ .Release.Name }}-{{ .Chart.Name }}-airflow-webserver:8080/execution/"
         - name: AIRFLOW__CORE__EXECUTOR
           value: "{{ .Values.airflowWebserver.env.AIRFLOW__CORE__EXECUTOR }}"
         - name: AIRFLOW__CORE__FERNET_KEY
