@@ -10,6 +10,9 @@ This chart deployes the European Industrial Emissions Portal frontend app
 
 ## Releases
 
+### Version 1.50.0 - 16 December 2026
+- Return 404 for local login pages (fallback_login, register, passwordreset, change-password), like advisory-board [Dobricean Ioan Dorian - [`ccf02d9`](https://github.com/eea/helm-charts/commit/ccf02d9343a474ee067541a982047959b5db81e2)]
+
 ### Version 1.49.0 - 16 December 2026
 - Security hardening (same as BISE): non-root read-only pods, credentials in a Secret, opt-in NetworkPolicies, dedicated ServiceAccounts, emptyDir sizeLimits [Dobricean Ioan Dorian - [`54ea01c`](https://github.com/eea/helm-charts/commit/54ea01c7c6d35a0cd95a36924b676371b65b6212)]
 
