@@ -14,6 +14,7 @@ spec:
           labels:
             app.kubernetes.io/name: {{ .Release.Name }}-geoipupdate
         spec:
+          {{- include "appl.podSecurity" (dict "root" $) | nindent 10 }}
           containers:
             - name: geoipupdate
               image: "{{ .Values.geoipupdate.image }}"
@@ -24,11 +25,21 @@ spec:
                  value: {{ $value | quote }}
                {{- end }}
              {{- end }}
+              {{- include "appl.containerSecurityContext" (dict "root" $ "caps" "geoipupdate") | nindent 14 }}
               volumeMounts:
                 - mountPath: "/usr/share/GeoIP"
                   name: geoipupdate-pv
+                - mountPath: /tmp
+                  name: tmp
+                # the image entrypoint writes its config and healthcheck file here
+                - mountPath: /var/lib/geoipupdate
+                  name: geoipupdate-state
           restartPolicy: Never
           volumes:
+            - name: tmp
+              emptyDir: { }
+            - name: geoipupdate-state
+              emptyDir: { }
             - name: geoipupdate-pv
               persistentVolumeClaim:
                 claimName: {{ .Release.Name }}-misc-pvc

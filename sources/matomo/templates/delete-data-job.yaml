@@ -19,10 +19,7 @@ spec:
           labels:
             app.kubernetes.io/name: {{ .Release.Name }}-delete-data
         spec:
-          securityContext:
-            runAsUser: 0
-            runAsGroup: 0
-            fsGroup: 0
+          {{- include "appl.podSecurity" (dict "root" $ "podSecurityContext" (dict "runAsUser" 0 "runAsGroup" 0 "fsGroup" 0)) | nindent 10 }}
           initContainers:
           - name: wait-for-mariadb
             image: busybox
@@ -32,6 +29,7 @@ spec:
               - >
                 until nc -z mariadb 3306;
                 do echo waiting for mariadb; sleep 2; done;
+            {{- include "appl.containerSecurityContext" (dict "root" $ "caps" "waitForMariadb") | nindent 12 }}
           containers:
             - name: matomocron-delete-data
               image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
@@ -59,6 +57,7 @@ spec:
                   value: "{{ .Values.matomocronDeleteData.environment.daysToKeep }}"
                 - name: SITE_TO_DELETE
                   value: "{{ .Values.matomocronDeleteData.environment.siteToDelete }}"
+              {{- include "appl.containerSecurityContext" (dict "root" $ "caps" "matomoJobs") | nindent 14 }}
               command:
                 - sh
                 - -c
@@ -70,6 +69,12 @@ spec:
                 limits:
                   memory: "{{ .Values.matomocronDeleteData.resources.limits.memory }}"
               volumeMounts:
+                # run_env_prepare.sh copies the code, /config and /plugins
+                # here; core:archive writes its cache and locks under tmp/.
+                - name: matomo-html
+                  mountPath: /var/www/html
+                - name: tmp
+                  mountPath: /tmp
                 - name: matomo-config
                   mountPath: /config
                   readOnly: true
@@ -78,6 +83,10 @@ spec:
                   readOnly: true
           restartPolicy: Never
           volumes:
+            - name: matomo-html
+              emptyDir: { }
+            - name: tmp
+              emptyDir: { }
             - name: matomo-config
               persistentVolumeClaim:
                 claimName: {{ $release }}-config-pvc

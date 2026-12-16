@@ -40,6 +40,132 @@ helm upgrade my-matomo-release eea/matomo --namespace matomo-namespace
 
 It's recommended to check the release notes for any breaking changes or specific upgrade instructions before upgrading. You may also want to back up your Matomo instance (database and persistent volume data) before performing an upgrade.
 
+## Public / internal access split
+
+With `ingress.split.enabled: true` the chart creates two Ingresses for the same
+hostname:
+
+| Ingress | Paths | Access |
+|---------|-------|--------|
+| `<release>-ingress-public` | `ingress.split.publicPaths`: `/matomo.php`, `/piwik.php`, `/matomo.js`, `/piwik.js`, `/js/` (compressed tracker, Tag Manager containers), `/plugins/HeatmapSessionRecording/configs.php` | Internet |
+| `<release>-ingress` | `/` (UI, API, reports, everything else) | Only `ingress.split.internalSourceRanges` |
+
+ingress-nginx merges both into one server block. The public paths are Exact or
+Prefix matches, more specific than `/`, so tracking requests take the public
+route. No regex paths are used. Only the internal Ingress carries the
+cert-manager annotation; both use the same TLS secret.
+
+Things that stop working from outside the internal network:
+
+- the opt-out iframe/JS (`index.php?module=CoreAdminHome&action=optOut...`) if
+  a public site embeds it;
+- embedded widgets (`module=Widgetize`) and API calls from outside;
+- log import or other jobs that call the API from outside the internal ranges.
+
+Add paths to `ingress.split.publicPaths` if any of these are needed.
+
+`ingress.split.restrictPodAccess: true` also limits the Matomo pod's HTTP port
+to the ingress controller (`ingress.split.ingressControllerSelector`, default
+namespace `kube-system`) and pods in this namespace. Without it, any pod in the
+cluster can reach the UI directly.
+
+Verify after enabling, from a machine **outside** the internal ranges:
+
+    curl -s -o /dev/null -w '%{http_code}\n' https://<host>/                # 403
+    curl -s -o /dev/null -w '%{http_code}\n' https://<host>/matomo.js       # 200
+    curl -s -o /dev/null -w '%{http_code}\n' https://<host>/matomo.php      # 200
+    curl -s -o /dev/null -w '%{http_code}\n' -H 'X-Forwarded-For: <an internal IP>' https://<host>/   # must stay 403
+
+A 200 on `/` means the controller does not see the real client IP; a 200 on
+the last line means it trusts a spoofable `X-Forwarded-For`.
+
+## Read-only root filesystem
+
+`readOnlyRootFilesystem: true` (default) mounts the root filesystem of every
+container read-only, except the postfix subchart (its entrypoint generates
+`/etc/postfix/main.cf` and the mail queue lives in `/var/spool/postfix`).
+Paths the applications write to are `emptyDir` volumes:
+
+| Container | Writable paths |
+|-----------|----------------|
+| matomo (php-fpm) | `/var/www/html` (code copy, already an emptyDir), `/tmp`; config, plugins and misc are on PVCs |
+| nginx | `/var/cache/nginx`, `/run` |
+| archive, delete-data, ldapsync jobs | `/var/www/html` (`run_env_prepare.sh` copies the code, `/config` and `/plugins` here), `/tmp` |
+| mariadb | `/run/mysqld`, `/tmp` (temporary tables) |
+| geoipupdate | `/tmp`, `/var/lib/geoipupdate` |
+| init containers | none |
+
+The emptyDir volumes use node disk, as the container layer did before.
+If a container fails with `Read-only file system`, add an emptyDir for that
+path or set `readOnlyRootFilesystem: false`.
+
+After the first upgrade, check:
+
+```sh
+kubectl -n <ns> logs deploy/<release>-matomo -c matomo
+kubectl -n <ns> logs deploy/<release>-matomo -c nginx
+kubectl -n <ns> create job --from=cronjob/<release>-archive-0 ro-test-archive
+kubectl -n <ns> create job --from=cronjob/<release>-geoipupdate ro-test-geoip
+kubectl -n <ns> logs job/ro-test-archive -c matomocron-archive-0
+kubectl -n <ns> logs job/ro-test-geoip
+```
+
+## Container hardening and outbound traffic
+
+### Pods and containers
+
+- **Service-account token:** no pod mounts one (`automountServiceAccountToken: false`).
+  No Matomo workload calls the Kubernetes API.
+- **`containerSecurity.enabled: true`** (default) sets, on every Matomo
+  container: `allowPrivilegeEscalation: false`, the `RuntimeDefault` seccomp
+  profile (pod level), and `capabilities.drop: [ALL]` with only the
+  capabilities listed in `containerSecurity.capabilities.<container>` added
+  back. The images still start as root, so they keep the root capabilities
+  they use (chown of the code copy, switching to the worker user, binding
+  port 80). If a container fails with `Operation not permitted`, add the
+  missing capability to its list.
+- The postfix subchart has its own hardening (`postfix.securityContext`).
+- Running as non-root is not implemented yet.
+
+### Outbound traffic (egress)
+
+With `securityEnabled` and `egress.enabled` (both default `true`), each
+component gets a NetworkPolicy that denies all outbound traffic except:
+
+| Component | DNS | mariadb:3306 | postfix:25 | matomo pod | HTTPS to public addresses |
+|-----------|-----|--------------|------------|------------|---------------------------|
+| matomo (web) | yes | yes | yes | – | if `egress.matomoInternet` |
+| archive jobs | yes | yes | yes (scheduled reports) | yes | if `egress.matomoInternet` |
+| delete-data job | yes | yes | – | yes | – |
+| ldapsync job | yes | yes | – | – | yes (Entra ID, Microsoft Graph) |
+| geoipupdate job | yes | – | – | – | yes (MaxMind) |
+| mariadb | no egress at all | | | | |
+| postfix | subchart: DNS and the relay port | | | | |
+
+"Public addresses" is `egress.internet.cidr` minus `egress.internet.except`
+(private ranges and link-local, including cloud metadata), on
+`egress.internet.ports` (443). If outbound traffic must go through an HTTP
+proxy or another internal service, add rules under `egress.extra.<component>`.
+
+`egress.matomoInternet` covers Matomo's update check, Marketplace and feeds.
+To turn it off, first disable these features in `config/config.ini.php`:
+
+```ini
+[General]
+enable_internet_features = 0
+```
+
+After enabling, check on dev:
+
+```sh
+kubectl -n <ns> create job --from=cronjob/<release>-ldapsync egress-test-ldap
+kubectl -n <ns> create job --from=cronjob/<release>-geoipupdate egress-test-geoip
+kubectl -n <ns> create job --from=cronjob/<release>-archive-0 egress-test-archive
+kubectl -n <ns> logs job/egress-test-ldap -c matomocron-ldapsync
+```
+
+The ldapsync job always reports success (`|| true`), so read its log.
+
 ## Configurable Parameters
 
 The following table lists the configurable parameters of the Matomo chart and their default values.

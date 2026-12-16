@@ -15,6 +15,36 @@ questions:
     required: true
     group: "General"
 
+  - variable: "readOnlyRootFilesystem"
+    label: "Read-only root filesystem"
+    description: "Mount container root filesystems read-only (all except postfix). Writable paths use emptyDir volumes."
+    default: true
+    type: "boolean"
+    group: "General"
+
+  - variable: "containerSecurity.enabled"
+    label: "Container hardening"
+    description: "Drop Linux capabilities (keep only the ones each container needs), disable privilege escalation and use the RuntimeDefault seccomp profile. Capability lists are in values (containerSecurity.capabilities)."
+    default: true
+    type: "boolean"
+    group: "General"
+
+  - variable: "egress.enabled"
+    label: "Restrict outbound traffic"
+    description: "NetworkPolicies that allow each Matomo pod only DNS, the database, postfix, and HTTPS to public addresses where needed. Requires Enable Security."
+    default: true
+    type: "boolean"
+    show_if: "securityEnabled=true"
+    group: "General"
+
+  - variable: "egress.matomoInternet"
+    label: "Allow Matomo web and archiving to reach the internet (HTTPS)"
+    description: "Needed for update checks, Marketplace and feeds. Turn off after setting enable_internet_features = 0 in config.ini.php."
+    default: true
+    type: "boolean"
+    show_if: "egress.enabled=true"
+    group: "General"
+
   - variable: pvc.resourcePolicyKeep
     label: "Keep data"
     type: bool
@@ -261,6 +291,31 @@ questions:
     show_if: "ingress.tls"
     group: Ingress
 
+  - variable: "ingress.split.enabled"
+    label: "Split public / internal access"
+    description: "Two ingresses on the same host: only the tracking endpoints (matomo.php, matomo.js, /js/, ...) are public; the UI, API and everything else is restricted to the internal source ranges."
+    default: false
+    type: "boolean"
+    required: true
+    group: Ingress
+
+  - variable: "ingress.split.internalSourceRanges"
+    label: "Internal source ranges"
+    description: "Comma-separated CIDRs allowed to reach the Matomo UI/API, e.g. 192.168.60.0/22,10.0.9.0/24. Never include the cluster's node/LB network or the front proxy (10.50.0.0/16): public traffic arrives from there and the restriction becomes a no-op."
+    type: "string"
+    required: true
+    show_if: "ingress.split.enabled=true"
+    group: Ingress
+
+  - variable: "ingress.split.restrictPodAccess"
+    label: "Allow Matomo HTTP only from the ingress controller"
+    description: "NetworkPolicy: the Matomo pod's HTTP port accepts only the ingress controller (kube-system) and pods in this namespace, so other pods in the cluster cannot bypass the source range. Verify with curl after enabling - a wrong controller selector takes the site down."
+    default: false
+    type: "boolean"
+    required: true
+    show_if: "ingress.split.enabled=true"
+    group: Ingress
+
 
 
   - variable: matomo.storagePlugins
@@ -377,11 +432,17 @@ questions:
         description: "Without authentication, emails will not be sent"
         type: "string"
         required: true
+      - variable: "postfix.mtpPassExistingSecret"
+        label: "Existing Secret for Postfix password (preferred)"
+        description: "Name of a pre-created Secret in this namespace holding the relay password under the key MTP_PASS. When set, the Postfix password field below is ignored and the password never goes through Helm values. Pods do not restart when the Secret changes: run kubectl rollout restart deploy/<release>-postfix after rotating."
+        type: "string"
+        default: ""
+        required: false
       - variable: "postfix.mtpPass"
         label: "Postfix password"
-        description: "Without authentication, emails will not be sent"
-        type: "string"
-        required: true
+        description: "Inline relay password, stored in the chart-managed Secret <release>-postfix-secret and in Helm release history. Leave empty when using the existing Secret above. Without a password, emails will not be sent."
+        type: "password"
+        required: false
       - variable: "postfix.serverName"
         label: "Application url"
         type: "string"

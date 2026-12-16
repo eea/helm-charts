@@ -69,3 +69,46 @@ Create the name of the service account to use
 {{- default "default" .Values.serviceAccount.name }}
 {{- end }}
 {{- end }}
+
+{{/*
+Pod-level hardening: no service-account token (no workload here calls the
+Kubernetes API) and, with containerSecurity.enabled, the RuntimeDefault
+seccomp profile. Usage:
+  {{- include "appl.podSecurity" (dict "root" $ "podSecurityContext" (dict "fsGroup" 82)) | nindent 6 }}
+*/}}
+{{- define "appl.podSecurity" -}}
+automountServiceAccountToken: false
+{{- $psc := deepCopy (default (dict) .podSecurityContext) }}
+{{- if .root.Values.containerSecurity.enabled }}
+{{- $_ := set $psc "seccompProfile" (dict "type" "RuntimeDefault") }}
+{{- end }}
+{{- with $psc }}
+securityContext:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end }}
+
+{{/*
+Container securityContext: readOnlyRootFilesystem, plus (with
+containerSecurity.enabled) allowPrivilegeEscalation false and all
+capabilities dropped except containerSecurity.capabilities.<caps>.
+"extra" is merged on top (e.g. runAsUser). Usage:
+  {{- include "appl.containerSecurityContext" (dict "root" $ "caps" "matomo") | nindent 10 }}
+*/}}
+{{- define "appl.containerSecurityContext" -}}
+{{- $v := .root.Values }}
+{{- $sc := dict "readOnlyRootFilesystem" (ne (toString $v.readOnlyRootFilesystem) "false") }}
+{{- if $v.containerSecurity.enabled }}
+{{- $_ := set $sc "allowPrivilegeEscalation" false }}
+{{- $caps := dict "drop" (list "ALL") }}
+{{- with index $v.containerSecurity.capabilities .caps }}
+{{- $_ := set $caps "add" . }}
+{{- end }}
+{{- $_ := set $sc "capabilities" $caps }}
+{{- end }}
+{{- with .extra }}
+{{- $sc = merge (deepCopy .) $sc }}
+{{- end }}
+securityContext:
+  {{- toYaml $sc | nindent 2 }}
+{{- end }}

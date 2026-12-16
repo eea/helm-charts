@@ -1,6 +1,72 @@
 ---
 securityEnabled: true
 
+# Mount the root filesystem of every container read-only (the postfix
+# subchart is not covered: its entrypoint writes /etc/postfix). Paths the
+# applications must write to get emptyDir volumes:
+#   matomo:      /tmp (code in /var/www/html is already an emptyDir)
+#   nginx:       /var/cache/nginx, /run
+#   cron jobs:   /var/www/html (code copy made by run_env_prepare.sh), /tmp
+#   mariadb:     /run/mysqld, /tmp
+#   geoipupdate: /tmp, /var/lib/geoipupdate
+# Set to false to go back to writable root filesystems.
+readOnlyRootFilesystem: true
+
+# Container hardening for Matomo's own pods (postfix has its own settings):
+# allowPrivilegeEscalation false, seccomp RuntimeDefault, and all Linux
+# capabilities dropped except the ones listed per container. The images
+# still start as root (php-fpm, nginx and mariadb switch user themselves; the
+# cron jobs run as root), so they keep the root capabilities they use:
+#   CHOWN/FOWNER/DAC_OVERRIDE  copy code onto volumes owned by uid 82 and chown it
+#   SETUID/SETGID              master process switches to the worker user
+#   KILL                       master process signals workers of another uid
+#   NET_BIND_SERVICE           nginx listens on port 80
+# If a container fails with "Operation not permitted", add the missing
+# capability to its list, or set enabled: false.
+containerSecurity:
+  enabled: true
+  capabilities:
+    fixPermissions: [CHOWN, DAC_OVERRIDE, FOWNER]
+    waitForMariadb: []
+    matomo: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, KILL]
+    nginx: [CHOWN, NET_BIND_SERVICE, SETUID, SETGID, KILL]
+    mariadb: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
+    matomoJobs: [CHOWN, DAC_OVERRIDE, FOWNER]
+    geoipupdate: [DAC_OVERRIDE, FOWNER]
+
+# Egress NetworkPolicies (rendered when securityEnabled and egress.enabled).
+# Every Matomo pod may resolve DNS; on top of that:
+#   matomo (web):  mariadb:3306, postfix:25, internet (if matomoInternet)
+#   archive jobs:  mariadb:3306, matomo pod, postfix:25 (scheduled reports),
+#                  internet (if matomoInternet)
+#   delete-data:   mariadb:3306, matomo pod
+#   ldapsync:      mariadb:3306, internet (Entra ID / Graph)
+#   geoipupdate:   internet (MaxMind)
+# mariadb has no egress at all (mariadb-netsecpol.yaml); postfix is limited by
+# its subchart (postfix.networkPolicy).
+egress:
+  enabled: true
+  # "Internet" = these ports to this CIDR, minus the excluded ranges (cluster
+  # and private networks, cloud metadata).
+  internet:
+    cidr: 0.0.0.0/0
+    except:
+      - 10.0.0.0/8
+      - 172.16.0.0/12
+      - 192.168.0.0/16
+      - 169.254.0.0/16
+    ports: [443]
+  # Matomo web and archive jobs reach api.matomo.org / plugins.matomo.org
+  # (update check, Marketplace, feeds). Set false once enable_internet_features=0
+  # is set in config.ini.php.
+  matomoInternet: true
+  # Extra raw egress rules per component, appended as-is.
+  extra:
+    matomo: []
+    archive: []
+    deleteData: []
+    ldapsync: []
+    geoipupdate: []
 
 timezone: Europe/Copenhagen
 
@@ -248,6 +314,51 @@ ingress:
     proxy-send-timeout: "1200"
   tls: true
   certificate: "dev-matomo.01dev.eea.europa.eu-tls"
+  # -------------------------------------------------------------------------
+  # Split access: two Ingresses on the same hostname.
+  #   * public   - only the tracking endpoints below, open to the internet
+  #   * internal - everything else (UI, API, reports), restricted to
+  #                internalSourceRanges
+  # ingress-nginx merges both into one server block; the public Exact/Prefix
+  # paths are more specific than the internal "/" and win.
+  # The render FAILS when enabled without internalSourceRanges.
+  # -------------------------------------------------------------------------
+  split:
+    enabled: false
+    # CIDRs allowed to reach the internal part. List, or comma-separated string
+    # (Rancher form). Do NOT include the cluster's own node/LB network or the
+    # front proxy (e.g. 10.50.0.0/16): public traffic arrives from there and
+    # the restriction becomes a no-op.
+    internalSourceRanges: []
+    # Paths served to the internet. No regex: Exact and Prefix only, so the
+    # controller does not switch the whole host to regex matching.
+    publicPaths:
+      # Tracking requests (page views, events, bulk tracking)
+      - path: /matomo.php
+        pathType: Exact
+      - path: /piwik.php
+        pathType: Exact
+      # Tracker JavaScript
+      - path: /matomo.js
+        pathType: Exact
+      - path: /piwik.js
+        pathType: Exact
+      # Compressed tracker (js/index.php) and Tag Manager containers (js/container_*.js)
+      - path: /js/
+        pathType: Prefix
+      # Heatmap & Session Recording tracker config (only if the plugin is used;
+      # the pod's nginx already whitelists this entry point)
+      - path: /plugins/HeatmapSessionRecording/configs.php
+        pathType: Exact
+    # Allow the Matomo pod's HTTP port only from the ingress controller (and
+    # pods in this namespace), so no other pod in the cluster can reach the UI
+    # directly and bypass internalSourceRanges. A wrong selector takes the
+    # site down - verify with curl before and after enabling.
+    restrictPodAccess: false
+    ingressControllerSelector:
+      namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
 
 
 postfix:

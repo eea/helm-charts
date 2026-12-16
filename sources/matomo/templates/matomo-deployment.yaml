@@ -16,8 +16,7 @@ spec:
       annotations:
         checksum/nginx-config: {{ include (print $.Template.BasePath "/matomo-nginx-configmap.yaml") . | sha256sum }}
     spec:
-      securityContext:
-        fsGroup: 82
+      {{- include "appl.podSecurity" (dict "root" $ "podSecurityContext" (dict "fsGroup" 82)) | nindent 6 }}
       initContainers:
         - name: fix-permissions
           image: busybox
@@ -26,8 +25,7 @@ spec:
             - -c
             - |
               chown -R 82:82 /var/www/html
-          securityContext:
-            runAsUser: 0
+          {{- include "appl.containerSecurityContext" (dict "root" $ "caps" "fixPermissions" "extra" (dict "runAsUser" 0)) | nindent 10 }}
           volumeMounts:
             - name: matomo-html
               mountPath: /var/www/html
@@ -39,6 +37,7 @@ spec:
             - >
               until nc -z mariadb 3306;
               do echo waiting for mariadb; sleep 2; done;
+          {{- include "appl.containerSecurityContext" (dict "root" $ "caps" "waitForMariadb") | nindent 10 }}
       containers:
         - name: matomo
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
@@ -66,7 +65,10 @@ spec:
               value: {{ .Values.matomo.environment.PHP_MAX_INPUT_TIME | quote }}    
             - name: MATOMO_URL
               value: {{ include "appl.url" . | quote }}
+          {{- include "appl.containerSecurityContext" (dict "root" $ "caps" "matomo") | nindent 10 }}
           volumeMounts:
+            - name: matomo-tmp
+              mountPath: /tmp
             - name: matomo-html
               mountPath: /var/www/html
             - name: matomo-config
@@ -97,7 +99,12 @@ spec:
           ports:
             - containerPort: {{ .Values.matomo.environment.NGINX_HTTP_PORT_NUMBER }}
               name: nginx
+          {{- include "appl.containerSecurityContext" (dict "root" $ "caps" "nginx") | nindent 10 }}
           volumeMounts:
+            - name: nginx-cache
+              mountPath: /var/cache/nginx
+            - name: nginx-run
+              mountPath: /run
             - name: matomo-html
               mountPath: /var/www/html
               readOnly: true
@@ -137,4 +144,10 @@ spec:
           configMap:
             name: {{ .Release.Name }}-nginx-config
         - name: matomo-html
+          emptyDir: { }
+        - name: matomo-tmp
+          emptyDir: { }
+        - name: nginx-cache
+          emptyDir: { }
+        - name: nginx-run
           emptyDir: { }

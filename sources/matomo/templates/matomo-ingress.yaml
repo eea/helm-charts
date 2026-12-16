@@ -1,3 +1,41 @@
+{{- /*
+Ingress for Matomo.
+
+Without ingress.split.enabled: one Ingress, "/" open to everyone (as before).
+
+With ingress.split.enabled: two Ingresses on the same host.
+  <release>-ingress         "/"  restricted to ingress.split.internalSourceRanges
+  <release>-ingress-public  ingress.split.publicPaths (tracking only), no restriction
+
+ingress-nginx merges both into one server block. Exact paths become
+"location = ..." and Prefix paths "location /js/", which nginx prefers over the
+internal "location /", so tracking requests take the public route and
+everything else is checked against the source range.
+
+The internal Ingress keeps the original name and is the only one carrying the
+cert-manager annotation: two Ingresses asking cert-manager for the same secret
+would fight over the Certificate. The public one only references the secret.
+
+Verify from outside the internal network: / must answer 403 (source range),
+/matomo.php must answer 200/204. If / is reachable from outside, the controller
+is not seeing the real client IP (or trusts a spoofable X-Forwarded-For).
+*/}}
+{{- $split := .Values.ingress.split | default dict }}
+{{- $ranges := list }}
+{{- if $split.enabled }}
+  {{- $ranges = $split.internalSourceRanges }}
+  {{- if kindIs "string" $ranges }}
+    {{- $ranges = regexSplit ",\\s*" (trim $ranges) -1 | compact }}
+  {{- end }}
+  {{- if not $ranges }}
+    {{- fail "ingress.split.enabled requires ingress.split.internalSourceRanges - without it the internal part would be open to the internet" }}
+  {{- end }}
+  {{- if not $split.publicPaths }}
+    {{- fail "ingress.split.enabled requires at least one entry in ingress.split.publicPaths" }}
+  {{- end }}
+{{- end }}
+{{- /* User annotations must not override the access control of either route. */}}
+{{- $shared := omit (.Values.ingress.annotations | default dict) "nginx.ingress.kubernetes.io/whitelist-source-range" "nginx.ingress.kubernetes.io/allowlist-source-range" "nginx.ingress.kubernetes.io/use-regex" }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -14,8 +52,11 @@ metadata:
     nginx.ingress.kubernetes.io/{{ $key }}: {{ $value | quote }}
     {{- end }}
   {{- end }}
-  {{- with .Values.ingress.annotations }}
+  {{- with $shared }}
     {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- if $split.enabled }}
+    nginx.ingress.kubernetes.io/whitelist-source-range: {{ join "," $ranges | quote }}
   {{- end }}
 
 spec:
@@ -39,3 +80,46 @@ spec:
     secretName: {{ .Values.ingress.certificate }}
     {{- end  }}
   {{- end  }}
+{{- if $split.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}-ingress-public
+  labels:
+    component: matomo
+    access: public
+  annotations:
+  {{- range $key, $value := .Values.ingress.configuration }}
+    {{- if ($value) }}
+    nginx.ingress.kubernetes.io/{{ $key }}: {{ $value | quote }}
+    {{- end }}
+  {{- end }}
+  {{- with (omit $shared "cert-manager.io/cluster-issuer" "cert-manager.io/issuer") }}
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: {{ .Values.matomo.hostname }}
+    http:
+      paths:
+      {{- range $split.publicPaths }}
+      - path: {{ .path }}
+        pathType: {{ .pathType | default "Exact" }}
+        backend:
+          service:
+            name: matomo
+            port:
+              number: {{ $.Values.matomo.environment.NGINX_HTTP_PORT_NUMBER }}
+      {{- end }}
+  {{- if .Values.ingress.tls }}
+  tls:
+  - hosts:
+    - {{ .Values.matomo.hostname }}
+    {{- if .Values.ingress.certificate }}
+    secretName: {{ .Values.ingress.certificate }}
+    {{- end  }}
+  {{- end  }}
+{{- end }}

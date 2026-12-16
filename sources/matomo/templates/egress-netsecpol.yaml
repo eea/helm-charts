@@ -1,0 +1,90 @@
+{{- if and .Values.securityEnabled .Values.egress.enabled }}
+{{- /*
+Egress allowlists, one NetworkPolicy per component. Policies are additive:
+once a pod is selected by a policy with policyTypes Egress, everything not
+listed here is denied for it. mariadb (mariadb-netsecpol.yaml) and postfix
+(subchart) have their own policies.
+*/}}
+{{- $rel := .Release.Name }}
+{{- $e := .Values.egress }}
+{{- $httpPort := .Values.matomo.environment.NGINX_HTTP_PORT_NUMBER | int }}
+{{- $postfix := ne (toString (dig "enabled" true (.Values.postfix | default dict))) "false" }}
+{{- $components := list
+  (dict "name" "matomo" "selector" (dict "component" "matomo") "mariadb" true "postfix" true "matomoPod" false "internet" $e.matomoInternet "extra" $e.extra.matomo)
+  (dict "name" "archive" "selector" (dict "app.kubernetes.io/name" (printf "%s-archive" $rel)) "mariadb" true "postfix" true "matomoPod" true "internet" $e.matomoInternet "extra" $e.extra.archive)
+  (dict "name" "delete-data" "selector" (dict "app.kubernetes.io/name" (printf "%s-delete-data" $rel)) "mariadb" true "postfix" false "matomoPod" true "internet" false "extra" $e.extra.deleteData)
+  (dict "name" "ldapsync" "selector" (dict "app.kubernetes.io/name" (printf "%s-ldapsync" $rel)) "mariadb" true "postfix" false "matomoPod" false "internet" true "extra" $e.extra.ldapsync)
+  (dict "name" "geoipupdate" "selector" (dict "app.kubernetes.io/name" (printf "%s-geoipupdate" $rel)) "mariadb" false "postfix" false "matomoPod" false "internet" true "extra" $e.extra.geoipupdate)
+}}
+{{- range $c := $components }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $rel }}-egress-{{ $c.name }}
+  labels:
+    {{- include "appl.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- toYaml $c.selector | nindent 6 }}
+  policyTypes:
+    - Egress
+  egress:
+    # DNS
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    {{- if $c.mariadb }}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ $rel }}-mariadb
+      ports:
+        - protocol: TCP
+          port: 3306
+    {{- end }}
+    {{- if and $c.postfix $postfix }}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postfix
+              app.kubernetes.io/instance: {{ $rel }}
+      ports:
+        - protocol: TCP
+          port: 25
+    {{- end }}
+    {{- if $c.matomoPod }}
+    - to:
+        - podSelector:
+            matchLabels:
+              component: matomo
+      ports:
+        - protocol: TCP
+          port: {{ $httpPort }}
+    {{- end }}
+    {{- if and $c.internet (ne (toString $c.internet) "false") }}
+    - to:
+        - ipBlock:
+            cidr: {{ $e.internet.cidr }}
+            {{- with $e.internet.except }}
+            except:
+              {{- toYaml . | nindent 14 }}
+            {{- end }}
+      ports:
+        {{- range $e.internet.ports }}
+        - protocol: TCP
+          port: {{ . | int }}
+        {{- end }}
+    {{- end }}
+    {{- with $c.extra }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}
+{{- end }}

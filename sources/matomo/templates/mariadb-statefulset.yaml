@@ -16,6 +16,7 @@ spec:
         app.kubernetes.io/name: {{ .Release.Name }}-mariadb
         component: mariadb
     spec:
+      {{- include "appl.podSecurity" (dict "root" $) | nindent 6 }}
       containers:
         - name: mariadb
           image: "{{ .Values.mariadb.image }}"
@@ -37,9 +38,14 @@ spec:
               memory: {{ .Values.mariadb.resources.requests.memory }}
             limits:
               memory: {{ .Values.mariadb.resources.limits.memory }}
+          {{- include "appl.containerSecurityContext" (dict "root" $ "caps" "mariadb") | nindent 10 }}
           volumeMounts:
             - name: {{ .Release.Name }}-mariadb-data
               mountPath: /var/lib/mysql
+            - name: run
+              mountPath: /run/mysqld
+            - name: tmp
+              mountPath: /tmp
             - name: config
               mountPath: /etc/mysql/conf.d/global.cnf
               subPath: global.cnf
@@ -59,6 +65,10 @@ spec:
 
       volumes:
         - name: {{ .Release.Name }}-mariadb-data
+        - name: run
+          emptyDir: { }
+        - name: tmp
+          emptyDir: { }
         - name: config
           configMap:
             name: {{ .Release.Name }}-mariadb-global.cnf
