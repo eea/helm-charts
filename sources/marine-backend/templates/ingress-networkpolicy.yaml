@@ -1,0 +1,85 @@
+{{- /*
+Incoming-access allow-list, per workload. Ported from cca-backend/cca-frontend's
+production-measured pattern (2026-12-11): without a policy, any pod in the
+cluster can open backend-plone:8080 or backend-varnish:8080 directly.
+
+Two modes per component:
+
+  denyAll: true   -> policyTypes: [Ingress] with an empty ingress list, i.e.
+                     nothing may connect. Egress is untouched.
+  from/allow: ...  -> an allow-list. `allow` names sibling components in this
+                      same release (varnish, plone, debug...) and expands to
+                      this release's selector labels plus that component, so
+                      it keeps matching across a release rename instead of
+                      hardcoding app.kubernetes.io/instance. A `from` entry of
+                      {ingressController: true} expands to
+                      networkPolicy.ingressController instead of being used
+                      literally - see the comment on that value: a wrong
+                      selector there makes the public site unreachable, so
+                      verify with curl before and after enabling varnish.
+
+kubelet health probes are not affected by NetworkPolicy - they originate from
+the node's own network namespace, not from a pod - so none of this can turn
+into a probe-triggered restart.
+*/}}
+{{- $np := (.Values.networkPolicy | default dict) -}}
+{{- $ic := $np.ingressController -}}
+{{- if and (not $ic) $np.ingressControllerNamespace }}
+{{- $ic = dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" $np.ingressControllerNamespace)) }}
+{{- end }}
+{{- if $np.enabled }}
+{{- range $name, $comp := ($np.ingress | default dict) }}
+{{- if $comp.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "appl.fullname" $ }}-ingress-{{ $name }}
+  labels:
+    {{- include "appl.labels" $ | nindent 4 }}
+    component: {{ $name }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "appl.selectorLabels" $ | nindent 6 }}
+      {{- if $comp.podLabels }}
+      {{- toYaml $comp.podLabels | nindent 6 }}
+      {{- else }}
+      component: {{ $name }}
+      {{- end }}
+  policyTypes:
+    - Ingress
+  {{- if $comp.denyAll }}
+  # No inbound connections at all. See the note on this component in values.yaml.
+  ingress: []
+  {{- else }}
+  {{- $froms := list }}
+  {{- range $from := ($comp.from | default list) }}
+  {{- if $from.ingressController }}
+  {{- if not $ic }}
+  {{- fail (printf "networkPolicy.ingress.%s uses ingressController: true but neither networkPolicy.ingressControllerNamespace nor networkPolicy.ingressController is set" $name) }}
+  {{- end }}
+  {{- $froms = append $froms $ic }}
+  {{- else }}
+  {{- $froms = append $froms $from }}
+  {{- end }}
+  {{- end }}
+  {{- range $c := ($comp.allow | default list) }}
+  {{- $labels := merge (dict "component" $c) (include "appl.selectorLabels" $ | fromYaml) }}
+  {{- $froms = append $froms (dict "podSelector" (dict "matchLabels" $labels)) }}
+  {{- end }}
+  {{- if not $froms }}
+  {{- fail (printf "networkPolicy.ingress.%s is enabled but lists neither denyAll, allow, nor any from source" $name) }}
+  {{- end }}
+  {{- if not $comp.ports }}
+  {{- fail (printf "networkPolicy.ingress.%s must name its ports; an empty list would allow every port" $name) }}
+  {{- end }}
+  ingress:
+    - from:
+        {{- toYaml $froms | nindent 8 }}
+      ports:
+        {{- toYaml $comp.ports | nindent 8 }}
+  {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

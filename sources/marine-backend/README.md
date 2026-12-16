@@ -2,6 +2,9 @@
 
 ## Releases
 
+### Version 1.117.0 - 16 December 2026
+- improve marine-backend: harden pods, Secrets, per-workload NetworkPolicies, Varnish VCL, VPN-only /admin
+
 ### Version 1.116.0 - 16 December 2026
 - Automated release of [eeacms/marine-backend:6.1.7-3](https://github.com/eea/marine-backend/releases) [EEA Jenkins - [`7039b11c9`](https://github.com/eea/helm-charts/commit/7039b11c97a34972035e7fda1c0e8f5a685b7669)]
 

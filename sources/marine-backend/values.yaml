@@ -5,6 +5,11 @@ image:
 
 imagePullSecrets: []
 
+existingSecret: ""
+secretEnvKeys:
+  - SENTRY_DSN
+  - PLONE_REGISTRY_YAML_CONTENT
+
 nameOverride: ""
 fullnameOverride: ""
 
@@ -15,11 +20,208 @@ serviceAccount:
 
 timezone: Europe/Copenhagen
 
+# Incoming-access allow-list, one NetworkPolicy per workload. Ported from
+# cca-backend/cca-frontend's production-measured pattern (2026-12-11):
+# without a policy, any pod in the cluster can open backend-plone:8080 or
+# backend-varnish:8080 directly. See templates/ingress-networkpolicy.yaml for
+# how denyAll/allow/from are interpreted.
+networkPolicy:
+  enabled: false
+  # The one piece every cluster must supply for itself: how to recognise the
+  # ingress controller's own traffic. A namespaceSelector on kube-system
+  # works when the controller is not hostNetwork, i.e. its source address at
+  # varnish is an ordinary pod IP - verify with a scratch pod in this
+  # namespace before relying on it, and re-verify on any other cluster. A
+  # wrong selector here makes the public site unreachable.
+  ingressController: {}
+  #   namespaceSelector:
+  #     matchLabels:
+  #       kubernetes.io/metadata.name: kube-system
+  # Shorthand for the common case: the namespace the ingress controller runs
+  # in (kube-system on RKE2). Used only when ingressController is empty, and
+  # expands to a namespaceSelector on kubernetes.io/metadata.name.
+  ingressControllerNamespace: kube-system
+  # Every component is on, so networkPolicy.enabled is the one switch. Turn a
+  # single component off here to exempt it.
+  ingress:
+    varnish:
+      enabled: true
+      ports:
+        - protocol: TCP
+          port: 8080
+      # Volto renders server-side through the frontend chart's `backend`
+      # ExternalName service, which points at this varnish. The frontend is a
+      # different release, so it is matched by chart name rather than through
+      # `allow`; add a namespaceSelector if it runs in another namespace.
+      from:
+        - ingressController: true
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: marine-frontend
+              component: volto
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: marine-frontend
+              component: debug
+      allow:
+        - debug
+    plone:
+      enabled: true
+      ports:
+        - protocol: TCP
+          port: 8080
+      allow:
+        - varnish
+        - debug
+    debug:
+      enabled: true
+      denyAll: true
+    entrasync:
+      enabled: true
+      podLabels:
+        component: entrasync
+      denyAll: true
+    zodbpack:
+      enabled: true
+      podLabels:
+        component: zodbpack
+      denyAll: true
+
+# Outgoing-access allow-list, one NetworkPolicy per workload. Off by default,
+# deliberately: selecting a pod for any egress rule makes every other
+# destination denied for that pod, and a denied connection hangs until it
+# times out rather than erroring cleanly. Measure real destinations from a
+# scratch pod in the target namespace before enabling a component - the
+# entries below are a reasonable starting shape, not measured for every
+# cluster this chart runs on.
+egress:
+  enabled: false
+  dns:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+  # In-cluster targets, referenced by name from the components below.
+  #   link: <key>        scopes the peer to the namespace part of
+  #                      links.<key> (SERVICE.NAMESPACE), so a database
+  #                      released into another namespace still matches.
+  #   sameRelease: true  adds this release's app.kubernetes.io/instance, so
+  #                      the peer keeps matching whatever the release is named.
+  services:
+    postgres:
+      link: database
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: plone-postgres
+          component: postgres
+      ports:
+        - port: 5432
+    memcached:
+      link: memcached
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: plone-postgres
+          component: memcached
+      ports:
+        - port: 11211
+    plone:
+      sameRelease: true
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: marine-backend
+          component: plone
+      ports:
+        - port: 8080
+    varnish:
+      sameRelease: true
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: marine-backend
+          component: varnish
+      ports:
+        - port: 8080
+    postfix:
+      sameRelease: true
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: postfix
+      ports:
+        - port: 25
+    # Cross-chart: marine-frontend, scoped to links.frontend's namespace.
+    # Nothing in this chart calls these today - they exist for debug/
+    # troubleshooting reach across the stack. Debug goes straight to volto,
+    # not frontend's varnish, same reasoning as plone below.
+    frontend-volto:
+      link: frontend
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: marine-frontend
+          component: volto
+      ports:
+        - port: 3000
+  # External destinations. NetworkPolicy matches CIDRs, so this can only ever
+  # hold destinations with stable addresses - the eea.api.dataconnector-style
+  # outbound calls that content editors configure are out of scope on
+  # purpose; locking plone's egress down is not safe until those are audited.
+  external:
+    graylog:
+      cidr: 0.0.0.0/0
+      except:
+        - 169.254.169.254/32
+      ports:
+        - { protocol: UDP, port: 12201 }
+        - { protocol: TCP, port: 12201 }
+    https:
+      cidr: 0.0.0.0/0
+      except:
+        - 169.254.169.254/32
+      ports:
+        - { protocol: TCP, port: 443 }
+  # varnish and zodbpack are on because everything they need is listed, so
+  # egress.enabled alone restricts them. plone, debug and entrasync stay off
+  # until their external destinations are measured - they still point at the
+  # wide-open entries above.
+  components:
+    plone:
+      enabled: false
+      services: [postgres, memcached, postfix]
+      external: [graylog, https]
+      note: "https is wide-open on purpose: plone's outbound data-connector/Sentry/CORS destinations aren't audited yet"
+    varnish:
+      enabled: true
+      services: [plone]
+      external: []
+    debug:
+      enabled: false
+      # Straight to plone/volto, not through either chart's varnish - debug
+      # is for inspecting the app servers themselves.
+      services: [postgres, memcached, plone, postfix, frontend-volto]
+      external: [graylog, https]
+      note: "frontend-volto needs links.frontend set to marine-frontend's real namespace before this is measured"
+    entrasync:
+      enabled: false
+      podLabels:
+        component: entrasync
+      services: [postgres]
+      external: [https]
+    zodbpack:
+      enabled: true
+      podLabels:
+        component: zodbpack
+      services: [postgres]
+      external: []
+
 links:
   createDatabaseService: true
   createMemcachedService: true
   database: postgres-postgres.database
   memcached: postgres-memcached.database
+  # marine-frontend is a different release and may be released into a
+  # different namespace than this one - override with the real namespace,
+  # same as database/memcached above.
+  frontend: frontend-volto.namespace
 
 ingress:
   annotations:
@@ -32,6 +234,19 @@ ingress:
   # any depth, e.g. /portal_modifier/... and /folder/page/portal_modifier/...
   blockedPaths:
     - portal_modifier
+  # -------------------------------------------------------------------------
+  # VPN-only access to /admin (the Plone ZMI, see templates/admin-ingress.yaml).
+  # Off by default: until sourceRanges is set for a cluster, enabling this
+  # closes /admin entirely rather than leaving it open, because the render
+  # FAILS when enabled is true and sourceRanges is empty. No Basic Auth here
+  # on purpose - VPN membership is the only control asked for.
+  # Do not copy a CIDR list unchanged from another chart: it must not include
+  # this cluster's own node/LB network (e.g. 10.50.0.0/16), or the allow-list
+  # becomes a no-op that lets the whole internet in while looking restricted.
+  # -------------------------------------------------------------------------
+  admin:
+    enabled: false
+    sourceRanges: []
 
 plone:
   annotations: {}
@@ -40,12 +255,29 @@ plone:
     maxReplicas: 10
     minReplicas: 1
     targetMemoryUtilizationPercentage: 50
+  replicaCount: 1
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   database:
     POSTGRES_DB: wisemarine
     POSTGRES_PASSWORD: zope
     POSTGRES_USER: zope
   environment:
-    BACKEND_VERSION: 5.2.13-31
     CORS_ALLOW_ORIGIN: ''
     DEFAULT_ORGANISATIONS: ''
     DEFAULT_PUBLISHER: ''
@@ -67,8 +299,6 @@ plone:
     RELSTORAGE_SHARED_BLOB_DIR: 'false'
     SENTRY_DSN: ''
     SENTRY_ENVIRONMENT: 01dev
-    SENTRY_RELEASE: 5.2.13-31
-    SENTRY_SITE: ''
     SENTRY_URL: water.europa.eu/marine
     STATIC_BANNER_ENABLED: ''
     WARMUP_HEALTH_THRESHOLD: '10'
@@ -76,24 +306,37 @@ plone:
   googleUrl: google85dc6cec8f1329e5.html
   hostname: dev-wise.01dev.eea.europa.eu
   livenessProbe:
-    failureThreshold: 6
     httpGet:
       path: /ok
       port: http
+    # A slow external call (e.g. eea.api.dataconnector fetching a flaky
+    # upstream) can hold a waitress worker for up to its own ~60s timeout,
+    # queuing /ok behind it. timeoutSeconds must exceed that, or the probe
+    # fails on a pod that would have recovered on its own; with
+    # replicaCount: 1, a liveness-triggered restart is a full outage window.
+    periodSeconds: 30
+    timeoutSeconds: 30
     initialDelaySeconds: 30
-    periodSeconds: 20
+    failureThreshold: 10
     successThreshold: 1
-    timeoutSeconds: 10
+  startupProbe:
+    httpGet:
+      path: /ok
+      port: http
+    periodSeconds: 5
+    timeoutSeconds: 30
+    initialDelaySeconds: 10
+    failureThreshold: 24
+    successThreshold: 1
   readinessProbe:
-    failureThreshold: 4
+    failureThreshold: 10
     httpGet:
       path: /ok
       port: http
     initialDelaySeconds: 60
     periodSeconds: 15
     successThreshold: 2
-    timeoutSeconds: 10
-  replicaCount: 1
+    timeoutSeconds: 30
   resources:
     limits:
       memory: 6Gi
@@ -101,21 +344,44 @@ plone:
       memory: 4Gi
   serviceType: ClusterIP
   site: Plone
-  startupProbe:
-    failureThreshold: 24
-    httpGet:
-      path: /ok
-      port: http
-    initialDelaySeconds: 30
-    periodSeconds: 5
-    successThreshold: 1
-    timeoutSeconds: 10
 
 varnish:
   serviceType: ClusterIP
   serviceName: backend-varnish
   backend: "backend-plone"
   port: 8080
+  podAnnotations: {}
+  command:
+    - /usr/sbin/varnishd
+  proxyPort: 8443
+  size: ""
+  extraParams:
+    - ban_any_variant=100
+    - thread_pools=8
+    - thread_pool_timeout=120
+    - thread_pool_add_delay=0.002
+    - ban_lurker_sleep=0.1
+    - send_timeout=3600
+    - connect_timeout=2s
+    - first_byte_timeout=300s
+    - between_bytes_timeout=60s
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   resources:
     limits:
       memory: 5Gi
@@ -164,13 +430,29 @@ debug:
   tolerations: []
   affinity: {}
   podAnnotations: {}
-  podSecurityContext: {}
-  securityContext: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   environment: {}
 
 entrasync:
   enabled: false
   schedule: "0 0 * * *"
+  activeDeadlineSeconds: 36000
   keepSuccessfulPods: 3
   keepFailedPods: 1
   resources:
@@ -184,8 +466,23 @@ entrasync:
   tolerations: []
   affinity: {}
   podAnnotations: {}
-  podSecurityContext: {}
-  securityContext: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
 
 zodbpack:
   enabled: false
@@ -203,8 +500,23 @@ zodbpack:
   tolerations: []
   affinity: {}
   podAnnotations: {}
-  podSecurityContext: {}
-  securityContext: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
 
 marineBlobs:
   size: "50Gi"
@@ -215,13 +527,25 @@ postfix:
   dryrun: false
   serverName: plone.eea.europa.eu
   mtpPass: ""
+  mtpPassExistingSecret: ""
   mtpPort: ""
   mtpRelay: ""
   mtpUser: ""
   serviceName: "postfix"
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  # Outbound SMTP is limited to the EEA relay. ironports.eea.europa.eu
+  # resolved to 10.92.27.5 and 10.92.27.14 from the bise namespace on 01dev,
+  # 02pre and 01prod (2026-12-14). The policy opens mtpPort on this range, or
+  # TCP 25 when mtpPort is empty, so mtpRelay/mtpPort must be set for mail to
+  # leave the cluster.
+  networkPolicy:
+    enabled: true
+    relayEgressCidr: "10.92.27.0/28"
   mailtrap:
     httpenabled: false
-    serviceType: NodePort
+    serviceType: ClusterIP
     ingress:
       enabled: false
       hostname: mailtrap.01dev.eea.europa.eu
