@@ -10,6 +10,9 @@ This chart deployes the COPERNICUS IN-SITU COMPONENT website backend app
 
 ## Releases
 
+### Version 6.82.0 - 17 December 2026
+- Security: refuse the common Plone/Zope admin paths (portal_modifier, portal_purgepolicy, portal_diff, portal_setup, acl_users, manage_*, control panels, maintenance, manage-* views, sentry, /admin) case-insensitively from a single server-snippet, before URI rewriting; serve only the exact Google verification file; refuse XML-RPC (ingress.blockXmlRpc, on by default)
+
 ### Version 6.81.0 - 17 December 2026
 - Automated release of [eeacms/insitu-backend:6.1.7-3](https://github.com/eea/insitu-backend/releases) [EEA Jenkins - [`83defd17c`](https://github.com/eea/helm-charts/commit/83defd17c34aa0db571e64483b5c8b3bc08f58e7)]
 
