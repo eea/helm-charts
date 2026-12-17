@@ -69,6 +69,9 @@ in staging before enabling the same policy in production.
 
 ## Releases
 
+### Version 2.54.2 - 17 December 2026
+- block admin [GhitaB - [`b870025c5`](https://github.com/eea/helm-charts/commit/b870025c56567b0bc0f47b9f9b19885e64583545)]
+
 ### Version 2.54.0 - 16 December 2026
 - Automated release of [eeacms/clms-backend:6.1.7-1](https://github.com/eea/clms-backend/releases) [EEA Jenkins - [`9b438bd9f`](https://github.com/eea/helm-charts/commit/9b438bd9f9ad6d8df2645fcfcdecb0ac1dedf94a)]
 
