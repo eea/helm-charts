@@ -33,6 +33,9 @@ leave it empty to allow any LDAP user.
 
 ## Releases
 
+### Version 0.6.0 - 17 December 2026
+- Add restiction on user names who can do POST [valentinab25 - [`47cb683a6`](https://github.com/eea/helm-charts/commit/47cb683a6dcceae855d8f8f25b4101ff87fd52f9)]
+
 ### Version 0.5.2 - 17 December 2026
 - Automated release of [eeacms/apache:2.4-3.6](https://github.com/eea/eea.docker.apache/releases) [EEA Jenkins - [`a527fbeed`](https://github.com/eea/helm-charts/commit/a527fbeed30423ea2438d1b5e47c2627e4ac40f9)]
 
