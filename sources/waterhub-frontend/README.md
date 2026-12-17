@@ -6,6 +6,9 @@ Deploy in the same namespace as `plone-postgres`, `waterhub-backend` and `waterh
 
 ## Releases
 
+### Version 0.4.0 - 17 December 2026
+- Security: return 404 for source maps and the local login and account pages (fallback_login, register, passwordreset, change-password), hide internal Varnish/Volto headers, like eea-website
+
 ### Version 0.3.1 - 15 December 2026
 - Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`624387d58`](https://github.com/eea/helm-charts/commit/624387d58769d8a069267a97f935073d09c3bdbd)]
 
