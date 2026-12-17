@@ -11,6 +11,8 @@ This chart deployes the CLMS backend app.
 
 ## Public API allowlist
 
+The public `/admin` Ingress returns 403 for all paths and methods.
+
 The allowlist is enabled by default. It allows the eight Download API method
 and path pairs and GET access to the technical library importer and the two
 CDSE monitors. The general `/api` Ingress returns 403 for other methods
