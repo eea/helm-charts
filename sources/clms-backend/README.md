@@ -69,6 +69,9 @@ in staging before enabling the same policy in production.
 
 ## Releases
 
+### Version 2.54.4 - 17 December 2026
+- enable-xmlrpc off CLMS [GhitaB - [`501a024ab`](https://github.com/eea/helm-charts/commit/501a024abeff4594c56cea3b2b2619d83a199b39)]
+
 ### Version 2.54.3 - 17 December 2026
 - security backend CLMS [GhitaB - [`df43971ce`](https://github.com/eea/helm-charts/commit/df43971ce817087b771c8f3ed9287046f73e8f48)]
 
