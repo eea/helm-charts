@@ -595,6 +595,9 @@ Notes:
 
 ## Releases
 
+### Version 0.55.0 - 17 December 2026
+- Automated release of [eeacms/redmine:6.1.7-1.9](https://github.com/eea/eea.docker.redmine/releases) [EEA Jenkins - [`5cd3a69ba`](https://github.com/eea/helm-charts/commit/5cd3a69ba3b8f4adb8238a28f0b181feb1b466fd)]
+
 ### Version 0.54.0 - 17 December 2026
 - Automated release of [eeacms/redmine:6.1.7-1.8](https://github.com/eea/eea.docker.redmine/releases) [EEA Jenkins - [`657b33c82`](https://github.com/eea/helm-charts/commit/657b33c8246878426e30f9db5324d7513854f31f)]
 
