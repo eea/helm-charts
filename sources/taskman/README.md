@@ -595,6 +595,9 @@ Notes:
 
 ## Releases
 
+### Version 0.54.0 - 17 December 2026
+- Automated release of [eeacms/redmine:6.1.7-1.8](https://github.com/eea/eea.docker.redmine/releases) [EEA Jenkins - [`657b33c82`](https://github.com/eea/helm-charts/commit/657b33c8246878426e30f9db5324d7513854f31f)]
+
 ### Version 0.53.2 - 16 December 2026
 - taskman: retire the dedicated API host (ingress.api); the flat public-host apiGuard is the single API whitelist
 - templates/taskman-api-ingress.yaml: removed
