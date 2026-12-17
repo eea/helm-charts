@@ -41,6 +41,9 @@ then bumps `appVersion` and releases through `release.sh`.
 
 ## Releases
 
+### Version 0.103.2 - 17 December 2026
+- appVersion back to 4.56.0. 0.103.1 set it to 4.0.0-alpha.49, a pre-release on a separate version line and semantically lower than the stable 4.56.0. values.yaml keeps image.tag empty, so appVersion is what the deployment actually pulls, and the published index is shared by every environment - the Rancher upgrade form offers the newest chart, so the next unattended upgrade would have shipped an alpha Volto to production. production was deployed from 0.103.0 (4.56.0) and is unaffected; this makes the newest chart safe again. environments that want the alpha train should set image.tag in their own values, where it is explicit and reversible. README now states that appVersion must stay a stable release [Tiberiu Ichim - [`4a149f462`](https://github.com/eea/helm-charts/commit/4a149f462c234fd608acba4139dca948ee4a5d72)]
+
 ### Version 0.103.0 - 16 December 2026
 - Automated release of [eeacms/cca-frontend:4.56.0](https://github.com/eea/cca-frontend/releases) [EEA Jenkins - [`43a543654`](https://github.com/eea/helm-charts/commit/43a54365402ca34bb58c4d12635929dca2ea4965)]
 
