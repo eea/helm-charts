@@ -1,5 +1,8 @@
 ## Releases
 
+### Version 0.2.14 - 17 December 2026
+- Bump the eeacms/airflow image to v3.4.0-eea.0.0.3 - values.yaml: image tag 3.4.0 -> v3.4.0-eea.0.0.3 for airflowInit, airflowWorker, flower, airflowScheduler, airflowDagProcessor, airflowWebserver - Chart.yaml: version 0.2.13 -> 0.2.14 - README.md: 0.2.14 changelog entry. The new image caps elasticsearch-py at >=8.10,<9.0 (eea/eea.docker.airflow aaeb9ae2) so the 9.x client stops sending 'compatible-with=9' to the ES 8.19.26 server. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198) [Silviu Panaite - [`680135038`](https://github.com/eea/helm-charts/commit/680135038c967132a756c055f75a23a4ae27f7de)]
+
 ### Version 0.2.13 - 16 December 2026
 - Add the Airflow 3 execution API task JWT secret, shared by all airflow components. The execution API authenticates task instances with JWTs signed by the scheduler with `[api_auth] jwt_secret` and verified by the webserver; the chart set no value, so each component generated its own random key at startup and every task failed with `403 Invalid auth token` once 0.2.11 made the webserver reachable. Changes: `airflowSecrets.executionApiJwtSecret` value (empty = generated at render time, pin it in your values to keep it stable across upgrades), the chart Secret now always carries `execution-api-jwt-secret`, and the worker/scheduler/dag-processor/webserver deployments read it as `AIRFLOW__API_AUTH__JWT_SECRET`. Verified live on 01prod: with the shared secret the previously failing tasks authenticate. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198)
 
