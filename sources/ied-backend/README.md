@@ -10,6 +10,9 @@ This chart deployes the European Industrial Emissions Portal backend app
 
 ## Releases
 
+### Version 2.43.0 - 17 December 2026
+- Block /admin (classic Plone UI and ZMI), portal_setup, acl_users, manage_* and sentry views on the whole host (ingress.blockedPaths), like insitu and waterhub [Dobricean Ioan Dorian - [`85cd0b7c5`](https://github.com/eea/helm-charts/commit/85cd0b7c5fea2787001da386b85065dfc8b134de)]
+
 ### Version 2.42.1 - 17 December 2026
 - Automated release of [eeacms/ied-backend:6.21.1-1.beta-1](https://github.com/eea/ied-backend/releases) [EEA Jenkins - [`b60a2fc28`](https://github.com/eea/helm-charts/commit/b60a2fc281d9ab4d403bf7a3672b54048f5745c2)]
 
