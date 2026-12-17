@@ -7,7 +7,6 @@ metadata:
     component: advisory-board-api
   annotations:
     nginx.ingress.kubernetes.io/configuration-snippet: |
-{{ include "appl.blockSnippet" . | indent 6 }}
 {{ include "appl.securityHeadersSnippet" . | indent 6 }}
       if ($uri = "/++api++/@email-send") {
         return 403;
