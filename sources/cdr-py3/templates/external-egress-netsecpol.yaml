@@ -96,7 +96,8 @@ spec:
   {{- range $d.ports }}{{- $ports = append $ports (int .) }}{{- end }}
   {{- end }}
   {{- end }}
-  {{- if and $cfg.ingressControllers (($.Values.instance.networkPolicy).egress).ingressControllers }}
+  {{- /* "false" from --set-string or a form is false */}}
+  {{- if and (eq (toString $cfg.ingressControllers) "true") (($.Values.instance.networkPolicy).egress).ingressControllers }}
     # Sites served by this cluster's ingress (externalEgress.pods.{{ $pod }}.ingressControllers):
     # their address is this cluster's load balancer, forwarded to a controller
     # pod before the policy is checked, so neither the cidrs nor 0.0.0.0/0 match

@@ -25,17 +25,8 @@ spec:
   ingress: []
 
   egress:
-    # Cluster DNS: any pod of kube-system, the labels of the DNS pods differ
-    # between distributions
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: kube-system
-      ports:
-        - protocol: UDP
-          port: 53
-        - protocol: TCP
-          port: 53
+    # Cluster DNS (global.clusterDnsPodSelector)
+    {{- include "appl.dnsEgressRule" . | nindent 4 }}
 
     # The pack request
     - to:

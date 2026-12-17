@@ -198,17 +198,8 @@ spec:
   {{- end }}
 
   egress:
-    # Cluster DNS: any pod of kube-system, the labels of the DNS pods differ
-    # between distributions
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: kube-system
-      ports:
-        - protocol: UDP
-          port: 53
-        - protocol: TCP
-          port: 53
+    # Cluster DNS (global.clusterDnsPodSelector)
+    {{- include "appl.dnsEgressRule" $ | nindent 4 }}
     # The upstream host: externalEgress.pods.webforms-proxy, in
     # external-egress-netsecpol.yaml (with the ingress controllers, for an
     # upstream served by this cluster)

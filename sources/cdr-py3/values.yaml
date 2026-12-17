@@ -15,6 +15,14 @@ global:
     - 10.42.0.0/16    # pods
     - 10.43.0.0/16    # services
     - 169.254.0.0/16  # link-local / metadata
+  # Narrows this chart's DNS egress rules from any pod of kube-system to the
+  # DNS pods. Empty: any pod of kube-system. The labels differ between
+  # distributions and a selector that matches nothing breaks name resolution:
+  # set it only where it was checked on the cluster (on rn2dev, checked
+  # 2026-12-16: {matchExpressions: [{key: k8s-app, operator: In, values:
+  # [kube-dns, coredns]}]}). Helm passes it to the subcharts too: rn-clamav
+  # (>= 1.0.4) and rn-varnish (>= 0.10.4) apply it.
+  clusterDnsPodSelector: {}
 
 # Egress outside the cluster, by destination (templates/external-egress-netsecpol.yaml).
 # NetworkPolicies match addresses and ports, never host names: each destination
@@ -141,6 +149,11 @@ instance:
   # credentials then never pass through Helm values or release history.
   existingSecret: ""
   replicaCount: 2
+  # Size limit of each Zope pod's own /tmp (an emptyDir on the node; the cron
+  # jobs that mount /tmp get the same). Zope and waitress spool request bodies
+  # and uploads there, a body up to ingress.proxyBodySize possibly twice.
+  # Past the limit the kubelet evicts the pod. "" for no limit.
+  tmpSizeLimit: 4Gi
   port: 8080
   resources:
     requests:
@@ -362,6 +375,8 @@ varnish:
   # namespace (kube-system: RKE2's ingress-nginx; traefik-system: Gateway API),
   # and the Zope pods, which PURGE the cache. Out: DNS and the Zope pods
   # (backendSelectorLabels; an environment adds app.kubernetes.io/instance).
+  # ingressFrom entries are NetworkPolicy peers: where the controllers' pod
+  # labels were checked, a deployment adds a podSelector to the kube-system one.
   networkPolicy:
     enabled: true
     backendSelectorLabels:
@@ -399,6 +414,9 @@ varnish:
 
 local-converters:
   enabled: true
+  # /tmp (an emptyDir), where the converters unpack and convert the files; past
+  # the limit the kubelet evicts the pod
+  tmpSizeLimit: 4Gi
   # The converters (5000): the Zope instances and the cron jobs that run Zope code
   networkPolicy:
     allowedComponents:
@@ -418,6 +436,9 @@ local-converters:
 
 clamav:
   enabled: true
+  # /tmp (an emptyDir), where clamd writes each stream it scans (up to
+  # streamMaxLength, 2 GiB, per thread); past the limit the kubelet evicts the pod
+  tmpSizeLimit: 8Gi
   # clamd (3310): the Zope instances and the cron jobs that run Zope code
   networkPolicy:
     allowedComponents:
@@ -466,7 +487,7 @@ podAnnotations: {}
 # filesystem: what Zope writes goes to emptyDirs on /opt/zope/etc (filled by
 # the zope-etc init container) and /opt/zope/var, /tmp and the data volumes
 # (see appl.zopeEtcInitContainer in _helpers.tpl). No fsGroup: it would make
-# the kubelet chown the tmpdir and zip cache PVCs; the blob cache emptyDir is
+# the kubelet chown the zip cache PVC; the blob cache emptyDir is
 # world-writable already.
 podSecurityContext:
   runAsNonRoot: true
@@ -514,8 +535,11 @@ webforms:
 # externalEgress (pods.webforms-proxy, with the ingress controllers).
 webformsNetworkPolicy:
   enabled: true
-  # Peers allowed in on the proxy port: namespaces, not label selectors (the
-  # controllers' labels differ between distributions)
+  # Peers allowed in on the proxy port: the controllers' namespaces by default
+  # (their pod labels differ between distributions). Each entry is a
+  # NetworkPolicy peer: where the labels were checked on the cluster, a
+  # deployment adds a podSelector to the kube-system entry (RKE2:
+  # app.kubernetes.io/name: rke2-ingress-nginx).
   ingressFrom:
     - namespaceSelector:
         matchLabels:
@@ -570,6 +594,29 @@ ingress:
       value: "0"
     - name: Content-Security-Policy
       value: "default-src 'self' blob: data: https://*.eea.europa.eu https://*.eionet.europa.eu; connect-src 'self' https://*.openstreetmap.org https://*.eea.europa.eu https://*.eionet.europa.eu http://*.eea.europa.eu; font-src 'self' data: https://cdnjs.cloudflare.com/ https://fonts.gstatic.com/ https://*.eea.europa.eu https://*.eionet.europa.eu; frame-src 'self'  https://ec.europa.eu/  https://*.eea.europa.eu https://*.eionet.europa.eu http://*.eea.europa.eu; img-src http: https: blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data: https://matomo.eea.europa.eu https://openlayers.org/ https://www.google.com/jsapi https://www.google.com/uds/ https://www.gstatic.com/ https://spreadsheets.google.com/ https://docs.google.com/ https://*.eea.europa.eu https://*.eionet.europa.eu http://*.eea.europa.eu https://cdnjs.cloudflare.com https://code.jquery.com; style-src 'self' 'unsafe-inline' https://openlayers.org/ https://www.google.com/uds/ https://ajax.googleapis.com/ https://www.gstatic.com/ https://*.eionet.europa.eu https://*.eea.europa.eu https://cdnjs.cloudflare.com https://code.jquery.com"
+
+  # Where browsers send the Content-Security-Policy's violation reports (a
+  # Sentry project's security endpoint,
+  # https://<sentry>/api/<project>/security/?sentry_key=<public key>): added
+  # to the policy of responseHeaders as report-uri and report-to, with a
+  # Reporting-Endpoints header. Empty: no reports, unless cspReportSentryDSN.
+  cspReportUri: ""
+  # true (with cspReportUri empty): the reports go to Zope's Sentry project,
+  # the endpoint derived from instance.env.sentryDSN (not with
+  # instance.existingSecret: the DSN is not in the values then).
+  cspReportSentryDSN: false
+
+  # Response headers removed before they reach clients (nginx
+  # more_clear_headers, Gateway API responseHeaderModifier.remove): they tell
+  # what runs behind the site (X-Powered-By: Zope and Python; X-Url: Zope's
+  # virtual-host path; X-Backend: the backend; Via: the proxies, with pod
+  # names and versions). Lists replace: a deployment gives the whole list, []
+  # removes none.
+  removeResponseHeaders:
+    - X-Powered-By
+    - X-Url
+    - X-Backend
+    - Via
 
   nginx:
     className: "nginx"
@@ -669,8 +716,9 @@ valkey:
   # or from valkey.auth.existingSecret.
   # Off until a Products.Reportek release reads REDIS_PASSWORD (without it,
   # Zope would connect without the password and lose its sessions).
+  # On by default: Valkey requires valkey.auth.password (or existingSecret)
   auth:
-    enabled: false
+    enabled: true
     password: ""
     existingSecret: ""
     existingSecretKey: password

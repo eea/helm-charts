@@ -74,7 +74,11 @@ spec:
               persistentVolumeClaim:
                 claimName: {{ include "appl.fullname" . }}-zipcache-storage
             {{- end }}
+            # per pod, not shared: what one pod spools (request bodies, uploads)
+            # cannot fill the /tmp of the others (instance.tmpSizeLimit)
             - name: {{ include "appl.fullname" . }}-tmpdir-storage
-              persistentVolumeClaim:
-                claimName: {{ include "appl.fullname" . }}-tmpdir-storage
+              emptyDir:
+                {{- with .Values.instance.tmpSizeLimit }}
+                sizeLimit: {{ . }}
+                {{- end }}
 {{- end }}

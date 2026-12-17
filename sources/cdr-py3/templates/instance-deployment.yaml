@@ -76,7 +76,7 @@ spec:
         - secretRef:
             name: {{ include "appl.instanceSecretName" . }}
         {{- if include "appl.valkeyAuthEnabled" . }}
-        # Valkey's password: Products.Reportek adds REDIS_PASSWORD to REDIS_URL
+        # Valkey's password, which Products.Reportek adds to REDIS_URL
         # when it is set (REDIS_URL itself stays without it)
         env:
           - name: REDIS_PASSWORD
@@ -145,6 +145,10 @@ spec:
           emptyDir:
             sizeLimit: {{ .Values.instance.env.blobStorageCacheVolumeSize }}
         {{- end }}
+        # per pod, not shared: what one pod spools (request bodies, uploads)
+        # cannot fill the /tmp of the others (instance.tmpSizeLimit)
         - name: {{ include "appl.fullname" . }}-tmpdir-storage
-          persistentVolumeClaim:
-            claimName: {{ include "appl.fullname" . }}-tmpdir-storage
+          emptyDir:
+            {{- with .Values.instance.tmpSizeLimit }}
+            sizeLimit: {{ . }}
+            {{- end }}

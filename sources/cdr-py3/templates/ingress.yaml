@@ -14,15 +14,19 @@ metadata:
     {{ $prefix }}/proxy-body-size: {{ .Values.ingress.proxyBodySize | quote }}
     {{ $prefix }}/proxy-read-timeout: {{ .Values.ingress.proxyReadTimeout | quote }}
     {{ $prefix }}/proxy-send-timeout: {{ .Values.ingress.proxySendTimeout | quote }}
-    {{- if .Values.ingress.responseHeaders }}
+    {{- if or .Values.ingress.responseHeaders .Values.ingress.removeResponseHeaders }}
     {{ $prefix }}/configuration-snippet: |
-      {{- range .Values.ingress.responseHeaders }}
+      {{- range (fromJsonArray (include "appl.responseHeaders" $)) }}
       {{- if eq (lower .name) "content-security-policy" }}
       # added, not set: the policy a response of the backend has is kept
-      add_header {{ .name }} "{{ .value }}" always;
+      add_header {{ .name }} "{{ .value | replace "\"" "\\\"" }}" always;
       {{- else }}
-      more_set_headers "{{ .name }}: {{ .value }}";
+      more_set_headers "{{ .name }}: {{ .value | replace "\"" "\\\"" }}";
       {{- end }}
+      {{- end }}
+      {{- with $.Values.ingress.removeResponseHeaders }}
+      # not sent to clients: they tell what runs behind the site
+      more_clear_headers{{ range . }} "{{ . }}"{{ end }};
       {{- end }}
     {{- end }}
     {{- if .Values.ingress.nginx.serverSnippet }}

@@ -9,8 +9,7 @@ This chart is almost configured for production use.
 - `podSecurityContext` / `securityContext` apply to the Zope instances and the
   cron jobs: RuntimeDefault seccomp, non-root 1000:1000 (the image user
   `zope-www`), no privilege escalation, all capabilities dropped, no service
-  account token. No fsGroup (the kubelet would chown the tmpdir and zip cache
-  PVCs); the blob cache emptyDir is writable by every user.
+  account token. No fsGroup (the kubelet would chown the zip cache PVC); the blob cache emptyDir is writable by every user.
 - Read-only root filesystem: the entrypoint's generated configuration and
   Zope's clienthome go to emptyDirs on `/opt/zope/etc` (the image's files copied
   in first by the `zope-etc` init container, as the Zope user) and
@@ -18,7 +17,11 @@ This chart is almost configured for production use.
   Measured with the 6.3-16 images, read-only, in the paths tested (startup,
   ZEO with shared and cached blobs, the zip cache, Beaker sessions in Valkey,
   ZMI uploads, `zconsole run`): nothing else is written outside these, `/tmp`
-  and the data volumes. An image that does not compile its translations
+  and the data volumes. `/tmp` is each pod's own emptyDir (`instance.tmpSizeLimit`, default 4Gi;
+  past it the kubelet evicts the pod), no longer one ReadWriteMany PVC shared by
+  every replica: one pod's spooled uploads cannot fill the others' `/tmp`. The
+  old PVC `<fullname>-tmpdir-storage` is kept on upgrade (`resource-policy:
+  keep`) and unused; delete it once the new pods run. An image that does not compile its translations
   at build only logs a warning per missing `.mo` file. The entrypoint's
   `inituser` (with `ZOPE_ADMIN_PASSWORD`, which the chart does not set) needs a
   base image that skips it on a read-only filesystem.
@@ -31,7 +34,7 @@ This Helm chart deploys Kubernetes Network Policies to enhance the security of t
 
 *   **Instance Pod Policy (`instance-netsecpol.yaml`, `instance.networkPolicy`):** Applies to the Zope instances and to the cron jobs that run Zope code (pods labelled `app.kubernetes.io/component: zope` or `cron`).
     *   **Ingress:** only from the Varnish pods of the release (`app.kubernetes.io/component: cache`) on `instance.port`. The Ingress and the HTTPRoute route to Varnish, never to the instance service. More peers can be added with `instance.networkPolicy.ingress.extraFrom`. The `helm test` pods (labelled `app.kubernetes.io/component: test`) are admitted by no policy: to run `helm test`, add `test` to `extraFrom` (as a podSelector) and to the `networkPolicy.allowedComponents` of `zeoserver`, `local-converters`, `clamav` and `varnish`.
-    *   **Egress (built in):** DNS (any pod of `kube-system`, UDP/TCP 53), ZEO (8100), Varnish (PURGE, 8080), local-converters (5000), ClamAV (3310), memcached (11211) and Valkey (6379) when enabled, RabbitMQ (`instance.env.rabbitmqPort`, when `instance.env.rabbitmqEnabled`) to any pod of `instance.networkPolicy.rabbitmq.namespace` (empty = the release namespace). Outside the cluster: the destinations `externalEgress.pods.zope` names (see "Egress outside the cluster" below), and the ingress controllers' namespaces for sites served by this cluster (`instance.networkPolicy.egress.ingressControllers`).
+    *   **Egress (built in):** DNS (any pod of `kube-system`, or the pods of `global.clusterDnsPodSelector`; UDP/TCP 53), ZEO (8100), Varnish (PURGE, 8080), local-converters (5000), ClamAV (3310), memcached (11211) and Valkey (6379) when enabled, RabbitMQ (`instance.env.rabbitmqPort`, when `instance.env.rabbitmqEnabled`) to any pod of `instance.networkPolicy.rabbitmq.namespace` (empty = the release namespace). Outside the cluster: the destinations `externalEgress.pods.zope` names (see "Egress outside the cluster" below), and the ingress controllers' namespaces for sites served by this cluster (`instance.networkPolicy.egress.ingressControllers`).
     *   **`global.clusterCidrs`** (shared with the subcharts; default `10.42.0.0/16`, `10.43.0.0/16`, `169.254.0.0/16`: pods, services, link-local/metadata) are added to the `except` list of every ipBlock of the chart that contains them: the `ipBlockRules`. In-cluster peers must be allowed with selectors (built-in rules or `rawRules`), not with an ipBlock.
 
     Extra egress rules can be added in two ways:
@@ -76,11 +79,11 @@ This Helm chart deploys Kubernetes Network Policies to enhance the security of t
 
 *   **Zeopack Cron Job Policy (`cron-zeopack-netsecpol.yaml`):** The zeopack cron job (pods labelled `app.kubernetes.io/component: cron-zeopack`) runs no Zope code: no ingress; egress to DNS and to the ZEO pods on 8100 only. Rendered under the same condition as the instance policy, whether or not the cron job is enabled.
 
-*   **Webforms Proxy Policy (`webforms-proxy.yaml`, `webformsNetworkPolicy`):** In on 8080 only from `webformsNetworkPolicy.ingressFrom` (default: the `kube-system` and `traefik-system` namespaces, i.e. RKE2's ingress-nginx and the Traefik gateway); out to DNS, to their upstream host's address (`externalEgress.pods.webforms-proxy`) and to the ingress controllers, for an upstream served by this cluster (`instance.networkPolicy.egress.ingressControllers`).
+*   **Webforms Proxy Policy (`webforms-proxy.yaml`, `webformsNetworkPolicy`):** In on 8080 only from `webformsNetworkPolicy.ingressFrom` (default: the `kube-system` and `traefik-system` namespaces, i.e. RKE2's ingress-nginx and the Traefik gateway; each entry is a NetworkPolicy peer, so a `podSelector` on the `kube-system` one narrows it to the controller pods where their labels were checked (RKE2: `app.kubernetes.io/name: rke2-ingress-nginx`; a selector that matches no pod blocks the site)); out to DNS, to their upstream host's address (`externalEgress.pods.webforms-proxy`) and to the ingress controllers, for an upstream served by this cluster (`instance.networkPolicy.egress.ingressControllers`).
 
 *   **memcached and Valkey Policies:** In only from the Zope instances and the cron jobs that run Zope code (plus `memcached.networkPolicy.extraFrom` / `valkey.networkPolicy.extraFrom`); no egress.
 
-*   **Subchart Policies (ZEO, Varnish, local-converters, ClamAV):** Each subchart admits the pods of the release whose `app.kubernetes.io/component` is listed in its `networkPolicy.allowedComponents` (ZEO: `zope`, `cron`, `cron-zeopack`; the others: `zope`, `cron`). Varnish also admits `varnish.networkPolicy.ingressFrom` (the `kube-system` and `traefik-system` namespaces) and takes `varnish.networkPolicy.additionalIngress` / `additionalEgress` for custom rules.
+*   **Subchart Policies (ZEO, Varnish, local-converters, ClamAV):** Each subchart admits the pods of the release whose `app.kubernetes.io/component` is listed in its `networkPolicy.allowedComponents` (ZEO: `zope`, `cron`, `cron-zeopack`; the others: `zope`, `cron`). Varnish also admits `varnish.networkPolicy.ingressFrom` (the `kube-system` and `traefik-system` namespaces; each entry is a NetworkPolicy peer, so a `podSelector` on the `kube-system` one narrows it to the controller pods where their labels were checked (RKE2: `app.kubernetes.io/name: rke2-ingress-nginx`; a selector that matches no pod blocks the site)) and takes `varnish.networkPolicy.additionalIngress` / `additionalEgress` for custom rules.
 
 
 **Modifying Network Policies:**
@@ -170,7 +173,7 @@ Two modes, `externalEgress.restricted`:
 
 The chart has no addresses: it is public. Each deployment sets the `cidrs` of
 its destinations (and any internal hosts) in its own values, kept with the
-deployment's other values (e.g. a `values-egress.yaml` passed with `-f`). They
+deployment's other values (e.g. a `values-<env>-egress.yaml` passed with `-f`). They
 are needed only restricted, where the render fails while a destination a pod
 lists has none, and by `scripts/check-egress.py`.
 
@@ -226,14 +229,21 @@ resolved to. Two things make it go stale:
   ```
 
   It renders this deployment's `-outside` policies with the same values files
-  you deploy with, resolves every host inside a running Zope pod (`kubectl exec
-  ... getent`, the cluster's DNS), and reports `MOVED` (a host resolves outside
-  its destination's cidrs), `UNUSED` (a cidr no host resolves to), `NO DNS`,
-  and `NO CIDRS` / `NO HOSTS` (the values file with the addresses missing?).
-  Exit 0: all match; 1: update `externalEgress.destinations`; 2: the check
-  failed. `--pod` picks the pod, `--local` resolves on your machine instead
-  (EEA network only; internal names may resolve only in the cluster). `scripts/` is
-  not packaged with the chart.
+  you deploy with, resolves every host with the cluster's DNS in a temporary
+  pod it creates in the namespace and removes on exit (busybox by default,
+  `--image`; not root, no service account token, read-only, all capabilities
+  dropped, it stops by itself after 10 minutes), and reports `MOVED` (a host
+  resolves outside its destination's cidrs), `UNUSED` (a cidr no host resolves
+  to), `NO DNS`, and `NO CIDRS` / `NO HOSTS` (the values file with the
+  addresses missing?). Exit 0: all match; 1: update
+  `externalEgress.destinations`; 2: the check failed. Hosts outside the
+  destinations (the script's `EXTRA_HOSTS` list, public names only, and any
+  `--host`, repeatable, for internal ones) are resolved too and reported with
+  the destination that covers them, or with a values snippet to add one;
+  they do not change the exit status. `--zope` resolves in a running Zope pod
+  instead (`kubectl exec`), `--pod` in another pod, `--local` on your machine
+  (EEA network only; internal names may resolve only in the cluster).
+  `scripts/` is not packaged with the chart.
 - **Zope gets a new outside dependency**: a new QA, FME or REST application in
   the ZMI, a new ReportekEngine URL, a new environment variable with a URL.
   Whoever adds it adds its host to a destination (a new one if its address is
@@ -255,12 +265,67 @@ are the controllers' **container** ports: `kube-system` (RKE2 ingress-nginx) 80,
 443; `traefik-system` (Traefik) 8000, 8443, its `web` and `websecure`
 entrypoints, not 80/443. Set it to `[]` to disallow.
 
+Each entry is a NetworkPolicy peer: add a `podSelector` to allow only the
+controller pods instead of their whole namespace, where their labels are known
+on the cluster (RKE2's ingress-nginx: `app.kubernetes.io/name:
+rke2-ingress-nginx`). A selector that matches no pod blocks these calls.
+
 Other pods that call such sites get the same rules with
 `externalEgress.pods.<pod>.ingressControllers: true`: on by default for the webforms proxies (their upstream, webq2test on the production cluster).
 
+### DNS (`global.clusterDnsPodSelector`)
+
+Every pod with an egress policy may resolve names: by default it reaches any pod
+of the `kube-system` namespace on port 53 (UDP and TCP). `global.clusterDnsPodSelector`
+narrows that to the DNS pods, with a label selector:
+
+```yaml
+global:
+  clusterDnsPodSelector:
+    matchExpressions:
+      - key: k8s-app
+        operator: In
+        values: [kube-dns, coredns]
+```
+
+The labels differ between distributions, and a selector that matches no pod
+breaks name resolution for the whole release: set it only where it was checked
+on the cluster (an egress policy with the selector, and the same policy with a
+label no pod has as the control). Empty (`{}`, the default): any pod of
+`kube-system`. Helm passes `global` to the subcharts: rn-clamav (>= 1.0.4)
+and rn-varnish (>= 0.10.4) apply it too.
+
+### Response headers and Content-Security-Policy (`ingress`)
+
+The ingress (nginx, or the Gateway API HTTPRoutes) sets the site's security
+headers on every response:
+
+*   **`ingress.responseHeaders`:** the headers added (`name`, `value`), the
+    Content-Security-Policy among them. A deployment that sets the list
+    replaces it whole. The Content-Security-Policy is added (nginx
+    `add_header … always`, Gateway API `add`), next to any policy of the
+    backend (browsers enforce each); the others are set.
+*   **`ingress.removeResponseHeaders`:** the headers removed before the
+    response reaches the client, because they tell what runs behind the site.
+    Default `X-Powered-By`, `X-Url`, `X-Backend`, `Via`; `[]` removes none.
+*   **`ingress.cspReportUri`:** where browsers send the policy's violation
+    reports, a Sentry project's security endpoint
+    (`https://<sentry>/api/<project>/security/?sentry_key=<public key>`). The
+    chart adds `report-uri` and `report-to csp-endpoint` to the policy and a
+    `Reporting-Endpoints` header. Keep it in the secrets file, with a client
+    key of its own: reports can be numerous, and a key shared with the
+    application would use up its rate limit. Empty (the default): no reports,
+    unless `cspReportSentryDSN`.
+*   **`ingress.cspReportSentryDSN`:** `true`, with `cspReportUri` empty, sends
+    the reports to Zope's Sentry project, the endpoint derived from
+    `instance.env.sentryDSN`. The render fails if that DSN is missing or not a
+    Sentry DSN, and it cannot be used with `instance.existingSecret` (the DSN is
+    not in the values then).
+
 ### Valkey password (`valkey.auth`)
 
-Off by default. With `valkey.auth.enabled: true`, Valkey requires a password
+On by default (rendering fails without a password). With
+`valkey.auth.enabled: true`, Valkey requires a password
 (`--requirepass`) and Zope gets it as `REDIS_PASSWORD` from the Secret;
 Products.Reportek adds it to `REDIS_URL`, which stays without it (and logs the
 URL with the password masked). Without `REDIS_PASSWORD`, Zope connects as
@@ -273,19 +338,25 @@ sessions.
 
 ## Values files and secrets
 
-Each environment is deployed with two values files, on top of this chart's
+Each environment is deployed with three values files, on top of this chart's
 `values.yaml` (which Helm loads by itself):
 
+- `values-<env>-egress.yaml`: the addresses (`cidrs`, and any internal hosts)
+  of the `externalEgress` destinations, for that environment's cluster. Private:
+  the chart is public and has none. Required while `externalEgress.restricted`
+  is true (the render fails without the addresses), and read by
+  `scripts/check-egress.py`. First, so that the environment's own values can
+  still override a destination.
 - `values-<env>.yaml`: the environment's settings (hostnames, resources,
   RabbitMQ namespace, ...). No credentials.
 - `values-<env>-secrets.yaml`: the credentials only, kept out of version control
   and readable only by its owner (`chmod 600`).
 
-Both are required, the secrets file last so that its values win:
+In this order, the secrets file last so that its values win:
 
 ```sh
 helm upgrade --install <release> ./cdr-py3 -n <namespace> \
-  -f values-<env>.yaml -f values-<env>-secrets.yaml
+  -f values-<env>-egress.yaml -f values-<env>.yaml -f values-<env>-secrets.yaml
 ```
 
 The secrets file holds the values below, unless `instance.existingSecret` names a
@@ -299,6 +370,9 @@ instance:
     sessionSecret: "..."   # SESSION_SECRET (long random value, per environment)
     rabbitmqPass: "..."    # RABBITMQ_PASS
     sentryDSN: "..."       # SENTRY_DSN (contains the Sentry key)
+ingress:
+  cspReportUri: "..."      # optional: the CSP reports' Sentry endpoint, with a
+                           # client key of its own (see "Response headers")
 ```
 
 `instance.env.sessionSecret` is required (unless `instance.existingSecret` is set): without the secrets file, rendering

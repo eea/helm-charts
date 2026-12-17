@@ -1,8 +1,12 @@
 {{- /*
 Measured / verified (cdrdev, dev cluster, 2026-12-10/11):
-- DNS: a rule selecting the DNS pods by their k8s-app labels matched nothing on
-  this cluster (Zope: "Temporary failure in name resolution"); the
-  namespace-only rule (any pod of kube-system, :53) works.
+- DNS: a rule selecting the DNS pods by their k8s-app labels failed then
+  (Zope: "Temporary failure in name resolution"), in the days node 01dev-w10
+  had no pod networking or DNS at all. Re-checked 2026-12-16 from other nodes,
+  with a selector matching no pod as the control (it timed out): k8s-app in
+  (kube-dns, coredns) works on this cluster, as does
+  app.kubernetes.io/name=rke2-ingress-nginx for the ingress controllers.
+  Default stays namespace-only (global.clusterDnsPodSelector).
 - Zope -> ZEO connected; the site is served through ingress-nginx -> varnish ->
   Zope with only varnish admitted on :8080.
 - Kubelet probes (httpGet / tcpSocket) pass with ingress restricted to named
@@ -62,17 +66,8 @@ spec:
           port: {{ .Values.instance.port }}
 
   egress:
-    # Cluster DNS: any pod of kube-system, the labels of the DNS pods differ
-    # between distributions
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: kube-system
-      ports:
-        - protocol: UDP
-          port: 53
-        - protocol: TCP
-          port: 53
+    # Cluster DNS (global.clusterDnsPodSelector)
+    {{- include "appl.dnsEgressRule" . | nindent 4 }}
 
     - to:
         - podSelector:

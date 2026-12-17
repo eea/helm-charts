@@ -127,7 +127,7 @@ renders from valkey.auth.password. Key: valkey.auth.existingSecretKey (password)
 
 {{/*
 REDIS_PASSWORD for the pods that run Zope code (the instances and the cron
-jobs), while Valkey requires a password: one env entry, else nothing.
+jobs): one env entry while Valkey requires a password, else nothing.
 Products.Reportek adds it to REDIS_URL.
 */}}
 {{- define "appl.valkeyPasswordEnv" -}}
@@ -161,6 +161,28 @@ the load balancer's DNAT, so Traefik's 8000/8443 (web, websecure), not 80/443.
       port: {{ . }}
   {{- end }}
 {{- end }}
+{{- end }}
+
+{{/*
+Egress to the cluster DNS: the pods of kube-system, all of them unless
+global.clusterDnsPodSelector narrows them (the labels of the DNS pods differ
+between distributions, and a selector that matches nothing breaks name
+resolution: set it only where it was checked on the cluster).
+*/}}
+{{- define "appl.dnsEgressRule" -}}
+- to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      {{- with (.Values.global).clusterDnsPodSelector }}
+      podSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
 {{- end }}
 
 {{/*
@@ -211,3 +233,37 @@ site-packages at startup: an image without them only logs a warning per file
 - name: zope-var
   emptyDir: {}
 {{- end }}
+
+{{/*
+ingress.responseHeaders, as a JSON list: with ingress.cspReportUri set, the
+Content-Security-Policy also sends its violation reports there (report-uri,
+and report-to with a Reporting-Endpoints header).
+*/}}
+{{- define "appl.responseHeaders" -}}
+{{- $uri := .Values.ingress.cspReportUri | default "" -}}
+{{- if and (not $uri) .Values.ingress.cspReportSentryDSN -}}
+{{- /* Zope's Sentry DSN, https://<key>@<host>[/<path>]/<project>, gives the
+security endpoint https://<host>[/<path>]/api/<project>/security/?sentry_key=<key> */ -}}
+{{- $dsn := ((.Values.instance).env).sentryDSN | default "" -}}
+{{- $re := "^https://([0-9a-f]+)(:[^@]*)?@([^/@\\s]+)(/.*)?/([0-9]+)/?$" -}}
+{{- if not (regexMatch $re $dsn) -}}
+{{- fail "ingress.cspReportSentryDSN: instance.env.sentryDSN is not set (instance.existingSecret?) or not a Sentry DSN (https://<key>@<host>/<project>): set ingress.cspReportUri instead" -}}
+{{- end -}}
+{{- $uri = regexReplaceAll $re $dsn "https://${3}${4}/api/${5}/security/?sentry_key=${1}" -}}
+{{- end -}}
+{{- if and $uri (not (regexMatch "^https://[^\\s\"';,]+$" $uri)) -}}
+{{- fail (printf "ingress.cspReportUri: %q is not an https URL (no spaces, quotes, ; or ,)" $uri) -}}
+{{- end -}}
+{{- $out := list -}}
+{{- range (.Values.ingress.responseHeaders | default list) -}}
+{{- if and $uri (eq (lower .name) "content-security-policy") -}}
+{{- $out = append $out (dict "name" .name "value" (printf "%s; report-uri %s; report-to csp-endpoint" (trimSuffix ";" (trim .value)) $uri)) -}}
+{{- else -}}
+{{- $out = append $out . -}}
+{{- end -}}
+{{- end -}}
+{{- if and $uri .Values.ingress.responseHeaders -}}
+{{- $out = append $out (dict "name" "Reporting-Endpoints" "value" (printf "csp-endpoint=\"%s\"" $uri)) -}}
+{{- end -}}
+{{- toJson $out -}}
+{{- end -}}
