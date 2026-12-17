@@ -2,6 +2,9 @@
 
 ## Releases
 
+### Version 3.64.0 - 17 December 2026
+- improve freshwater-backend: harden pods, Secrets, per-workload NetworkPolicies, Varnish VCL, VPN-only /admin
+
 ### Version 3.63.0 - 17 December 2026
 - Automated release of [eeacms/freshwater-backend:6.1.7-3](https://github.com/eea/freshwater-backend/releases) [EEA Jenkins - [`651d29177`](https://github.com/eea/helm-charts/commit/651d2917768820169d89e7d45e420bb2fb529a1b)]
 
