@@ -21,7 +21,7 @@ data:
     access_log /var/log/nginx/access.log graylog_strict_timed;
 
     server {
-        listen {{ .Values.matomo.environment.NGINX_HTTP_PORT_NUMBER }};
+        listen {{ .Values.matomo.nginxContainerPort | default 8080 }};
         server_name _;
 
         client_body_timeout 1800s;

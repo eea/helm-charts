@@ -79,7 +79,7 @@ seccomp profile. Usage:
 {{- define "appl.podSecurity" -}}
 automountServiceAccountToken: false
 {{- $psc := deepCopy (default (dict) .podSecurityContext) }}
-{{- if .root.Values.containerSecurity.enabled }}
+{{- if (eq (toString .root.Values.containerSecurity.enabled) "true") }}
 {{- $_ := set $psc "seccompProfile" (dict "type" "RuntimeDefault") }}
 {{- end }}
 {{- with $psc }}
@@ -97,8 +97,8 @@ capabilities dropped except containerSecurity.capabilities.<caps>.
 */}}
 {{- define "appl.containerSecurityContext" -}}
 {{- $v := .root.Values }}
-{{- $sc := dict "readOnlyRootFilesystem" (ne (toString $v.readOnlyRootFilesystem) "false") }}
-{{- if $v.containerSecurity.enabled }}
+{{- $sc := dict "readOnlyRootFilesystem" (eq (toString $v.readOnlyRootFilesystem) "true") }}
+{{- if (eq (toString $v.containerSecurity.enabled) "true") }}
 {{- $_ := set $sc "allowPrivilegeEscalation" false }}
 {{- $caps := dict "drop" (list "ALL") }}
 {{- with index $v.containerSecurity.capabilities .caps }}
@@ -106,9 +106,40 @@ capabilities dropped except containerSecurity.capabilities.<caps>.
 {{- end }}
 {{- $_ := set $sc "capabilities" $caps }}
 {{- end }}
+{{- $nr := $v.nonRoot | default dict }}
+{{- if and .user (eq (toString $nr.enabled) "true") }}
+{{- with index ($nr.users | default dict) .user }}
+{{- $_ := set $sc "runAsNonRoot" true }}
+{{- $_ := set $sc "runAsUser" (int .) }}
+{{- $_ := set $sc "runAsGroup" (int .) }}
+{{- end }}
+{{- end }}
 {{- with .extra }}
 {{- $sc = merge (deepCopy .) $sc }}
 {{- end }}
 securityContext:
   {{- toYaml $sc | nindent 2 }}
+{{- end }}
+
+{{/*
+uid a container runs as when nonRoot is enabled, or "" (image default).
+Usage: include "appl.nonRootUser" (dict "root" $ "user" "nginx")
+*/}}
+{{- define "appl.nonRootUser" -}}
+{{- $nr := .root.Values.nonRoot | default dict }}
+{{- if (eq (toString $nr.enabled) "true") }}
+{{- with index ($nr.users | default dict) .user }}{{ int . }}{{ end }}
+{{- end }}
+{{- end }}
+
+{{/*
+nginx probe: httpGet always targets the named container port, so values
+stored by Rancher with the old "port: 80" keep working after the move to 8080.
+*/}}
+{{- define "appl.nginxProbe" -}}
+{{- $p := deepCopy . }}
+{{- if $p.httpGet }}
+{{- $_ := set $p.httpGet "port" "nginx" }}
+{{- end }}
+{{- toYaml $p }}
 {{- end }}

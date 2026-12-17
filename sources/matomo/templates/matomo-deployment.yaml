@@ -23,12 +23,21 @@ spec:
           command:
             - sh
             - -c
+            # The code copy and the config, plugins and misc volumes must be
+            # owned by 82 before matomo starts: as non-root, its entrypoint
+            # runs "chown -R" under "set -e" and exits on any other owner.
             - |
               chown -R 82:82 /var/www/html
           {{- include "appl.containerSecurityContext" (dict "root" $ "caps" "fixPermissions" "extra" (dict "runAsUser" 0)) | nindent 10 }}
           volumeMounts:
             - name: matomo-html
               mountPath: /var/www/html
+            - name: matomo-config
+              mountPath: /var/www/html/config
+            - name: matomo-plugins
+              mountPath: /var/www/html/plugins
+            - name: matomo-misc
+              mountPath: /var/www/html/misc
         - name: wait-for-mariadb
           image: busybox
           command:
@@ -37,7 +46,7 @@ spec:
             - >
               until nc -z mariadb 3306;
               do echo waiting for mariadb; sleep 2; done;
-          {{- include "appl.containerSecurityContext" (dict "root" $ "caps" "waitForMariadb") | nindent 10 }}
+          {{- include "appl.containerSecurityContext" (dict "root" $ "caps" "waitForMariadb" "user" "waitForMariadb") | nindent 10 }}
       containers:
         - name: matomo
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
@@ -65,7 +74,7 @@ spec:
               value: {{ .Values.matomo.environment.PHP_MAX_INPUT_TIME | quote }}    
             - name: MATOMO_URL
               value: {{ include "appl.url" . | quote }}
-          {{- include "appl.containerSecurityContext" (dict "root" $ "caps" "matomo") | nindent 10 }}
+          {{- include "appl.containerSecurityContext" (dict "root" $ "caps" "matomo" "user" "matomo") | nindent 10 }}
           volumeMounts:
             - name: matomo-tmp
               mountPath: /tmp
@@ -97,9 +106,9 @@ spec:
         - name: nginx
           image: nginx:1.31.10-alpine
           ports:
-            - containerPort: {{ .Values.matomo.environment.NGINX_HTTP_PORT_NUMBER }}
+            - containerPort: {{ .Values.matomo.nginxContainerPort | default 8080 }}
               name: nginx
-          {{- include "appl.containerSecurityContext" (dict "root" $ "caps" "nginx") | nindent 10 }}
+          {{- include "appl.containerSecurityContext" (dict "root" $ "caps" "nginx" "user" "nginx") | nindent 10 }}
           volumeMounts:
             - name: nginx-cache
               mountPath: /var/cache/nginx
@@ -116,17 +125,17 @@ spec:
             - name: matomo-misc
               mountPath: /var/www/html/misc
               readOnly: true
-          {{- if (.Values.matomo.livenessProbe) }}
+          {{- with (.Values.matomo.livenessProbe) }}
           livenessProbe:
-            {{- toYaml .Values.matomo.livenessProbe | nindent 12 }}
+            {{- include "appl.nginxProbe" . | nindent 12 }}
           {{- end }}
-          {{- if (.Values.matomo.startupProbe) }}
+          {{- with (.Values.matomo.startupProbe) }}
           startupProbe:
-            {{- toYaml .Values.matomo.startupProbe | nindent 12 }}
+            {{- include "appl.nginxProbe" . | nindent 12 }}
           {{- end }}
-          {{- if (.Values.matomo.readinessProbe) }}
+          {{- with (.Values.matomo.readinessProbe) }}
           readinessProbe:
-            {{- toYaml .Values.matomo.readinessProbe | nindent 12 }}
+            {{- include "appl.nginxProbe" . | nindent 12 }}
           {{- end }}
 
 

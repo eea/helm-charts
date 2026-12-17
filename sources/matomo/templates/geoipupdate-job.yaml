@@ -14,7 +14,12 @@ spec:
           labels:
             app.kubernetes.io/name: {{ .Release.Name }}-geoipupdate
         spec:
-          {{- include "appl.podSecurity" (dict "root" $) | nindent 10 }}
+          {{- $geoUser := include "appl.nonRootUser" (dict "root" $ "user" "geoipupdate") }}
+          {{- $geoPod := dict }}
+          {{- if $geoUser }}
+          {{- $geoPod = dict "fsGroup" (int $geoUser) "fsGroupChangePolicy" "OnRootMismatch" }}
+          {{- end }}
+          {{- include "appl.podSecurity" (dict "root" $ "podSecurityContext" $geoPod) | nindent 10 }}
           containers:
             - name: geoipupdate
               image: "{{ .Values.geoipupdate.image }}"
@@ -25,7 +30,7 @@ spec:
                  value: {{ $value | quote }}
                {{- end }}
              {{- end }}
-              {{- include "appl.containerSecurityContext" (dict "root" $ "caps" "geoipupdate") | nindent 14 }}
+              {{- include "appl.containerSecurityContext" (dict "root" $ "caps" "geoipupdate" "user" "geoipupdate") | nindent 14 }}
               volumeMounts:
                 - mountPath: "/usr/share/GeoIP"
                   name: geoipupdate-pv

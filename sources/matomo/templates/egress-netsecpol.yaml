@@ -1,4 +1,4 @@
-{{- if and .Values.securityEnabled .Values.egress.enabled }}
+{{- if and (eq (toString .Values.securityEnabled) "true") (eq (toString .Values.egress.enabled) "true") }}
 {{- /*
 Egress allowlists, one NetworkPolicy per component. Policies are additive:
 once a pod is selected by a policy with policyTypes Egress, everything not
@@ -7,7 +7,8 @@ listed here is denied for it. mariadb (mariadb-netsecpol.yaml) and postfix
 */}}
 {{- $rel := .Release.Name }}
 {{- $e := .Values.egress }}
-{{- $httpPort := .Values.matomo.environment.NGINX_HTTP_PORT_NUMBER | int }}
+{{- /* NetworkPolicy sees the pod port, not the Service port */}}
+{{- $httpPort := .Values.matomo.nginxContainerPort | default 8080 | int }}
 {{- $postfix := ne (toString (dig "enabled" true (.Values.postfix | default dict))) "false" }}
 {{- $components := list
   (dict "name" "matomo" "selector" (dict "component" "matomo") "mariadb" true "postfix" true "matomoPod" false "internet" $e.matomoInternet "extra" $e.extra.matomo)

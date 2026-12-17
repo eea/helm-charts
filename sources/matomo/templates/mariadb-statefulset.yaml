@@ -17,6 +17,23 @@ spec:
         component: mariadb
     spec:
       {{- include "appl.podSecurity" (dict "root" $) | nindent 6 }}
+      {{- $dbUser := include "appl.nonRootUser" (dict "root" $ "user" "mariadb") }}
+      {{- if $dbUser }}
+      initContainers:
+        # mariadb runs as {{ $dbUser }}: give it the data directory. Same check
+        # the image entrypoint does when it starts as root; on an existing
+        # install every file is already owned, so nothing changes.
+        - name: datadir-owner
+          image: "{{ .Values.mariadb.image }}"
+          command:
+            - sh
+            - -c
+            - find /var/lib/mysql \! -user {{ $dbUser }} -exec chown {{ $dbUser }}:{{ $dbUser }} '{}' +
+          {{- include "appl.containerSecurityContext" (dict "root" $ "caps" "fixPermissions" "extra" (dict "runAsUser" 0)) | nindent 10 }}
+          volumeMounts:
+            - name: {{ .Release.Name }}-mariadb-data
+              mountPath: /var/lib/mysql
+      {{- end }}
       containers:
         - name: mariadb
           image: "{{ .Values.mariadb.image }}"
@@ -38,7 +55,7 @@ spec:
               memory: {{ .Values.mariadb.resources.requests.memory }}
             limits:
               memory: {{ .Values.mariadb.resources.limits.memory }}
-          {{- include "appl.containerSecurityContext" (dict "root" $ "caps" "mariadb") | nindent 10 }}
+          {{- include "appl.containerSecurityContext" (dict "root" $ "caps" "mariadb" "user" "mariadb") | nindent 10 }}
           volumeMounts:
             - name: {{ .Release.Name }}-mariadb-data
               mountPath: /var/lib/mysql

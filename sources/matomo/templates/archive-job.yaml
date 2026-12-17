@@ -22,7 +22,11 @@ spec:
           labels:
             app.kubernetes.io/name: {{ $release }}-archive
         spec:
-          {{- include "appl.podSecurity" (dict "root" $ "podSecurityContext" (dict "runAsUser" 0 "runAsGroup" 0 "fsGroup" 0)) | nindent 10 }}
+          {{- $jobPod := dict "runAsUser" 0 "runAsGroup" 0 "fsGroup" 0 }}
+          {{- if include "appl.nonRootUser" (dict "root" $ "user" "matomoJobs") }}
+          {{- $jobPod = dict }}
+          {{- end }}
+          {{- include "appl.podSecurity" (dict "root" $ "podSecurityContext" $jobPod) | nindent 10 }}
           initContainers:
           - name: wait-for-mariadb
             image: busybox
@@ -32,7 +36,7 @@ spec:
               - >
                 until nc -z mariadb 3306;
                 do echo waiting for mariadb; sleep 2; done;
-            {{- include "appl.containerSecurityContext" (dict "root" $ "caps" "waitForMariadb") | nindent 12 }}
+            {{- include "appl.containerSecurityContext" (dict "root" $ "caps" "waitForMariadb" "user" "waitForMariadb") | nindent 12 }}
           containers:
             - name: matomocron-archive-{{ $index }}
               image: "{{ $values.image.repository }}:{{ $values.image.tag | default $appversion }}"
@@ -62,7 +66,7 @@ spec:
                 {{- end }}
                 {{- end }}
 
-              {{- include "appl.containerSecurityContext" (dict "root" $ "caps" "matomoJobs") | nindent 14 }}
+              {{- include "appl.containerSecurityContext" (dict "root" $ "caps" "matomoJobs" "user" "matomoJobs") | nindent 14 }}
               command:
                 - sh
                 - -c

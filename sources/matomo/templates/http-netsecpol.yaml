@@ -31,7 +31,7 @@ spec:
   - Ingress
   ingress:
     - ports:
-        - port: {{ .Values.matomo.environment.NGINX_HTTP_PORT_NUMBER | int }}
+        - port: {{ .Values.matomo.nginxContainerPort | default 8080 | int }}
           protocol: TCP
       {{- if and $split.enabled $split.restrictPodAccess }}
       from:
