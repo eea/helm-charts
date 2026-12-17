@@ -7,7 +7,6 @@ metadata:
     component: clms-api
   annotations:
     nginx.ingress.kubernetes.io/configuration-snippet: |
-{{ include "appl.blockPortalModifier" . | indent 6 }}
       if ($request_uri ~* "contact-info") {
         return 403;
       }

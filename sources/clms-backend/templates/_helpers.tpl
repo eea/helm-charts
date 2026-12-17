@@ -51,16 +51,19 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{/*
-Block traversal to the CMFEditions portal_modifier tool.
-
-Zope acquisition makes portal_modifier reachable at any depth in a path, so
-match the whole normalised, percent-decoded $uri before requests are rewritten
-to VirtualHostBase and forwarded to Plone.
+Block public access to classic Plone and Zope administration paths.
+Match the normalised URI at server level before any location rewrites.
+Portal tools may be reached at any depth through Zope acquisition.
 */}}
-{{- define "appl.blockPortalModifier" -}}
-if ($uri ~* "portal_modifier") {
-  return 403;
-}
+{{- define "appl.blockAdministrativePaths" -}}
+if ($uri ~* "(portal_modifier|portal_purgepolicy|portal_diff)") { return 403; }
+if ($uri ~* "(^|/)(portal_setup|acl_users)(/|$)") { return 403; }
+if ($uri ~* "(^|/)manage(_[^/]*)?(/|$)") { return 403; }
+if ($uri ~* "(^|/)(@@)?[^/]*control[-_]?panel(/|$)") { return 403; }
+if ($uri ~* "(^|/)(@@)?maintenance(/|$)") { return 403; }
+if ($uri ~* "(^|/)(@@)?manage-[^/]+(/|$)") { return 403; }
+if ($uri ~* "(^|/)@{0,2}sentry(/|$)") { return 403; }
+if ($uri ~* "^/admin") { return 403; }
 {{- end }}
 
 {{/*
