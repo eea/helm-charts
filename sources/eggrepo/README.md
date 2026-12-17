@@ -6,6 +6,10 @@ For deployment into production set:
     ingress:
       enabled: true
 
+Uploads require an Eionet LDAP login. To allow only some users, set
+`ldapAllowedUsers` to their uids separated by space (e.g. `user1 user2`);
+leave it empty to allow any LDAP user.
+
 ## Gotchas
 
 - `/simple/` is one flat page with every file of every package, rendered on

@@ -89,7 +89,11 @@ data:
         AuthType        Basic
         AuthLDAPUrl ldaps://{{ .Values.ldapServer }}/ou=Users,o=Eionet,l=Europe?uid
         <Limit POST>
+          {{- if .Values.ldapAllowedUsers | trim }}
+          Require ldap-user {{ .Values.ldapAllowedUsers | trim }}
+          {{- else }}
           Require valid-user
+          {{- end }}
         </Limit>
 
       </LocationMatch>
