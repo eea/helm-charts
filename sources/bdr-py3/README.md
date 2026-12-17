@@ -445,6 +445,9 @@ schedule deadlines prevent a hung job from blocking future executions under
 
 ## Releases
 
+### Version 1.1.9 - 17 December 2026
+- Updated appVersion to 6.4-2 [Olimpiu Rob - [`3fdc74d4f`](https://github.com/eea/helm-charts/commit/3fdc74d4f2354cadc61e4a7830c7fbb116cacd6a)]
+
 ### Version 1.1.8 - 15 December 2026
 - Updated appVersion to 6.4-1 [Olimpiu Rob - [`7f5ee57ae`](https://github.com/eea/helm-charts/commit/7f5ee57aecd9d3e9065f4c82021cac3f9858fc1a)]
 
