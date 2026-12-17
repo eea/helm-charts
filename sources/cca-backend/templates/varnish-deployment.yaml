@@ -18,7 +18,9 @@ spec:
         component: varnish
       annotations:
         # The VCL is a ConfigMap now, so editing it has to roll the pod.
-        checksum/config: {{ include (print $.Template.BasePath "/varnish-configmap.yaml") . | sha256sum }}
+        # Hashed over the ConfigMap data only - see appl.configChecksum - so a
+        # chart release that changes nothing in the VCL does not restart varnish.
+        checksum/config: {{ include "appl.configChecksum" (include (print $.Template.BasePath "/varnish-configmap.yaml") .) }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
