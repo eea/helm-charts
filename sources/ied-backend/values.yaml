@@ -241,6 +241,15 @@ ingress:
   # any depth, e.g. /portal_modifier/... and /folder/page/portal_modifier/...
   blockedPaths:
     - portal_modifier
+    # Same denylist as eea-website (www.eea.europa.eu): Zope management and
+    # setup tools, the root user folder, Sentry views.
+    - (^|/)portal_setup(/|$)
+    - (^|/)acl_users(/|$)
+    - (^|/)manage(_main|_workspace)?(/|$)
+    - (^|/)@@?sentry(/|$)
+    # Classic Plone UI and ZMI. Disabled on all environments until EEA agrees
+    # on a common way to expose it; remove this entry to open /admin again.
+    - ^/admin(/|$)
   # Refuse password login on the public site: POST to @login, @users
   # (registration), reset-password and the classic login forms through
   # ++api++. GET @login stays open (Volto reads the Entra login button from
@@ -293,7 +302,7 @@ plone:
   database:
     POSTGRES_DB: database
     POSTGRES_USER: databaseuser
-    POSTGRES_PASSWORD: databasepassword
+    POSTGRES_PASSWORD: databasepassword  # betterleaks:allow (placeholder, overridden per environment)
   environment:
     GRAYLOG: "logcentral.eea.europa.eu:12201"
     SENTRY_DSN: ""
