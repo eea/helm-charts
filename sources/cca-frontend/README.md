@@ -41,6 +41,9 @@ then bumps `appVersion` and releases through `release.sh`.
 
 ## Releases
 
+### Version 0.104.0 - 17 December 2026
+- Automated release of [eeacms/cca-frontend:4.57.0](https://github.com/eea/cca-frontend/releases) [EEA Jenkins - [`ffefc8af2`](https://github.com/eea/helm-charts/commit/ffefc8af286579da7d05a14f01e07f8acf56966a)]
+
 ### Version 0.103.3 - 17 December 2026
 - hash checksum/config over the ConfigMap data, not the rendered manifest. the old form hashed every byte nginx-configmap.yaml emits, including the helm.sh/chart label from appl.labels, so the annotation changed on every chart release and nginx and varnish restarted each time even when the configuration was byte-identical - it cost a restart on 0.102.1, 0.103.0 and 0.103.2 for no reason. new appl.configChecksum helper parses the rendered ConfigMap and hashes .data, so comments in the data block no longer cause restarts either. measured: rendering the same chart at 0.103.2 and 0.103.99 now yields identical checksums; nginx.port=8081 still moves the nginx checksum and leaves the VCL one alone; varnish.environment.VARNISH_STATIC_TTL=7d still moves the VCL checksum; ConfigMap data is byte-identical to published 0.103.2, so nothing that ships changes. the checksum value itself does differ from the published one, so landing this costs one final restart of nginx and varnish [Tiberiu Ichim - [`a387660e3`](https://github.com/eea/helm-charts/commit/a387660e38d795258b9e79de868405bf72230009)]
 
