@@ -4,6 +4,9 @@ A Helm chart for deploying the WISE Freshwater frontend application.
 
 ## Releases
 
+### Version 2.28.2 - 17 December 2026
+- release freshwater-frontend [laszlocseh - [`7fc073367`](https://github.com/eea/helm-charts/commit/7fc07336721fec6de0a7dc9694f860d92fefcba1)]
+
 ### Version 2.28.0 - 17 December 2026
 - improve freshwater-frontend: harden pods, Secrets, per-workload NetworkPolicies, Varnish VCL, VPN-only /fallback_login
 
