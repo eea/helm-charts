@@ -72,6 +72,9 @@ When `autoscaling.engine` is set to `keda`, the chart will render the existing S
 
 ## Releases
 
+### Version 0.39.1 - 17 December 2026
+- Automated release of [eeacms/danswer:v5.2.5-eea.0.0.121-beta.4](https://github.com/eea/danswer/releases) [EEA Jenkins - [`aea8a787b`](https://github.com/eea/helm-charts/commit/aea8a787b688ae316f02cbd2f01bc055c906f108)]
+
 ### Version 0.39.0 - 09 November 2026
 - Automated release of [eeacms/danswer:v4.3.9-eea.0.0.121](https://github.com/eea/danswer/releases) [EEA Jenkins - [`10bc92b0b`](https://github.com/eea/helm-charts/commit/10bc92b0b660d1a971af2012b1fc6c24b2395c1e)]
 
