@@ -27601,6 +27601,37 @@ entries:
   cdr-py3:
   - apiVersion: v2
     appVersion: 6.4-2
+    created: "2026-12-17T12:02:21.606499+02:00"
+    dependencies:
+    - alias: zeoserver
+      name: rn-zeoserver
+      repository: https://eea.github.io/helm-charts
+      version: 0.3.3
+    - alias: varnish
+      condition: varnish.enabled
+      name: rn-varnish
+      repository: https://eea.github.io/helm-charts
+      version: 0.10.4
+    - alias: local-converters
+      condition: local-converters.enabled
+      name: rn-local-converters
+      repository: https://eea.github.io/helm-charts
+      version: 0.1.17
+    - alias: clamav
+      condition: clamav.enabled
+      name: rn-clamav
+      repository: https://eea.github.io/helm-charts
+      version: 1.0.4
+    description: A CDR Helm chart for Kubernetes (Python 3 / Zope 6 stack)
+    digest: e68c5a9da3214e2f0f9d0e809bca515203d226897e02f4c9644a01115b492d97
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/cdr/logo_eionet.png
+    name: cdr-py3
+    type: application
+    urls:
+    - cdr-py3-1.2.0.tgz
+    version: 1.2.0
+  - apiVersion: v2
+    appVersion: 6.4-2
     created: "2026-12-17T08:19:51.050956992Z"
     dependencies:
     - alias: zeoserver
@@ -91770,4 +91801,4 @@ entries:
     urls:
     - zz-testing-catalogrefresh-2.0.0.tgz
     version: 2.0.0
-generated: "2026-12-17T11:19:09.746671605+02:00"
+generated: "2026-12-17T12:02:21.602979+02:00"
