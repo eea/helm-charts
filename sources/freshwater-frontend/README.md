@@ -4,6 +4,9 @@ A Helm chart for deploying the WISE Freshwater frontend application.
 
 ## Releases
 
+### Version 2.28.0 - 17 December 2026
+- improve freshwater-frontend: harden pods, Secrets, per-workload NetworkPolicies, Varnish VCL, VPN-only /fallback_login
+
 ### Version 2.27.1 - 15 December 2026
 - Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`b4f18f0d3`](https://github.com/eea/helm-charts/commit/b4f18f0d32c40452c4f3903cc13a8891422d9092)]
 

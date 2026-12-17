@@ -1,0 +1,72 @@
+{{- /*
+VPN-only access to /fallback_login (Volto's local-login page, the fallback
+when SSO is unavailable).
+
+Why a separate Ingress instead of a location in the catch-all ingress.yaml
+--------------------------------------------------------------------------
+nginx.ingress.kubernetes.io/whitelist-source-range is an annotation on the
+Ingress object, and ingress-nginx renders it onto the location block(s) that
+object's rules produce. It cannot be scoped to one path inside an Ingress that
+also serves the Prefix / catch-all with a different (or no) source range. The
+fix is the same trick freshwater-backend's own admin-ingress.yaml and
+cca-frontend's admin-ingress.yaml use: a dedicated Ingress for exactly this
+path, matched before the catch-all because /freshwater/fallback_login(.*) is
+more specific.
+
+Off by default. When ingress.fallbackLogin.enabled is true the render FAILS
+unless ingress.fallbackLogin.sourceRanges is also set - a path with no
+allow-list is the exposure this exists to close. No Basic Auth: VPN
+membership is the only control asked for here, not a second factor.
+
+The source-range footgun
+-------------------------
+Do NOT copy a CIDR list used by another EEA chart unchanged. It normally
+includes this cluster's own node/LB network (the public traffic arrives from
+the front proxy on that network) and sometimes the pod network. Including
+either turns the allow-list into a no-op that lets the whole internet in
+while looking like a restriction.
+*/}}
+{{- if .Values.ingress.fallbackLogin.enabled }}
+{{- $ranges := .Values.ingress.fallbackLogin.sourceRanges }}
+{{- if kindIs "string" $ranges }}
+  {{- $ranges = regexSplit ",\\s*" $ranges -1 }}
+{{- end }}
+{{- if not $ranges }}
+  {{- fail "ingress.fallbackLogin.enabled requires ingress.fallbackLogin.sourceRanges - a /fallback_login with no allow-list is the exposure this exists to close" }}
+{{- end }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: freshwater-fallback-login
+  labels:
+    {{- include "appl.labels" . | nindent 4 }}
+    component: freshwater-fallback-login
+  annotations:
+    {{- with .Values.ingress.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    nginx.ingress.kubernetes.io/use-regex: "true"
+    nginx.ingress.kubernetes.io/whitelist-source-range: {{ join "," $ranges | quote }}
+
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: {{ .Values.volto.hostname }}
+    http:
+      paths:
+      - path: {{ .Values.ingress.path | default "/freshwater" }}/fallback_login(.*)
+        pathType: ImplementationSpecific
+        backend:
+          service:
+            name: {{ .Values.varnish.serviceName }}
+            port:
+              number: {{ .Values.varnish.port }}
+  {{- if .Values.ingress.tls }}
+  tls:
+  - hosts:
+    - {{ .Values.volto.hostname }}
+    {{- if .Values.ingress.certificate }}
+    secretName: {{ .Values.ingress.certificate }}
+    {{- end  }}
+  {{- end  }}
+{{- end }}

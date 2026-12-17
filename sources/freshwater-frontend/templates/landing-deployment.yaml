@@ -19,13 +19,24 @@ spec:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: landing
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: nginx
         image: nginx:1.31.10-alpine
+        # Runs as root to bind :80, so no runAsNonRoot/drop: [ALL] here - the
+        # nginx master needs CAP_NET_BIND_SERVICE. seccomp + no privilege
+        # escalation are safe for an unprivileged static file server.
+        securityContext:
+          allowPrivilegeEscalation: false
         ports:
         - containerPort: 80
           name: http
         volumeMounts:
+        - name: tmp
+          mountPath: /tmp
         - name: html
           mountPath: /usr/share/nginx/html/index.html
           subPath: index.html
@@ -76,6 +87,8 @@ spec:
           periodSeconds: 5
           timeoutSeconds: 3
       volumes:
+      - name: tmp
+        emptyDir: {}
       - name: html
         configMap:
           name: wise-landing-html

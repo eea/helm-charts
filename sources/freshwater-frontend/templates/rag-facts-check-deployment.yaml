@@ -1,4 +1,7 @@
 {{- if .Values.ragFactsCheck.enabled }}
+{{- $secretName := include "appl.envSecretName" . }}
+{{- $secretKeys := .Values.secretEnvKeys | default list }}
+{{- $ragEnv := .Values.ragFactsCheck.environment | default dict }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -16,6 +19,8 @@ spec:
 
   template:
     metadata:
+      annotations:
+        checksum/env-secret: {{ include "appl.dataChecksum" (dict "root" $ "file" "/env-secret.yaml") }}
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: rag-facts-check
@@ -25,15 +30,36 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.ragFactsCheck.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
       - name: rag-facts-check
         image: "{{ .Values.ragFactsCheck.image.repository }}:{{ .Values.ragFactsCheck.image.tag }}"
         imagePullPolicy: {{ .Values.ragFactsCheck.image.pullPolicy }}
+        {{- with .Values.ragFactsCheck.securityContext }}
+        securityContext:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
         env:
         - name: TZ
-          value: "{{ .Values.timezone }}"
-        {{- range $key, $value := .Values.ragFactsCheck.environment }}
-        {{- if $value }}
+          value: {{ .Values.timezone | quote }}
+        {{- range $key := $secretKeys }}
+        {{- if and (hasKey $ragEnv $key) (or $.Values.existingSecret (index $ragEnv $key)) }}
+        - name: {{ $key }}
+          valueFrom:
+            secretKeyRef:
+              name: {{ $secretName }}
+              key: {{ $key }}
+              {{- if $.Values.existingSecret }}
+              optional: true
+              {{- end }}
+        {{- end }}
+        {{- end }}
+        {{- range $key, $value := $ragEnv }}
+        {{- if and $value (not (has $key $secretKeys)) }}
         - name: {{ $key }}
           value: {{ $value | quote }}
         {{- end }}
