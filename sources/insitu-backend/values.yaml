@@ -54,7 +54,10 @@ ingress:
     # panels, maintenance views and Sentry views.
     - '(^|/)(portal_setup|acl_users)(/|$)'
     - '(^|/)manage(_[^/]*)?(/|$)'
-    - '(^|/)(@@)?[^/]*control[-_]panel(/|$)'
+    # Classic control panels, with or without a separator (controlpanel,
+    # control-panel, control_panel). Volto's own /controlpanel route stays
+    # open; it only calls ++api++/@controlpanels, which needs authentication.
+    - '(^|/)(?!controlpanel(/|$))(@@)?[^/]*control[-_]?panel(/|$)'
     - '(^|/)(@@)?maintenance(/|$)'
     - '(^|/)(@@)?manage-[^/]+(/|$)'
     - '(^|/)@{0,2}sentry(/|$)'
