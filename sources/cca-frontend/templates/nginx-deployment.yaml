@@ -17,7 +17,7 @@ spec:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: nginx
       annotations:
-        checksum/config: {{ include (print $.Template.BasePath "/nginx-configmap.yaml") . | sha256sum }}
+        checksum/config: {{ include "appl.configChecksum" (include (print $.Template.BasePath "/nginx-configmap.yaml") .) }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:

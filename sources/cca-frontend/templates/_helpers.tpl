@@ -171,3 +171,21 @@ matches what production runs today.
 {{- end }}
 {{- $vcl -}}
 {{- end }}
+{{- /*
+appl.configChecksum hashes the *data* of a rendered ConfigMap, not the whole
+manifest.
+
+The usual form - `include ".../configmap.yaml" . | sha256sum` - hashes every
+byte the template emits, including the `helm.sh/chart: <name>-<version>` label
+that `appl.labels` adds. So the annotation changes on every chart release, and
+every release restarts the pods that mount the ConfigMap even when the
+configuration is byte-identical. That cost a needless nginx + varnish restart
+on each cca release.
+
+Hashing the parsed data block instead means the annotation moves only when the
+configuration does. It also stops YAML comments inside the data block from
+causing restarts, since comments are not part of the parsed data.
+*/}}
+{{- define "appl.configChecksum" -}}
+{{- (. | fromYaml).data | default dict | toYaml | sha256sum -}}
+{{- end -}}
