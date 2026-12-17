@@ -759,6 +759,9 @@ schedule deadlines prevent a hung job from blocking future executions under
 
 ## Releases
 
+### Version 1.2.0 - 17 December 2026
+- own PostgreSQL replacing Bitnami, per-pod NetworkPolicies with pinned external egress, VPN-only admin paths, single ingress CSP with Sentry reporting, emptyDir /tmp, subchart updates [Olimpiu Rob - [`7daad9a19`](https://github.com/eea/helm-charts/commit/7daad9a1904d822c69a1a572863eecb1d9bf4ee5)]
+
 ### Version 1.1.9 - 17 December 2026
 - Updated appVersion to 6.4-2 [Olimpiu Rob - [`3fdc74d4f`](https://github.com/eea/helm-charts/commit/3fdc74d4f2354cadc61e4a7830c7fbb116cacd6a)]
 
