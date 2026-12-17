@@ -6,13 +6,24 @@ metadata:
     {{- include "appl.labels" . | nindent 4 }}
     component: clms-frontend
   annotations:
-  {{- with .Values.ingress.annotations }}
+  {{- $annotations := default dict .Values.ingress.annotations }}
+  {{- with omit $annotations "nginx.ingress.kubernetes.io/server-snippet" }}
     {{- toYaml . | nindent 4 }}
   {{- end }}
-  {{- if .Values.ingress.serverSnippet }}
+    # ingress-nginx accepts one server snippet per hostname.
     nginx.ingress.kubernetes.io/server-snippet: |
-      {{- .Values.ingress.serverSnippet | nindent 6 }}
-  {{- end }}
+{{ include "appl.blockAdministrativePaths" . | indent 6 }}
+    {{- $customSnippet := default (get $annotations "nginx.ingress.kubernetes.io/server-snippet") .Values.ingress.serverSnippet }}
+    {{- with $customSnippet }}
+{{ . | indent 6 }}
+    {{- end }}
+    {{- if and .Values.cdseProxy.enabled (not (and .Values.apache .Values.apache.enabled)) }}
+      {{- with .Values.cdseProxy.serverSnippet }}
+        {{- if ne . $customSnippet }}
+{{ . | indent 6 }}
+        {{- end }}
+      {{- end }}
+    {{- end }}
 
 spec:
   ingressClassName: nginx

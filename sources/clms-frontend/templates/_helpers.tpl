@@ -51,6 +51,22 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{/*
+Block public access to classic Plone and Zope administration paths.
+Match the normalised URI at server level before any location rewrites.
+Portal tools may be reached at any depth through Zope acquisition.
+*/}}
+{{- define "appl.blockAdministrativePaths" -}}
+if ($uri ~* "(portal_modifier|portal_purgepolicy|portal_diff)") { return 403; }
+if ($uri ~* "(^|/)(portal_setup|acl_users)(/|$)") { return 403; }
+if ($uri ~* "(^|/)manage(_[^/]*)?(/|$)") { return 403; }
+if ($uri ~* "(^|/)(@@)?[^/]*control[-_]?panel(/|$)") { return 403; }
+if ($uri ~* "(^|/)(@@)?maintenance(/|$)") { return 403; }
+if ($uri ~* "(^|/)(@@)?manage-[^/]+(/|$)") { return 403; }
+if ($uri ~* "(^|/)@{0,2}sentry(/|$)") { return 403; }
+if ($uri ~* "^/admin") { return 403; }
+{{- end }}
+
+{{/*
 Create the name of the service account to use
 */}}
 {{- define "appl.serviceAccountName" -}}
