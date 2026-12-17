@@ -10,6 +10,9 @@ This chart deployes the COPERNICUS IN-SITU COMPONENT website backend app
 
 ## Releases
 
+### Version 6.81.0 - 17 December 2026
+- Automated release of [eeacms/insitu-backend:6.1.7-3](https://github.com/eea/insitu-backend/releases) [EEA Jenkins - [`83defd17c`](https://github.com/eea/helm-charts/commit/83defd17c34aa0db571e64483b5c8b3bc08f58e7)]
+
 ### Version 6.80.0 - 16 December 2026
 - Security: deny /admin (classic Plone UI and ZMI) and, like eea-website, portal_setup, acl_users, manage_* and sentry views; refuse POST to @login, @users, reset-password and classic login forms through ++api++ (ingress.blockLocalLogin, on by default) so only Entra ID login is possible
 
