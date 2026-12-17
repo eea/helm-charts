@@ -20,6 +20,17 @@ data:
         '$request_time $upstream_response_time';
     access_log /var/log/nginx/access.log graylog_strict_timed;
 
+    # nginx listens on {{ .Values.matomo.nginxContainerPort | default 8080 }} inside the pod, but PHP must see the
+    # port the client used: code that rebuilds the request URL from
+    # SERVER_PORT (e.g. php-saml in LoginSaml) would otherwise produce
+    # https://host:{{ .Values.matomo.nginxContainerPort | default 8080 }}/... and reject the SAML response. The ingress
+    # controller sends X-Forwarded-Port (443); in-cluster calls (archive jobs
+    # via the Service) have none and get the Service port.
+    map $http_x_forwarded_port $matomo_server_port {
+        default $http_x_forwarded_port;
+        ""      {{ .Values.matomo.environment.NGINX_HTTP_PORT_NUMBER | default 80 }};
+    }
+
     server {
         listen {{ .Values.matomo.nginxContainerPort | default 8080 }};
         server_name _;
@@ -41,6 +52,7 @@ data:
             fastcgi_pass 127.0.0.1:9000;
             fastcgi_index index.php;
             fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+            fastcgi_param SERVER_PORT $matomo_server_port;
 
             fastcgi_read_timeout 1800s;
             fastcgi_send_timeout 1800s;
