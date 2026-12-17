@@ -10,6 +10,9 @@ This chart deployes the COPERNICUS IN-SITU COMPONENT website backend app
 
 ## Releases
 
+### Version 6.83.0 - 17 December 2026
+- Security: also refuse classic control panels without a separator (e.g. @@overview-controlpanel); Volto's /controlpanel route stays open
+
 ### Version 6.82.0 - 17 December 2026
 - Security: refuse the common Plone/Zope admin paths (portal_modifier, portal_purgepolicy, portal_diff, portal_setup, acl_users, manage_*, control panels, maintenance, manage-* views, sentry, /admin) case-insensitively from a single server-snippet, before URI rewriting; serve only the exact Google verification file; refuse XML-RPC (ingress.blockXmlRpc, on by default)
 
