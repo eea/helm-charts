@@ -10,6 +10,9 @@ This chart deployes the Forest Information System of Europe website frontend app
 
 ## Releases
 
+### Version 1.36.0 - 17 December 2026
+- Run every pod as non-root with a read-only root filesystem, move the Sentry values to a Secret, use ClusterIP for debug, opt-in NetworkPolicies and VPN restriction for /fallback_login [nileshgulia1 - [`6904e8bf5`](https://github.com/eea/helm-charts/commit/6904e8bf5)]
+
 ### Version 1.35.1 - 15 December 2026
 - Automated release of [eeacms/plone-varnish:9.1-2.0](https://github.com/eea/plone-varnish/releases) [EEA Jenkins - [`27821a642`](https://github.com/eea/helm-charts/commit/27821a642971a9470b28dbcb2d38f23ac47daf84)]
 
