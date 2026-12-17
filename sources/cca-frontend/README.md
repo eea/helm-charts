@@ -27,6 +27,14 @@ releasing or the upgrade silently reverts it:
 kubectl -n cca get deploy volto -o jsonpath='{.spec.template.spec.containers[0].image}'
 ```
 
+**`appVersion` must stay a stable release.** The published index is shared by
+every environment and the Rancher upgrade form offers the newest chart, so a
+pre-release here becomes production the moment someone upgrades without
+pinning. `0.103.1` set it to `4.0.0-alpha.49` while the stable line was
+`4.56.0` - semantically *lower*, and a pre-release. Environments that want the
+alpha train should set `image.tag: 4.0.0-alpha.49` in their own values, where
+it is explicit and reversible, not in the chart default.
+
 This chart releases configuration only - the image itself is built by the
 [cca-frontend](https://github.com/eea/cca-frontend) Jenkins pipeline, which
 then bumps `appVersion` and releases through `release.sh`.
