@@ -7,9 +7,12 @@ metadata:
     component: varnish
 
 spec:
-  replicas: 1
+  replicas: {{ .Values.varnish.replicas }}
   strategy:
-    type: Recreate
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       {{- include "appl.selectorLabels" . | nindent 6 }}
@@ -19,6 +22,9 @@ spec:
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: varnish
+      annotations:
+        # Restart Varnish when the VCL changes.
+        checksum/vcl: {{ include (print $.Template.BasePath "/varnish-configmap.yaml") . | sha256sum }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -28,35 +34,65 @@ spec:
 
       containers:
       - name: varnish
-        image: eeacms/varnish-emrt-necd:4.1-2.0
+        image: "{{ .Values.varnish.image.repository }}:{{ .Values.varnish.image.tag }}"
+        imagePullPolicy: {{ .Values.varnish.image.pullPolicy }}
 
         ports:
         - containerPort: 6081
 
         env:
-        - name: BACKENDS
-          value: plone
-        - name: BACKENDS_PORT
-          value: "8080"
-        - name: CACHE_SIZE
-          value: 1G
-        - name: DNS_ENABLED
-          value: "true"
-        - name: LOGSPOUT
-          value: ignore
         - name: TZ
-          value: Europe/Copenhagen
+          value: {{ .Values.timezone | quote }}
+
+        # Starts with "varnishd" so the image entrypoint runs it as is,
+        # without adding its own listeners (80, 8443) and storage.
+        args:
+        - "varnishd"
+        - "-F"
+        - "-f"
+        - "/etc/varnish/default.vcl"
+        - "-s"
+        - "malloc,{{ .Values.varnish.size }}"
+        - "-a"
+        - "0.0.0.0:6081"
+        # Large request headers (cookies).
+        - "-p"
+        - "http_req_hdr_len=20000"
+        - "-p"
+        - "http_req_size=65536"
+        - "-p"
+        - "http_max_hdr=128"
+        - "-p"
+        - "workspace_client=128k"
+
+        volumeMounts:
+        - name: varnish-vcl
+          mountPath: /etc/varnish/default.vcl
+          subPath: default.vcl
 
         livenessProbe:
           httpGet:
-            path: /
+            path: /ok
             port: 6081
-          initialDelaySeconds: 60
+          initialDelaySeconds: 10
           periodSeconds: 10
           timeoutSeconds: 3
+
+        readinessProbe:
+          httpGet:
+            path: /ok
+            port: 6081
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 2
 
         resources:
           {{- toYaml .Values.varnish.resources | nindent 10 }}
         securityContext:
           {{- toYaml .Values.varnish.securityContext | nindent 10 }}
+
+      volumes:
+      - name: varnish-vcl
+        configMap:
+          name: {{ include "appl.fullname" . }}-varnish-vcl
       restartPolicy: Always

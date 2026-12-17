@@ -10,27 +10,45 @@ metadata:
 spec:
   schedule: {{ .Values.cron.schedule }}
   concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
   jobTemplate:
     spec:
+      backoffLimit: {{ .Values.cron.backoffLimit }}
+      activeDeadlineSeconds: {{ .Values.cron.activeDeadlineSeconds }}
       template:
         spec:
           {{- with .Values.imagePullSecrets }}
           imagePullSecrets:
-            {{- toYaml . | nindent 8 }}
+            {{- toYaml . | nindent 12 }}
           {{- end }}
           serviceAccountName: {{ include "appl.serviceAccountName" . }}
 
           containers:
           - name: tableau-snapshot-cron
-            image: alpine:3.8
+            image: "{{ .Values.cron.image.repository }}:{{ .Values.cron.image.tag }}"
             env:
-            - name: LANG
-              value: C.UTF-8
             - name: TZ
-              value: Europe/Copenhagen
-
-            args: 
-              {{- toYaml .Values.cron.args | nindent 14 }}
+              value: {{ .Values.timezone | quote }}
+            # In the environment, not on the command line.
+            - name: TOKEN
+              value: {{ .Values.tableauTokenSnapshot | quote }}
+            command:
+            - /bin/sh
+            - -c
+            - |
+              rc=0
+              for f in {{ join " " .Values.cron.folders }}; do
+                if curl -fsS -G --max-time {{ .Values.cron.maxTime }} -o /dev/null \
+                    --data-urlencode "tableau_token=$TOKEN" \
+                    "https://{{ .Values.proxyBaseUrl }}/$f/tableau-snapshot.json"; then
+                  echo "ok $f"
+                else
+                  echo "FAILED $f"
+                  rc=1
+                fi
+              done
+              exit $rc
             resources:
               {{- toYaml .Values.cron.resources | nindent 14 }}
 

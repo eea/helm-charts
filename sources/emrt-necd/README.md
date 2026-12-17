@@ -4,6 +4,30 @@ The EMRT (EEA Emission Review Tool) is a web-based tool hosted by the EEA to fac
 
 ## Releases
 
+### Version 2.2.0 - 17 December 2026
+- Plone 6 image `eeacms/plone-emrt-necd:6.2-3.1.3.1` (Plone 6.2.4,
+  emrt.necd.content 3.1.3). After rollout run `@@plone-upgrade` and the
+  emrt.necd.content upgrade steps.
+- Route the ingress through Varnish to Plone 6. Varnish caches CSS, JS and
+  images unless Plone marks them private; everything else is passed.
+- Use the upstream `varnish:9.1.1` image with the VCL from
+  eea.docker.varnish-emrt-necd, ported to Varnish 9, in a ConfigMap.
+- Hide Varnish and plone.app.caching debug headers at the ingress.
+- Add a NetworkPolicy allowing Varnish to reach Plone 6.
+- The main ingress reads its backend from `ingress.serviceName`/`servicePort`
+  (`varnish:6081`) instead of `ingress6.*`. The Varnish service is configured
+  in `varnish.service`.
+- Security headers, enforced CSP, `X-Forwarded-Host` removal and an HTTP
+  method allowlist in the ingress snippet.
+- The Tableau snapshot cron job builds its URLs from `proxyBaseUrl`,
+  `cron.folders` and `tableauTokenSnapshot`; `cron.args` is no longer used and
+  no token is stored in the chart.
+- The cron job uses a pinned `curlimages/curl` image (was `alpine:3.8`),
+  checks TLS, requests each folder separately and logs ok/FAILED per folder.
+  The token is passed in the environment, not the command line.
+- Fewer retries (`cron.backoffLimit: 1`), a run deadline
+  (`cron.activeDeadlineSeconds`) and only the last job kept.
+
 ### Version 2.1.6 - 06 May 2026
 - Use eeacms/plone-emrt-necd:6.1-3.0.8
 

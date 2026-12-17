@@ -41,19 +41,24 @@ nodeSelector: {}
 tolerations: []
 affinity: {}
 
-service:
-  type: ClusterIP
-  port: 6081
-
 ingress:
   enabled: false
-  serviceName: plone6
-  servicePort: 8080
+  # Backend: the Varnish service (varnish.service), which passes to plone6.
+  serviceName: varnish
+  servicePort: 6081
   className: "nginx"
   annotations:
     nginx.ingress.kubernetes.io/proxy-max-temp-file-size: '1024m'
     nginx.ingress.kubernetes.io/use-regex: 'true'
     nginx.ingress.kubernetes.io/configuration-snippet: |
+      if ($request_method !~ ^(GET|HEAD|POST)$) { return 405; }
+      more_clear_input_headers 'X-Forwarded-Host';
+      more_clear_headers 'X-Powered-By' 'Via' 'X-Varnish' 'X-Cache' 'X-Cacheable' 'grace' 'X-Cache-Rule' 'X-Cache-Operation' 'X-Cache-Chain-Operations';
+      more_set_headers
+        'X-Content-Type-Options: nosniff'
+        'Referrer-Policy: strict-origin-when-cross-origin'
+        'Permissions-Policy: accelerometer=(), autoplay=(), camera=(), encrypted-media=(), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), usb=()'
+        "Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://matomo.eea.europa.eu https://tableau.discomap.eea.europa.eu; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://matomo.eea.europa.eu; font-src 'self' data:; connect-src 'self' https://matomo.eea.europa.eu; frame-src 'self' https://tableau.discomap.eea.europa.eu; worker-src 'self' blob:; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests";
       rewrite ^/(.*)$ /VirtualHostBase/https/emrt-necd.eionet.europa.eu:443/Plone/VirtualHostRoot/$1 break;
   hosts:
     - host: emrt-necd.eionet.europa.eu
@@ -119,7 +124,7 @@ plone6:
   image:
     repository: eeacms/plone-emrt-necd
     pullPolicy: IfNotPresent
-    tag: "6.1-3.0.8"
+    tag: "6.2-3.1.3.1"
   securityContext: {}
   resources:
     requests:
@@ -130,9 +135,27 @@ plone6:
   probeTimeoutSeconds: 3
 
 varnish:
+  replicas: 1
+  service:
+    name: varnish
+    type: ClusterIP
+    port: 6081
+  image:
+    repository: varnish
+    tag: "9.1.1"
+    pullPolicy: IfNotPresent
+  # Cache storage; keep below the memory limit.
+  size: 768M
+  backendHost: plone6
+  backendPort: 8080
+  connectTimeout: 5s
+  firstByteTimeout: 300s
+  betweenBytesTimeout: 300s
   securityContext: {}
   resources:
     requests:
+      memory: 1Gi
+    limits:
       memory: 1Gi
 
 cron:
@@ -141,20 +164,27 @@ cron:
   securityContext: {}
   resources: {}
 
-  args:
-    - wget
-    - https://emrt-necd.eionet.europa.eu/2019/tableau-snapshot.json?tableau_token=Sohcuk5wohjuoPheedeifeMooghahqu3
-    - https://emrt-necd.eionet.europa.eu/2019-projection/tableau-snapshot.json?tableau_token=Sohcuk5wohjuoPheedeifeMooghahqu3
-    - https://emrt-necd.eionet.europa.eu/2020/tableau-snapshot.json?tableau_token=Sohcuk5wohjuoPheedeifeMooghahqu3
-    - https://emrt-necd.eionet.europa.eu/2020-projection/tableau-snapshot.json?tableau_token=Sohcuk5wohjuoPheedeifeMooghahqu3
-    - https://emrt-necd.eionet.europa.eu/2021/tableau-snapshot.json?tableau_token=Sohcuk5wohjuoPheedeifeMooghahqu3
-    - https://emrt-necd.eionet.europa.eu/2021-projection/tableau-snapshot.json?tableau_token=Sohcuk5wohjuoPheedeifeMooghahqu3
-    - https://emrt-necd.eionet.europa.eu/2022/tableau-snapshot.json?tableau_token=Sohcuk5wohjuoPheedeifeMooghahqu3
-    - https://emrt-necd.eionet.europa.eu/2023-projection/tableau-snapshot.json?tableau_token=Sohcuk5wohjuoPheedeifeMooghahqu3
-    - https://emrt-necd.eionet.europa.eu/2023/tableau-snapshot.json?tableau_token=Sohcuk5wohjuoPheedeifeMooghahqu3
-    - https://emrt-necd.eionet.europa.eu/2024/tableau-snapshot.json?tableau_token=Sohcuk5wohjuoPheedeifeMooghahqu3
-    - -O
-    - /dev/stdout
+  image:
+    repository: curlimages/curl
+    tag: "8.24.0"
+  # A wrong token or a down site fails the same way on every retry.
+  backoffLimit: 1
+  # Stop a run before the next hourly one is due.
+  activeDeadlineSeconds: 3300
+  # Seconds per snapshot request; Varnish gives up after firstByteTimeout (300s).
+  maxTime: 330
+  # Calls https://<proxyBaseUrl>/<folder>/tableau-snapshot.json?tableau_token=<tableauTokenSnapshot>
+  folders:
+    - 2019
+    - 2019-projection
+    - 2020
+    - 2020-projection
+    - 2021
+    - 2021-projection
+    - 2022
+    - 2023-projection
+    - 2023
+    - 2024
 
 zeo6:
   storage: 30Gi
