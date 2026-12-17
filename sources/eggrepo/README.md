@@ -29,6 +29,9 @@ For deployment into production set:
 
 ## Releases
 
+### Version 0.5.2 - 17 December 2026
+- Automated release of [eeacms/apache:2.4-3.6](https://github.com/eea/eea.docker.apache/releases) [EEA Jenkins - [`a527fbeed`](https://github.com/eea/helm-charts/commit/a527fbeed30423ea2438d1b5e47c2627e4ac40f9)]
+
 ### Version 0.5.1 - 27 October 2026
 - Fix default values for performance [valentinab25 - [`e7c2cd425`](https://github.com/eea/helm-charts/commit/e7c2cd4250f75132ffbb82c2f2644664e71d4f27)]
 
