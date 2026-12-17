@@ -18,9 +18,19 @@ spec:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: memcached
     spec:
+      serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.memcached.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
       - name: memcached
         image: "{{ .Values.memcached.image.repository }}:{{ .Values.memcached.image.tag }}"
+        {{- with .Values.memcached.securityContext }}
+        securityContext:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
         args:
         - -m
         - "{{ .Values.memcached.maxMemory }}"
@@ -28,7 +38,7 @@ spec:
         - "{{ .Values.memcached.maxItemSize }}"
         env:
         - name: TZ
-          value: {{ .Values.timezone }}
+          value: {{ .Values.timezone | quote }}
         ports:
         - containerPort: 11211
           protocol: TCP

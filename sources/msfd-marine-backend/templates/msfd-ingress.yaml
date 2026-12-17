@@ -6,11 +6,14 @@ metadata:
     {{- include "appl.labels" . | nindent 4 }}
     component: msfd
   annotations:
-    {{- include "appl.blockPortalModifier" . | nindent 4 }}
+    nginx.ingress.kubernetes.io/server-snippet: |
+{{ include "appl.blockSnippet" . | indent 6 }}
     nginx.ingress.kubernetes.io/rewrite-target: /VirtualHostBase/https/{{ .Values.plone.hostname }}:443/{{ .Values.plone.site }}/marine/assessment-module/VirtualHostRoot/_vh_marine/_vh_assessment-module/$1
     nginx.ingress.kubernetes.io/use-regex: "true"
     nginx.ingress.kubernetes.io/proxy-body-size: 100m
     nginx.ingress.kubernetes.io/configuration-snippet: |
+{{ include "appl.blockSnippet" . | indent 6 }}
+{{ include "appl.securityHeadersSnippet" . | indent 6 }}
       proxy_set_header X-Forwarded-Host {{ .Values.plone.hostname }};
       proxy_set_header X-Forwarded-Proto https;
       proxy_set_header X-Forwarded-Port 443;

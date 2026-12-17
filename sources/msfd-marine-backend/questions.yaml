@@ -36,6 +36,50 @@ questions:
     type: "string"
     group: "General"
 
+  - variable: "ingress.admin.enabled"
+    label: "Restrict /admin to VPN"
+    description: "OFF by default. When on, the /admin route (templates/msfd-admin-ingress.yaml) is restricted to ingress.admin.sourceRanges - the render FAILS if that list is empty, so /admin never opens unrestricted. No Basic Auth: VPN membership is the only control asked for."
+    default: false
+    type: "boolean"
+    group: "General"
+
+  - variable: "ingress.admin.sourceRanges"
+    label: "Admin VPN source ranges"
+    description: "Comma-separated CIDRs allowed to reach /admin, e.g. 192.168.60.0/22,10.0.9.0/24. Never include this cluster's own node/load-balancer network - public traffic arrives from there, so including it makes the restriction a no-op."
+    default: ""
+    type: "string"
+    group: "General"
+
+  - variable: "networkPolicy.enabled"
+    label: "Restrict incoming access to these workloads"
+    description: "Creates one NetworkPolicy per component: varnish accepts only the ingress controller and debug; plone accepts only varnish plus debug; zeoserver accepts plone, entrasync and debug; memcached accepts plone and debug; debug/entrasync accept nothing inbound. Needs the ingress controller namespace below - a wrong value there makes the public site unreachable, so verify it for this cluster first."
+    type: "boolean"
+    default: false
+    required: true
+    group: "Network policy"
+    show_subquestion_if: true
+    subquestions:
+      - variable: "networkPolicy.ingressControllerNamespace"
+        label: "Ingress controller namespace"
+        description: "Namespace the ingress controller pods run in (kube-system on RKE2). Only correct when the controller is not hostNetwork; for anything else set networkPolicy.ingressController in the values YAML instead."
+        type: "string"
+        default: "kube-system"
+
+  - variable: "egress.enabled"
+    label: "Restrict outgoing access (allow-list)"
+    description: "Restricts varnish (DNS + plone), zeoserver and memcached (DNS only). Plone, debug and entrasync stay unrestricted until their external destinations are measured and enabled under egress.components in the values YAML - a missing destination hangs until it times out rather than failing cleanly."
+    type: "boolean"
+    default: false
+    required: true
+    group: "Network policy"
+
+  - variable: "existingSecret"
+    label: "Existing Secret for backend credentials"
+    description: "Optional Secret holding the sensitive environment keys (SENTRY_DSN, PLONE_REGISTRY_YAML_CONTENT, ETRANS_PASS, MARINE_PASS, XMLEXPORTPASS, TRANSLATE_KEY, CRESTEDDUCK_PASSWORD)"
+    type: "string"
+    default: ""
+    group: "General"
+
   - variable: "links.memcached"
     label: "Memcached service"
     description: "Memcached service, SERVICE.NAMESPACE"

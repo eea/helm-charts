@@ -25,17 +25,26 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.zeoserver.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
 
       containers:
       - name: zeoserver
         image: "{{ (.Values.zeoserver.image).repository | default "plone/plone-zeo" }}:{{ (.Values.zeoserver.image).tag | default "6.0.0" }}"
         imagePullPolicy: IfNotPresent
+        {{- with .Values.zeoserver.securityContext }}
+        securityContext:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
         ports:
         - containerPort: 8100
           protocol: TCP
         env:
         - name: TZ
-          value: {{ .Values.timezone }}
+          value: {{ .Values.timezone | quote }}
         - name: ZOPE_MODE
           value: zeo
         resources:
@@ -45,6 +54,15 @@ spec:
         - mountPath: /data
           name: {{ .Release.Name }}-storage
           subPath: data
+        - mountPath: /tmp
+          name: tmp
+
+      volumes:
+      - name: {{ .Release.Name }}-storage
+        persistentVolumeClaim:
+          claimName: {{ .Values.zeoserver.storageName | default (printf "%s-storage-v2" .Release.Name) }}
+      - name: tmp
+        emptyDir: {}
 
       {{- with .Values.zeoserver.nodeSelector }}
       nodeSelector:
@@ -59,8 +77,3 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       restartPolicy: Always
-
-      volumes:
-      - name: {{ .Release.Name }}-storage
-        persistentVolumeClaim:
-          claimName: {{ .Values.zeoserver.storageName | default (printf "%s-storage-v2" .Release.Name) }}

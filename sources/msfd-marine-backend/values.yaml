@@ -5,6 +5,16 @@ image:
 
 imagePullSecrets: []
 
+existingSecret: ""
+secretEnvKeys:
+  - SENTRY_DSN
+  - PLONE_REGISTRY_YAML_CONTENT
+  - ETRANS_PASS
+  - MARINE_PASS
+  - XMLEXPORTPASS
+  - TRANSLATE_KEY
+  - CRESTEDDUCK_PASSWORD
+
 nameOverride: ""
 fullnameOverride: ""
 
@@ -15,12 +25,215 @@ serviceAccount:
 
 timezone: Europe/Copenhagen
 
+# Incoming-access allow-list, one NetworkPolicy per workload. Ported from
+# cca-backend/cca-frontend's production-measured pattern (2026-12-11) through
+# marine-backend: without a policy, any pod in the cluster can open
+# msfd-marine-backend-plone:8080, -varnish:8080, zeoserver:8100 or
+# memcached:11211 directly. See templates/ingress-networkpolicy.yaml for how
+# denyAll/allow/from are interpreted.
+networkPolicy:
+  enabled: false
+  # The one piece every cluster must supply for itself: how to recognise the
+  # ingress controller's own traffic. A namespaceSelector on kube-system
+  # works when the controller is not hostNetwork, i.e. its source address at
+  # varnish is an ordinary pod IP - verify with a scratch pod in this
+  # namespace before relying on it, and re-verify on any other cluster. A
+  # wrong selector here makes the public site unreachable.
+  ingressController: {}
+  #   namespaceSelector:
+  #     matchLabels:
+  #       kubernetes.io/metadata.name: kube-system
+  # Shorthand for the common case: the namespace the ingress controller runs
+  # in (kube-system on RKE2). Used only when ingressController is empty, and
+  # expands to a namespaceSelector on kubernetes.io/metadata.name.
+  ingressControllerNamespace: kube-system
+  # Every component is on, so networkPolicy.enabled is the one switch. Turn a
+  # single component off here to exempt it.
+  ingress:
+    varnish:
+      enabled: true
+      ports:
+        - protocol: TCP
+          port: 8080
+      # The site is served straight from the ingress controller to varnish -
+      # this chart has no frontend release, so nothing else is listed here.
+      from:
+        - ingressController: true
+      allow:
+        - debug
+    plone:
+      enabled: true
+      ports:
+        - protocol: TCP
+          port: 8080
+      allow:
+        - varnish
+        - debug
+    zeoserver:
+      enabled: true
+      ports:
+        - protocol: TCP
+          port: 8100
+      allow:
+        - plone
+        - entrasync
+        - debug
+    memcached:
+      enabled: true
+      ports:
+        - protocol: TCP
+          port: 11211
+      allow:
+        - plone
+        - debug
+    debug:
+      enabled: true
+      denyAll: true
+    entrasync:
+      enabled: true
+      podLabels:
+        component: entrasync
+      denyAll: true
+
+# Outgoing-access allow-list, one NetworkPolicy per workload. Off by default,
+# deliberately: selecting a pod for any egress rule makes every other
+# destination denied for that pod, and a denied connection hangs until it
+# times out rather than erroring cleanly. Measure real destinations from a
+# scratch pod in the target namespace (scripts/egress-measure.sh) before
+# enabling a component - the entries below are a reasonable starting shape,
+# not measured for every cluster this chart runs on.
+egress:
+  enabled: false
+  dns:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+  # In-cluster targets, referenced by name from the components below.
+  #   link: <key>        scopes the peer to the namespace part of
+  #                      links.<key> (SERVICE.NAMESPACE), so a peer released
+  #                      into another namespace still matches.
+  #   sameRelease: true  adds this release's app.kubernetes.io/instance, so
+  #                      the peer keeps matching whatever the release is named.
+  services:
+    zeoserver:
+      sameRelease: true
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: msfd-marine-backend
+          component: zeoserver
+      ports:
+        - port: 8100
+    memcached:
+      sameRelease: true
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: msfd-marine-backend
+          component: memcached
+      ports:
+        - port: 11211
+    plone:
+      sameRelease: true
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: msfd-marine-backend
+          component: plone
+      ports:
+        - port: 8080
+    varnish:
+      sameRelease: true
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: msfd-marine-backend
+          component: varnish
+      ports:
+        - port: 8080
+  # External destinations. NetworkPolicy matches CIDRs, so this can only ever
+  # hold destinations with stable addresses - the outbound calls that content
+  # editors configure are out of scope on purpose; locking plone's egress down
+  # is not safe until those are audited.
+  external:
+    graylog:
+      cidr: 0.0.0.0/0
+      except:
+        - 169.254.169.254/32
+      ports:
+        - { protocol: UDP, port: 12201 }
+        - { protocol: TCP, port: 12201 }
+    https:
+      cidr: 0.0.0.0/0
+      except:
+        - 169.254.169.254/32
+      ports:
+        - { protocol: TCP, port: 443 }
+  # varnish, zeoserver and memcached are on because everything they need is
+  # listed, so egress.enabled alone restricts them. plone, debug and
+  # entrasync stay off until their external destinations are measured - they
+  # still point at the wide-open entries above.
+  components:
+    plone:
+      enabled: false
+      services: [zeoserver, memcached]
+      external: [graylog, https]
+      note: "https is wide-open on purpose: plone's outbound eTranslation/CrestedDuck/Sentry/CORS destinations aren't audited yet"
+    varnish:
+      enabled: true
+      services: [plone]
+      external: []
+    zeoserver:
+      enabled: true
+      services: []
+      external: []
+    memcached:
+      enabled: true
+      services: []
+      external: []
+    debug:
+      enabled: false
+      # Straight to plone/zeoserver/memcached, not through varnish - debug is
+      # for inspecting the app servers themselves.
+      services: [zeoserver, memcached, plone]
+      external: [graylog, https]
+    entrasync:
+      enabled: false
+      podLabels:
+        component: entrasync
+      services: [zeoserver]
+      external: [https]
+
+links:
+  # Memcached service, SERVICE.NAMESPACE (kept for the Rancher question; the
+  # in-cluster `memcached` ExternalName is rendered by this chart itself).
+  memcached: ""
+
 ingress:
   annotations:
     cert-manager.io/cluster-issuer: 01dev-eea-letsencrypt
   certificate: ""
   tls: enabled
   basePath: /marine/assessment-module
+  # Path patterns (regex, matched against the decoded $uri) that are refused
+  # with 403 by nginx. portal_modifier is required by Plone security fix
+  # 20261110 (remote code execution): Zope acquisition makes it reachable at
+  # any depth, e.g. /portal_modifier/... and /folder/page/portal_modifier/...
+  blockedPaths:
+    - portal_modifier
+  # -------------------------------------------------------------------------
+  # VPN-only access to /admin (the Plone ZMI, see
+  # templates/msfd-admin-ingress.yaml). Off by default: until sourceRanges is
+  # set for a cluster, enabling this closes /admin entirely rather than
+  # leaving it open, because the render FAILS when enabled is true and
+  # sourceRanges is empty. No Basic Auth here on purpose - VPN membership is
+  # the only control asked for.
+  # Do not copy a CIDR list unchanged from another chart: it must not include
+  # this cluster's own node/LB network (e.g. 10.50.0.0/16), or the allow-list
+  # becomes a no-op that lets the whole internet in while looking restricted.
+  # -------------------------------------------------------------------------
+  admin:
+    enabled: false
+    sourceRanges: []
 
 plone:
   annotations: {}
@@ -29,6 +242,24 @@ plone:
     maxReplicas: 10
     minReplicas: 1
     targetMemoryUtilizationPercentage: 50
+  replicaCount: 1
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   environment:
     ETRANS_APP: ''
     ETRANS_DOMAIN: ''
@@ -58,24 +289,27 @@ plone:
   hostname: ""
   site: Plone
   livenessProbe:
-    failureThreshold: 6
     httpGet:
       path: /ok
       port: http
+    # A slow external call can hold a waitress worker for up to its own ~60s
+    # timeout, queuing /ok behind it. timeoutSeconds must exceed that, or the
+    # probe fails on a pod that would have recovered on its own; with
+    # replicaCount: 1, a liveness-triggered restart is a full outage window.
+    periodSeconds: 30
+    timeoutSeconds: 30
     initialDelaySeconds: 30
-    periodSeconds: 20
+    failureThreshold: 10
     successThreshold: 1
-    timeoutSeconds: 10
   readinessProbe:
-    failureThreshold: 4
+    failureThreshold: 10
     httpGet:
       path: /ok
       port: http
     initialDelaySeconds: 60
     periodSeconds: 15
     successThreshold: 2
-    timeoutSeconds: 10
-  replicaCount: 1
+    timeoutSeconds: 30
   resources:
     limits:
       memory: 6Gi
@@ -83,20 +317,52 @@ plone:
       memory: 4Gi
   serviceType: ClusterIP
   startupProbe:
-    failureThreshold: 24
     httpGet:
       path: /ok
       port: http
-    initialDelaySeconds: 30
     periodSeconds: 5
+    timeoutSeconds: 30
+    initialDelaySeconds: 10
+    failureThreshold: 24
     successThreshold: 1
-    timeoutSeconds: 10
 
 varnish:
   serviceType: ClusterIP
   serviceName: msfd-marine-backend-varnish
   backend: "msfd-marine-backend-plone"
   port: 8080
+  podAnnotations: {}
+  command:
+    - /usr/sbin/varnishd
+  proxyPort: 8443
+  size: ""
+  extraParams:
+    - ban_any_variant=100
+    - thread_pools=8
+    - thread_pool_timeout=120
+    - thread_pool_add_delay=0.002
+    - ban_lurker_sleep=0.1
+    - send_timeout=3600
+    - connect_timeout=2s
+    - first_byte_timeout=300s
+    - between_bytes_timeout=60s
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   resources:
     limits:
       memory: 5Gi
@@ -145,13 +411,29 @@ debug:
   tolerations: []
   affinity: {}
   podAnnotations: {}
-  podSecurityContext: {}
-  securityContext: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   environment: {}
 
 entrasync:
   enabled: false
   schedule: "0 3 * * 0"
+  activeDeadlineSeconds: 36000
   keepSuccessfulPods: 3
   keepFailedPods: 1
   resources:
@@ -163,15 +445,39 @@ entrasync:
   tolerations: []
   affinity: {}
   podAnnotations: {}
-  podSecurityContext: {}
-  securityContext: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
 
+# plone/plone-zeo is NOT the msfd-backend image: it starts as root and drops
+# privileges itself, so the defaults stop at seccomp + no privilege escalation.
+# Do not add drop: [ALL] or runAsNonRoot here without testing on a cluster -
+# the entrypoint needs CAP_CHOWN/CAP_SETUID to hand /data over to its own user.
 zeoserver:
   image:
     repository: plone/plone-zeo
     tag: "6.0.0"
   storage: 30Gi
   storageName: ""
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
   resources:
     limits:
       memory: 2Gi
@@ -181,12 +487,19 @@ zeoserver:
   tolerations: []
   affinity: {}
 
+# Same caution as zeoserver: the memcached image drops privileges from its own
+# entrypoint, so no drop: [ALL]/runAsNonRoot here without testing first.
 memcached:
   image:
     repository: memcached
     tag: "1.4.35"
   maxMemory: "2048"
   maxItemSize: "30m"
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
   resources:
     limits:
       memory: 2.5Gi
