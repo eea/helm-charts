@@ -69,6 +69,9 @@ in staging before enabling the same policy in production.
 
 ## Releases
 
+### Version 2.54.3 - 17 December 2026
+- security backend CLMS [GhitaB - [`df43971ce`](https://github.com/eea/helm-charts/commit/df43971ce817087b771c8f3ed9287046f73e8f48)]
+
 ### Version 2.54.2 - 17 December 2026
 - block admin [GhitaB - [`b870025c5`](https://github.com/eea/helm-charts/commit/b870025c56567b0bc0f47b9f9b19885e64583545)]
 
