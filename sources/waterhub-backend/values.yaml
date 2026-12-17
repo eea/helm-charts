@@ -50,11 +50,34 @@ ingress:
     cert-manager.io/cluster-issuer: 01dev-eea-letsencrypt
   certificate: plone.eea.europa.eu-tls
   tls: enabled
-  # Added to the api, admin and google ingresses (HSTS comes from the ingress controller).
+  # Added to the api, admin and google ingresses: hide internal headers
+  # (Zope, Varnish, backend names) and set the same security headers as
+  # eea-website.
   securityHeaders: |
-    more_set_headers 'X-Content-Type-Options nosniff'
-      'X-Frame-Options SAMEORIGIN'
-      'Referrer-Policy strict-origin-when-cross-origin';
+    more_clear_headers 'Server' 'X-Powered-By' 'X-Backend-Name' 'X-Backend' 'Via' 'X-Varnish' 'X-Varnish-Caching-Rule-Id' 'X-Varnish-Header-Set-Id' 'X-Cacheable' 'X-Cache-Stream' 'x-url' 'grace';
+    more_set_headers
+      'Strict-Transport-Security: max-age=31536000; includeSubDomains; preload'
+      'X-Content-Type-Options: nosniff'
+      'X-Frame-Options: SAMEORIGIN'
+      'Referrer-Policy: strict-origin-when-cross-origin'
+      'Permissions-Policy: accelerometer=(), autoplay=(), camera=(), encrypted-media=(), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), usb=()';
+  # Paths (nginx regex on $uri) answered with 403 on the whole host. Same
+  # denylist as eea-website (www.eea.europa.eu).
+  blockedPaths:
+    - (^|/)portal_modifier(/|$)
+    # Zope management and setup tools, the root user folder, Sentry views.
+    - (^|/)portal_setup(/|$)
+    - (^|/)acl_users(/|$)
+    - (^|/)manage(_main|_workspace)?(/|$)
+    - (^|/)@@?sentry(/|$)
+    # Classic Plone UI and ZMI. Disabled on all environments until EEA agrees
+    # on a common way to expose it; remove this entry to open /admin again.
+    - ^/admin(/|$)
+  # Refuse POST to the plone.restapi endpoints used for local (password)
+  # accounts: @login (password login; GET stays open, Volto reads the Entra
+  # login button from it), @users (registration) and reset-password. Local
+  # accounts have no 2FA; users log in with Entra ID only.
+  blockLocalLogin: true
   # Requests per second per client IP (nginx allows bursts of 5x). Empty disables.
   rateLimit:
     api: "20"

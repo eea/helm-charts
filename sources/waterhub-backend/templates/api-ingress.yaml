@@ -6,7 +6,14 @@ metadata:
     {{- include "appl.labels" . | nindent 4 }}
     component: waterhub-api
   annotations:
+    {{- /* server-snippet: applies to the whole host, so the denylist also
+    covers the frontend paths. Only this ingress sets it (one per host). */}}
+    {{- with .Values.ingress.blockedPaths }}
+    nginx.ingress.kubernetes.io/server-snippet: |
+      {{- include "appl.blockSnippet" $ | nindent 6 }}
+    {{- end }}
     nginx.ingress.kubernetes.io/configuration-snippet: |
+      {{- include "appl.blockSnippet" . | nindent 6 }}
       {{- with .Values.ingress.securityHeaders }}
       {{- . | nindent 6 }}
       {{- end }}
@@ -17,6 +24,28 @@ metadata:
       if ($uri = "/++api++/@email-notification") {
         return 403;
       }
+{{- if .Values.ingress.blockLocalLogin }}
+
+      # Local (password) accounts: refuse POST to @login, @users,
+      # reset-password and the classic login forms reached through ++api++;
+      # GET @login stays open for the Entra login button.
+      set $block_local_login "";
+      if ($request_method = POST) {
+        set $block_local_login "P";
+      }
+      if ($uri ~* "/@login$") {
+        set $block_local_login "${block_local_login}L";
+      }
+      if ($uri ~* "/@users(/.*/reset-password)?$") {
+        set $block_local_login "${block_local_login}L";
+      }
+      if ($uri ~* "/(@@)?(login|login_form|failsafe_login)$") {
+        set $block_local_login "${block_local_login}L";
+      }
+      if ($block_local_login = "PL") {
+        return 403;
+      }
+{{- end }}
 
       rewrite ^/(\+\+api\+\+)(.*)$ /VirtualHostBase/https/{{ .Values.plone.hostname }}:443/{{ .Values.plone.site }}/$1/VirtualHostRoot$2 break;
     nginx.ingress.kubernetes.io/use-regex: "true"

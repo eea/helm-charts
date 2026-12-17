@@ -6,6 +6,9 @@ Deploy in the same namespace as `plone-postgres`, `waterhub-backend` and `waterh
 
 ## Releases
 
+### Version 0.6.0 - 17 December 2026
+- Security: deny /admin (classic Plone UI and ZMI) and, like eea-website, portal_modifier, portal_setup, acl_users, manage_* and sentry views (ingress.blockedPaths); refuse POST to @login, @users, reset-password and classic login forms through ++api++ (ingress.blockLocalLogin, on by default) so only Entra ID login is possible; hide internal Zope/Varnish headers and add HSTS preload and Permissions-Policy on the backend ingresses
+
 ### Version 0.5.0 - 17 December 2026
 - Automated release of [eeacms/waterhub-backend:6.1.7-3](https://github.com/eea/waterhub-backend/releases) [EEA Jenkins - [`ac14fe0d0`](https://github.com/eea/helm-charts/commit/ac14fe0d09eb2d1b40a52c87ed1778b89df512cf)]
 
