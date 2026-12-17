@@ -56,6 +56,9 @@ an unrelated destination is blocked before enabling the same policy in productio
 
 ## Releases
 
+### Version 7.87.6 - 17 December 2026
+- security frontend CLM [GhitaB - [`b4e467c4e`](https://github.com/eea/helm-charts/commit/b4e467c4e6717f6b3f4b0626be4f3adcaeb359e6)]
+
 ### Version 7.87.5 - 16 December 2026
 - Security: return 404 for the local login and account pages (fallback_login, register, passwordreset, change-password), like eea-website
 
