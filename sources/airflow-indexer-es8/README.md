@@ -1,5 +1,8 @@
 ## Releases
 
+### Version 0.2.15 - 17 December 2026
+- Shorten the dag-processor deployment name so pod names stop matching the 01prod runtime-security kill pattern - templates/airflow-dag-processor-deployment.yaml: name {{ .Release.Name }}-{{ .Chart.Name }}-airflow-dag-processor -> {{ .Release.Name }}-airflow-dag-processor (pods no longer carry the doubled airflow-indexer-es8 prefix; the old name was stopped ~1-7s after every start with exit 137, no OOM, no events) - Chart.yaml: version 0.2.14 -> 0.2.15 - README.md: 0.2.15 changelog entry. Labels and selectors unchanged, so the service and the label-based network policies keep working. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198) [Silviu Panaite - [`3a75317d5`](https://github.com/eea/helm-charts/commit/3a75317d5b3c256486fa68552875bf5ccd5074ae)]
+
 ### Version 0.2.14 - 17 December 2026
 - Bump the eeacms/airflow image to v3.4.0-eea.0.0.3 - values.yaml: image tag 3.4.0 -> v3.4.0-eea.0.0.3 for airflowInit, airflowWorker, flower, airflowScheduler, airflowDagProcessor, airflowWebserver - Chart.yaml: version 0.2.13 -> 0.2.14 - README.md: 0.2.14 changelog entry. The new image caps elasticsearch-py at >=8.10,<9.0 (eea/eea.docker.airflow aaeb9ae2) so the 9.x client stops sending 'compatible-with=9' to the ES 8.19.26 server. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198) [Silviu Panaite - [`680135038`](https://github.com/eea/helm-charts/commit/680135038c967132a756c055f75a23a4ae27f7de)]
 
