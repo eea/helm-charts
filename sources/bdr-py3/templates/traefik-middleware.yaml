@@ -14,6 +14,41 @@ spec:
   basicAuth:
     secret: {{ include "appl.adminAuthSecretName" . }}
     realm: "Authentication Required"
+{{- with fromJsonArray (include "appl.adminPathParents" .) }}
+# gatewayAPI mode: on the main route, a path under an admin path's parent
+# (/registry, /notifications) that holds "%25" (encoded twice) is replaced by
+# one Apache answers 404 from its static directory. Apache proxies those paths
+# with [NE]: the registry would decode /registry/%2561dmin/ into
+# /registry/admin/, which never met the admin route's checks. Traefik matches
+# this regex against the path as sent (still encoded); the nginx path gets the
+# equivalent in ingress.yaml (appl.adminDecodeGuard).
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ $fullName }}-admin-decode-guard
+  labels:
+    {{- include "appl.labels" $ | nindent 4 }}
+spec:
+  replacePathRegex:
+    regex: {{ printf "^/+(%s)/.*%%25.*" (join "|" .) | quote }}
+    replacement: /registry-static/.refused
+{{- end }}
+{{- with fromJsonArray (include "appl.adminSourceRanges" .) }}
+# Admin paths only from ingress.adminSourceRanges (gatewayAPI mode); the nginx
+# path gets the equivalent via whitelist-source-range in ingress.yaml
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ $fullName }}-admin-source
+  labels:
+    {{- include "appl.labels" $ | nindent 4 }}
+spec:
+  ipAllowList:
+    sourceRange:
+      {{- toYaml . | nindent 6 }}
+{{- end }}
 {{- end }}
 {{- if and (eq .Values.ingress.type "gatewayAPI") .Values.ingress.rateLimit.enabled }}
 # Rate limiting (used by gatewayAPI mode)

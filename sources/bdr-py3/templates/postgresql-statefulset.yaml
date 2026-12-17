@@ -1,0 +1,190 @@
+{{- $p := .Values.postgresql }}
+{{- $fullname := include "appl.postgresql.fullname" . }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $fullname }}
+  labels:
+    {{- include "appl.postgresql.labels" . | nindent 4 }}
+spec:
+  # A StatefulSet never runs two pods of the same ordinal: two servers on one
+  # data directory would corrupt it
+  replicas: 1
+  serviceName: {{ $fullname }}
+  updateStrategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      {{- include "appl.postgresql.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      # Selector labels only: the chart version label would restart the
+      # database on every release
+      labels:
+        {{- include "appl.postgresql.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/postgresql-configmap.yaml") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      {{- with $p.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # Lets the fast shutdown below finish its checkpoint
+      terminationGracePeriodSeconds: 60
+      initContainers:
+        # Extension check and, after a glibc change, reindex: see prepare.sh
+        # in the ConfigMap. Does nothing on an empty data directory
+        - name: prepare
+          image: "{{ $p.image.repository }}:{{ $p.image.tag }}"
+          imagePullPolicy: {{ $p.image.pullPolicy }}
+          {{- with $p.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          command: ["/scripts/prepare.sh"]
+          env:
+            - name: PGDATA
+              value: /var/lib/pgsql/data
+          resources:
+            {{- toYaml $p.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/pgsql
+            - name: configuration
+              mountPath: /etc/postgresql
+            - name: scripts
+              mountPath: /scripts
+            - name: tmp
+              mountPath: /tmp
+            - name: dshm
+              mountPath: /dev/shm
+      containers:
+        - name: postgresql
+          image: "{{ $p.image.repository }}:{{ $p.image.tag }}"
+          imagePullPolicy: {{ $p.image.pullPolicy }}
+          {{- with $p.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          args:
+            - postgres
+            - -c
+            - config_file=/etc/postgresql/postgresql.conf
+          env:
+            - name: PGDATA
+              value: /var/lib/pgsql/data
+            # The rest is only used when the data directory is empty
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "appl.postgresql.secretName" . }}
+                  key: {{ $p.auth.secretKeys.adminPasswordKey }}
+            {{- if and $p.auth.username (ne $p.auth.username "postgres") }}
+            - name: POSTGRES_APP_USER
+              value: {{ $p.auth.username | quote }}
+            - name: POSTGRES_APP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "appl.postgresql.secretName" . }}
+                  key: {{ $p.auth.secretKeys.userPasswordKey }}
+            {{- end }}
+            {{- with $p.auth.database }}
+            - name: POSTGRES_APP_DATABASE
+              value: {{ . | quote }}
+            {{- end }}
+          ports:
+            - name: postgresql
+              containerPort: 5432
+              protocol: TCP
+          # -U: uid 1001 has no passwd entry in the image; without a user
+          # name pg_isready gives up ("no attempt")
+          startupProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-p", "5432", "-U", "postgres"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+            # crash recovery after an unclean stop can take a while
+            failureThreshold: 60
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-p", "5432", "-U", "postgres"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-p", "5432", "-U", "postgres"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          lifecycle:
+            preStop:
+              exec:
+                # Kubernetes sends SIGTERM, a "smart" shutdown that waits for
+                # the registries' connections to close; stop "fast" instead
+                command: ["pg_ctl", "stop", "-m", "fast", "-w", "-t", "50"]
+          resources:
+            {{- toYaml $p.resources | nindent 12 }}
+          # The root filesystem is read-only: the data volume, the socket
+          # directory, /tmp and /dev/shm are the only writable paths. PGDATA
+          # is the "data" directory of the volume. Not under
+          # /var/lib/postgresql: the image declares /var/lib/postgresql/data a
+          # VOLUME, and containerd mounts an empty one there, hiding the data
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/pgsql
+            - name: configuration
+              mountPath: /etc/postgresql
+            - name: initdb
+              mountPath: /docker-entrypoint-initdb.d
+            - name: run
+              mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
+            - name: dshm
+              mountPath: /dev/shm
+      volumes:
+        - name: configuration
+          configMap:
+            name: {{ $fullname }}-configuration
+            items:
+              - key: postgresql.conf
+                path: postgresql.conf
+              - key: pg_hba.conf
+                path: pg_hba.conf
+        - name: initdb
+          configMap:
+            name: {{ $fullname }}-configuration
+            defaultMode: 0555
+            items:
+              - key: 10-app-user.sh
+                path: 10-app-user.sh
+        - name: scripts
+          configMap:
+            name: {{ $fullname }}-configuration
+            defaultMode: 0555
+            items:
+              - key: prepare.sh
+                path: prepare.sh
+        - name: run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        - name: dshm
+          emptyDir:
+            medium: Memory
+  # data-<fullname>-0, created on install and kept by Kubernetes when the
+  # StatefulSet is deleted
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        {{- with $p.persistence.storageClass }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ $p.persistence.size | quote }}

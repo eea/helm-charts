@@ -1,0 +1,450 @@
+{{- $b := .Values.postgresql.backup }}
+{{- if $b.enabled }}
+{{- if or (lt (int $b.keep) 1) (ne (toString (int $b.keep)) (toString $b.keep)) }}
+{{- fail "postgresql.backup.keep must be a whole number, 1 or more" }}
+{{- end }}
+{{- $fullname := include "appl.postgresql.fullname" . }}
+{{- $name := printf "%s-backup" $fullname }}
+{{- /*
+Daily dump of the whole server (all databases, roles and their passwords)
+into the PVC <fullname>-backup, keeping the newest postgresql.backup.keep
+dumps.
+*/}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "appl.postgresql.commonLabels" . | nindent 4 }}
+    app.kubernetes.io/component: database-backup
+data:
+  # A dump is a directory, <prefix>-[<kind>-]<UTC time>: globals.sql.gz (the
+  # roles with their passwords, from pg_dumpall --globals-only), and for every
+  # database NNN.dump (pg_dump, custom format) and NNN.name (its name). The
+  # restore loads each database's objects and data as their owner, never as
+  # postgres: a function an owner wrote (in a CHECK constraint, an index, a
+  # default) runs with the owner's rights, as it does in normal use.
+  # A dump only counts once it is complete: it is written as .partial, each
+  # archive checked, the file "complete" (the number of databases) written
+  # last, then renamed. Scheduled dumps (DUMP_KIND empty): after each one the
+  # oldest are deleted, down to $KEEP, except the largest scheduled dump,
+  # which is always kept: if the server ever came back empty, its small dumps
+  # cannot rotate the last full one out. Older pg_dumpall dumps
+  # (<prefix>-<UTC time>.sql.gz, chart 1.1.8 and earlier) rotate with them. A
+  # failed run deletes nothing; the volume needs room for $KEEP + 2 dumps.
+  # Other dumps, <prefix>-<DUMP_KIND>-<UTC time> (prerestore, premigration),
+  # are never deleted. Dumps are readable by their owner (1001) only: they
+  # hold the roles' password hashes. A database that allows no connections
+  # cannot be dumped: the run then fails, after writing the others' dump.
+  backup.sh: |
+    #!/bin/bash
+    set -euo pipefail
+    export LC_ALL=C
+    export PGKEEPALIVE="keepalives_idle=30 keepalives_interval=10 keepalives_count=6"
+    export PGOPTIONS="{{ include "appl.postgresql.sessionOptions" . }}"
+    {{- include "appl.postgresql.conninfoFunction" . | nindent 4 }}
+    umask 077
+    dir=/backups
+    kind=${DUMP_KIND:-}
+    final="$dir/$BACKUP_PREFIX-${kind:+$kind-}$(date -u +%Y%m%dT%H%M%SZ)"
+    partial="$final.partial"
+    trap 'rm -rf -- "$partial"' EXIT
+    # leftovers of runs that were killed (not those of a run going on now)
+    find "$dir" -maxdepth 1 -name '*.partial' -mmin +120 -exec rm -rf -- {} +
+    for i in $(seq 60); do pg_isready -q && break; sleep 5; done
+    q() { psql -X -q -v ON_ERROR_STOP=1 -d "dbname=postgres $PGKEEPALIVE" "$@"; }
+    # NUL-separated: a database name may hold any character
+    q -At0 -c "SELECT datname FROM pg_database WHERE datallowconn ORDER BY datname <> 'template1', datname <> 'postgres', datname" > /tmp/databases
+    mapfile -d '' -t dbs < /tmp/databases
+    skipped=$(q -Atc "SELECT string_agg(quote_ident(datname), ', ') FROM pg_database WHERE NOT datallowconn AND datname <> 'template0'")
+    echo "Dumping the server at $PGHOST to $final"
+    mkdir "$partial"
+    # keepalives: a connection that stalls between the nodes fails after
+    # ~1.5 minutes instead of hanging until the Job's deadline
+    pg_dumpall --globals-only --clean --if-exists -d "$PGKEEPALIVE" | gzip -6 > "$partial/globals.sql.gz"
+    gzip -t "$partial/globals.sql.gz"
+    n=0
+    for d in "${dbs[@]}"; do
+      n=$((n + 1))
+      f=$(printf '%s/%03d' "$partial" "$n")
+      printf '%s' "$d" > "$f.name"
+      pg_dump -Fc --create -d "$(conninfo "$d") $PGKEEPALIVE" -f "$f.dump"
+      pg_restore -l "$f.dump" > /dev/null
+      echo "  $d: $(du -h "$f.dump" | cut -f1)"
+    done
+    echo "$n" > "$partial/complete"
+    mv "$partial" "$final"
+    echo "Written: $(du -sh "$final" | cut -f1) $final ($n databases)"
+    if [ -n "$skipped" ]; then
+      echo "ERROR: not in the dump, they allow no connections: $skipped" >&2
+      exit 1
+    fi
+    [ -z "$kind" ] || exit 0
+    scheduled() {
+      shopt -s nullglob
+      local all=("$dir/$BACKUP_PREFIX"-[0-9]*Z "$dir/$BACKUP_PREFIX"-[0-9]*Z.sql.gz)
+      [ "${#all[@]}" -eq 0 ] || printf '%s\n' "${all[@]}" | sort
+    }
+    mapfile -t dumps < <(scheduled)
+    largest=$(du -sk -- "${dumps[@]}" | sort -k1,1nr | head -n 1 | cut -f2-)
+    for ((i = 0; i < ${#dumps[@]} - KEEP; i++)); do
+      if [ "${dumps[i]}" = "$largest" ]; then
+        echo "Keeping the largest dump: ${dumps[i]}"
+        continue
+      fi
+      echo "Deleting the oldest: ${dumps[i]}"
+      rm -rf -- "${dumps[i]}"
+    done
+    echo "Scheduled dumps kept (newest last: $KEEP, and the largest):"
+    mapfile -t dumps < <(scheduled)
+    du -sh -- "${dumps[@]}"
+  # Loads RESTORE_FILE (a dump in the volume) into the server: checks it,
+  # dumps the current state first (prerestore), closes the connections to
+  # the databases and loads it. The postgres role keeps its current password
+  # (the Secret's). Every database in the dump is dropped and recreated,
+  # postgres included; template1's objects are replaced. The other sessions
+  # on postgres and template1 are ended just before the load (left over from
+  # a client that is gone, e.g. a deleted Job). Each database's objects and
+  # data are loaded as their owner (pg_restore
+  # --use-set-session-authorization); the database itself, its settings and
+  # privileges are created by postgres.
+  # An older pg_dumpall dump (.sql.gz) is loaded as it is, in one psql
+  # session as postgres.
+  # Fails on any error but the two about the postgres role that the roles'
+  # dump always gives; it goes on with the other databases first. A dump is
+  # restored once per RESTORE_ID (marker .restored-<name>[-<id>] in the
+  # volume): a Job recreated by a later upgrade does nothing.
+  restore.sh: |
+    #!/bin/bash
+    set -euo pipefail
+    export LC_ALL=C
+    export PGKEEPALIVE="keepalives_idle=30 keepalives_interval=10 keepalives_count=6"
+    export PGOPTIONS="{{ include "appl.postgresql.sessionOptions" . }}"
+    {{- include "appl.postgresql.conninfoFunction" . | nindent 4 }}
+    src="/backups/$RESTORE_FILE"
+    marker="/backups/.restored-$RESTORE_FILE${RESTORE_ID:+-$RESTORE_ID}"
+    if [ -f "$marker" ]; then
+      echo "$RESTORE_FILE was already restored ($(cat "$marker")): nothing to do."
+      echo "Remove postgresql.restore.file, or change postgresql.restore.id to restore it again."
+      exit 0
+    fi
+    shopt -s nullglob
+    if [ -d "$src" ]; then
+      archives=("$src"/[0-9][0-9][0-9].dump)
+      if [ ! -f "$src/complete" ] || [ "$(cat "$src/complete")" != "${#archives[@]}" ]; then
+        echo "ERROR: $RESTORE_FILE is not a complete dump" >&2
+        exit 1
+      fi
+      gzip -t "$src/globals.sql.gz"
+      for a in "${archives[@]}"; do
+        [ -f "${a%.dump}.name" ] || { echo "ERROR: ${a%.dump}.name is missing" >&2; exit 1; }
+        pg_restore -l "$a" > /dev/null
+      done
+    elif [ -f "$src" ] && [[ "$src" == *.sql.gz ]]; then
+      gzip -t "$src"
+      last=$(gzip -dc "$src" | tail -n 5)
+      if [[ "$last" != *"PostgreSQL database cluster dump complete"* ]]; then
+        echo "ERROR: $RESTORE_FILE is not a complete pg_dumpall dump" >&2
+        exit 1
+      fi
+      echo "WARNING: $RESTORE_FILE is a pg_dumpall dump: it is loaded as postgres, so functions that the databases' owners wrote (CHECK constraints, indexes, defaults) run as postgres during the load."
+    else
+      echo "ERROR: $RESTORE_FILE is not a dump in the backup volume:" >&2
+      ls -l /backups >&2
+      exit 1
+    fi
+    DUMP_KIND=prerestore /scripts/backup.sh
+    q() { psql -X -q -v ON_ERROR_STOP=1 -d "dbname=postgres $PGKEEPALIVE" "$@"; }
+    q -At0 -c "SELECT datname FROM pg_database WHERE datallowconn AND datname NOT IN ('postgres', 'template1') ORDER BY 1" > /tmp/databases
+    mapfile -d '' -t dbs < /tmp/databases
+    reopen() {
+      for d in "${dbs[@]}"; do
+        q -v d="$d" <<'SQL' || :
+    SELECT format('ALTER DATABASE %I ALLOW_CONNECTIONS true', datname) FROM pg_database WHERE datname = :'d' AND NOT datallowconn \gexec
+    SQL
+      done
+    }
+    trap reopen EXIT
+    for d in "${dbs[@]}"; do
+      echo "Closing the connections to $d"
+      q -v d="$d" >/dev/null <<'SQL'
+    ALTER DATABASE :"d" ALLOW_CONNECTIONS false;
+    SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname = :'d' AND pid <> pg_backend_pid();
+    SQL
+    done
+    echo "Ending the other sessions on postgres and template1"
+    q >/dev/null <<'SQL'
+    SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname IN ('postgres', 'template1') AND pid <> pg_backend_pid();
+    SQL
+    echo "Restoring $RESTORE_FILE"
+    : > /tmp/restore.err
+    rc=0
+    # the postgres role keeps the Secret's password
+    nopw() { sed -E "/^ALTER ROLE postgres WITH /s/ PASSWORD '[^']*'//"; }
+    if [ -d "$src" ]; then
+      t="dbname=template1 $PGKEEPALIVE"
+      # the database, its settings, comment and privileges: created by postgres
+      dbentry='^[0-9]+; [0-9]+ [0-9]+ (DATABASE( PROPERTIES)? - |(COMMENT|ACL|SECURITY LABEL) - DATABASE )'
+      for a in "${archives[@]}"; do
+        d=$(cat "${a%.dump}.name")
+        [ "$d" != template1 ] || continue
+        psql -X -q -v ON_ERROR_STOP=1 -d "$t" -v d="$d" <<'SQL'
+    DROP DATABASE IF EXISTS :"d" WITH (FORCE);
+    SQL
+      done
+      echo "  roles"
+      gzip -dc "$src/globals.sql.gz" | nopw |
+        psql -X -q -v ON_ERROR_STOP=0 -d "$t" >/dev/null 2>>/tmp/restore.err || rc=$?
+      for a in "${archives[@]}"; do
+        d=$(cat "${a%.dump}.name")
+        echo "  database $d"
+        pg_restore -C -l "$a" > /tmp/all.list
+        grep -E "$dbentry" /tmp/all.list > /tmp/database.list || :
+        grep -vE "$dbentry" /tmp/all.list > /tmp/objects.list || :
+        if [ "$d" = template1 ]; then
+          pg_restore --clean --if-exists --use-set-session-authorization \
+            -L /tmp/objects.list -d "$t" "$a" 2>>/tmp/restore.err || rc=$?
+        else
+          pg_restore -C -L /tmp/database.list -d "$t" "$a" 2>>/tmp/restore.err &&
+            pg_restore --use-set-session-authorization -L /tmp/objects.list \
+              -d "$(conninfo "$d") $PGKEEPALIVE" "$a" 2>>/tmp/restore.err || rc=$?
+        fi
+      done
+    else
+      gzip -dc "$src" | nopw |
+        psql -X -q -v ON_ERROR_STOP=0 -d "dbname=postgres $PGKEEPALIVE" >/dev/null 2>/tmp/restore.err || rc=$?
+    fi
+    unexpected=$(grep -iE 'error|fatal' /tmp/restore.err | grep -v -e 'role "postgres" already exists' -e 'current user cannot be dropped' -e 'errors ignored on restore' || :)
+    if [ "$rc" -ne 0 ] || [ -n "$unexpected" ]; then
+      echo "ERROR: the restore failed (exit status $rc; the errors below):" >&2
+      echo "${unexpected:-$(tail -n 20 /tmp/restore.err)}" >&2
+      exit 1
+    fi
+    date -u +%Y-%m-%dT%H:%M:%SZ > "$marker"
+    echo "Restored $RESTORE_FILE"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "appl.postgresql.commonLabels" . | nindent 4 }}
+    app.kubernetes.io/component: database-backup
+  annotations:
+    # The dumps outlive an uninstall
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- with $b.persistence.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $b.persistence.size | quote }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "appl.postgresql.commonLabels" . | nindent 4 }}
+    app.kubernetes.io/component: database-backup
+spec:
+  schedule: {{ $b.schedule | quote }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: {{ $b.activeDeadlineSeconds }}
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: postgresql
+            app.kubernetes.io/instance: {{ .Release.Name }}
+            # its own NetworkPolicy below; let in by the database's
+            app.kubernetes.io/component: database-backup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          {{- with $.Values.postgresql.podSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          containers:
+            - name: backup
+              image: "{{ $.Values.postgresql.image.repository }}:{{ $.Values.postgresql.image.tag }}"
+              imagePullPolicy: {{ $.Values.postgresql.image.pullPolicy }}
+              {{- with $.Values.postgresql.securityContext }}
+              securityContext:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+              command: ["/scripts/backup.sh"]
+              env:
+                - name: PGHOST
+                  value: {{ $fullname }}
+                - name: PGPORT
+                  value: "5432"
+                - name: PGUSER
+                  value: postgres
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ include "appl.postgresql.secretName" . }}
+                      key: {{ $.Values.postgresql.auth.secretKeys.adminPasswordKey }}
+                - name: HOME
+                  value: /tmp
+                - name: BACKUP_PREFIX
+                  value: {{ $fullname }}
+                - name: KEEP
+                  value: {{ $b.keep | int | quote }}
+              resources:
+                {{- toYaml $b.resources | nindent 16 }}
+              volumeMounts:
+                - name: backups
+                  mountPath: /backups
+                - name: scripts
+                  mountPath: /scripts
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: backups
+              persistentVolumeClaim:
+                claimName: {{ $name }}
+            - name: scripts
+              configMap:
+                name: {{ $name }}
+                defaultMode: 0555
+            - name: tmp
+              emptyDir:
+                sizeLimit: 64Mi
+---
+# In: nothing. Out: DNS, and the database on 5432
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "appl.postgresql.commonLabels" . | nindent 4 }}
+    app.kubernetes.io/component: database-backup
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: postgresql
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: database-backup
+  policyTypes:
+    - Ingress
+    - Egress
+  egress:
+    {{- include "appl.dnsEgressRule" . | nindent 4 }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "appl.postgresql.selectorLabels" . | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: 5432
+{{- end }}
+{{- with .Values.postgresql.restore.file }}
+{{- if not $b.enabled }}
+{{- fail "postgresql.restore.file needs postgresql.backup.enabled (the dumps are in its volume)" }}
+{{- end }}
+{{- if not (regexMatch "^[A-Za-z0-9_-][A-Za-z0-9._-]*$" .) }}
+{{- fail "postgresql.restore.file must be the name of a dump in the backup volume (a directory, or an older .sql.gz file), without a directory" }}
+{{- end }}
+{{- $id := toString ($.Values.postgresql.restore.id | default "") }}
+{{- if not (regexMatch "^[A-Za-z0-9._-]*$" $id) }}
+{{- fail "postgresql.restore.id may only contain letters, digits, '.', '_' and '-'" }}
+{{- end }}
+{{- $fullname := include "appl.postgresql.fullname" $ }}
+{{- /*
+A Job's pod template cannot change: the name follows everything the template
+is made of (chart version, values), so a later upgrade creates a new Job
+instead of failing. A new Job does nothing for a file restored already (the
+marker), unless postgresql.restore.id changed.
+*/}}
+{{- $p := $.Values.postgresql }}
+{{- $inputs := list . $id $.Chart.Version $p.image $p.podSecurityContext $p.securityContext $p.auth.existingSecret $p.auth.secretKeys $b.resources $b.activeDeadlineSeconds }}
+---
+# Restores postgresql.restore.file, once (see restore.sh). Remove the value
+# afterwards: the next upgrade then deletes the Job.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ printf "%s-restore-%s" $fullname (toJson $inputs | sha256sum | trunc 10) }}
+  labels:
+    {{- include "appl.postgresql.commonLabels" $ | nindent 4 }}
+    app.kubernetes.io/component: database-backup
+spec:
+  # Not retried: a failed restore needs a look first (its log, and the
+  # prerestore dump of the state before it)
+  backoffLimit: 0
+  activeDeadlineSeconds: {{ $b.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgresql
+        app.kubernetes.io/instance: {{ $.Release.Name }}
+        # the backup job's NetworkPolicy: out to DNS and the database only
+        app.kubernetes.io/component: database-backup
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      {{- with $.Values.postgresql.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: restore
+          image: "{{ $.Values.postgresql.image.repository }}:{{ $.Values.postgresql.image.tag }}"
+          imagePullPolicy: {{ $.Values.postgresql.image.pullPolicy }}
+          {{- with $.Values.postgresql.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          command: ["/scripts/restore.sh"]
+          env:
+            - name: PGHOST
+              value: {{ $fullname }}
+            - name: PGPORT
+              value: "5432"
+            - name: PGUSER
+              value: postgres
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "appl.postgresql.secretName" $ }}
+                  key: {{ $.Values.postgresql.auth.secretKeys.adminPasswordKey }}
+            - name: HOME
+              value: /tmp
+            - name: BACKUP_PREFIX
+              value: {{ $fullname }}
+            - name: RESTORE_FILE
+              value: {{ . | quote }}
+            - name: RESTORE_ID
+              value: {{ $id | quote }}
+          resources:
+            {{- toYaml $b.resources | nindent 12 }}
+          volumeMounts:
+            - name: backups
+              mountPath: /backups
+            - name: scripts
+              mountPath: /scripts
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: backups
+          persistentVolumeClaim:
+            claimName: {{ $fullname }}-backup
+        - name: scripts
+          configMap:
+            name: {{ $fullname }}-backup
+            defaultMode: 0555
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+{{- end }}

@@ -37,9 +37,9 @@ spec:
           port: 8100  # the ZEO container port, fixed by the image
 {{- end }}
 
-{{- $syncEnabled := false }}
-{{- range .Values.synccronjobs }}{{ if .enabled }}{{ $syncEnabled = true }}{{ end }}{{ end }}
-{{- if $syncEnabled }}
+{{- /* Whenever jobs are listed, enabled or not: a job enabled later, or run by
+hand from its template, never runs without its policy. */}}
+{{- if .Values.synccronjobs }}
 ---
 # sync jobs: out to the in-release services their syncURLs point at
 # (cron.networkPolicy.syncTargets) and cron.networkPolicy.syncAdditionalEgress
@@ -67,6 +67,9 @@ spec:
             matchLabels:
               app.kubernetes.io/instance: {{ $.Release.Name }}
               app.kubernetes.io/component: {{ .component }}
+              {{- with .name }}
+              app.kubernetes.io/name: {{ . }}
+              {{- end }}
       ports:
         {{- range .ports }}
         - protocol: TCP

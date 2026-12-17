@@ -165,7 +165,7 @@ questions:
   # BDR auxiliary components
   - variable: postgresql.auth.existingSecret
     label: "PostgreSQL Credentials Secret"
-    description: "Existing Secret with postgres-password, password, and replication-password keys. Leave empty to use deploy-time inline or generated passwords."
+    description: "Existing Secret with the postgres-password and password keys. Leave empty to use the passwords below (or generated ones). Only used to initialise an empty database."
     type: string
     default: ""
     group: "BDR auxiliary components"
@@ -194,6 +194,41 @@ questions:
     type: password
     default: ""
     group: "BDR auxiliary components"
+
+  - variable: postgresql.backup.enabled
+    label: "Enable PostgreSQL Backups"
+    description: "Scheduled dump of the registries' database server (roles, and every database) to the PVC <fullname>-backup."
+    type: boolean
+    default: true
+    group: "BDR auxiliary components"
+    show_subquestion_if: true
+    subquestions:
+      - variable: postgresql.backup.schedule
+        label: "Backup Schedule"
+        description: "Cron schedule (cluster time zone, usually UTC)."
+        type: string
+        default: "30 1 * * *"
+      - variable: postgresql.backup.keep
+        label: "Dumps to Keep"
+        description: "The oldest dumps are deleted after each complete one, down to this number."
+        type: int
+        default: 7
+        min: 1
+      - variable: postgresql.backup.persistence.size
+        label: "Backup Volume Size"
+        description: "Needs room for the number of dumps to keep, plus two (the largest is always kept, and a new one is written before the oldest is deleted)."
+        type: string
+        default: "5Gi"
+      - variable: postgresql.restore.file
+        label: "Restore Dump"
+        description: "Name of a dump in the backup volume to restore on this upgrade (the current state is dumped first). Leave empty; clear it after the restore."
+        type: string
+        default: ""
+      - variable: postgresql.restore.id
+        label: "Restore Run Id"
+        description: "A dump is restored once per id: change it (letters, digits, . _ -) to restore an already restored dump again."
+        type: string
+        default: ""
 
   - variable: postfix.enabled
     label: "Enable Postfix"
@@ -804,6 +839,14 @@ questions:
     label: "Ingress Hostname"
     type: string
     default: "bdr.eionet.europa.eu"
+    group: "Networking"
+    show_if: "ingress.enabled=true"
+
+  - variable: ingress.adminSourceRanges
+    label: "Admin Paths: Allowed Sources"
+    description: "Comma-separated CIDRs (the VPN's) that may open the admin paths, checked before their basic auth. Empty: basic auth only. Never the cluster's node, load-balancer or pod networks. From outside the VPN an admin path must answer 403, not 401."
+    type: string
+    default: ""
     group: "Networking"
     show_if: "ingress.enabled=true"
 

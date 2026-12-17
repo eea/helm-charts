@@ -41,6 +41,36 @@ Converters) and the outbound calls in Products.Reportek, 2026-12-11.
 {{- $own = index ($own | default dict) . }}
 {{- end }}
 {{- if $own }}
+{{- if eq $pod "apache" }}
+{{- /* Apache's webforms (apache.defaultWebformsUrl, apache.webforms[]): each
+URL's port must be one of Apache's destinations' ports (else it is blocked,
+restricted or not), and restricted, its host one of their hosts */}}
+{{- $urls := list }}
+{{- with ($.Values.apache).defaultWebformsUrl }}{{- $urls = append $urls . }}{{- end }}
+{{- range (($.Values.apache).webforms | default list) }}{{- with .webformsURL }}{{- $urls = append $urls . }}{{- end }}{{- end }}
+{{- $dHosts := list }}
+{{- $dPorts := list }}
+{{- range $name := $cfg.destinations }}
+{{- $d := index $destinations $name | default dict }}
+{{- $dHosts = concat $dHosts ($d.hosts | default list) }}
+{{- range ($d.ports | default list) }}{{- $dPorts = append $dPorts (toString .) }}{{- end }}
+{{- end }}
+{{- range $urls }}
+{{- $u := urlParse . }}
+{{- $host := regexReplaceAll ":[0-9]+$" $u.host "" }}
+{{- $port := trimPrefix ":" (regexFind ":[0-9]+$" $u.host) }}
+{{- if not $port }}{{- $port = ternary "443" "80" (eq $u.scheme "https") }}{{- end }}
+{{- /* a host without a dot is a Service of the cluster: its own policies */}}
+{{- if contains "." $host }}
+{{- if not (has $port $dPorts) }}
+{{- fail (printf "apache webforms %s: port %s is in none of Apache's destinations (externalEgress.pods.apache.destinations: %s), so it is blocked: add a destination with its host and port" . $port (join ", " $cfg.destinations)) }}
+{{- end }}
+{{- if and $restricted (not (has $host $dHosts)) }}
+{{- fail (printf "apache webforms %s: host %s is in none of Apache's destinations (externalEgress.pods.apache.destinations: %s): add it to one (hosts, with its address in cidrs)" . $host (join ", " $cfg.destinations)) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -96,7 +126,8 @@ spec:
   {{- range $d.ports }}{{- $ports = append $ports (int .) }}{{- end }}
   {{- end }}
   {{- end }}
-  {{- if and $cfg.ingressControllers (($.Values.instance.networkPolicy).egress).ingressControllers }}
+  {{- /* "false" from --set-string or a form is false */}}
+  {{- if and (eq (toString $cfg.ingressControllers) "true") (($.Values.instance.networkPolicy).egress).ingressControllers }}
     # Sites served by this cluster's ingress (externalEgress.pods.{{ $pod }}.ingressControllers):
     # their address is this cluster's load balancer, forwarded to a controller
     # pod before the policy is checked, so neither the cidrs nor 0.0.0.0/0 match

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check that the outside destinations of this chart (externalEgress) still match
-what their hosts resolve to. Read-only: renders the chart, resolves, compares.
+what their hosts resolve to. Read-only apart from one short-lived pod: renders
+the chart, resolves in the cluster, compares.
 
 A NetworkPolicy matches addresses, not host names: each destination in
 externalEgress.destinations lists its hosts and the cidrs they resolved to when
@@ -13,13 +14,27 @@ The chart has no addresses: pass the values file that sets the cidrs (and any
 internal hosts) of the deployment's destinations.
 
     scripts/check-egress.py -r <release> -n <namespace> \\
-        -f values-egress.yaml -f values-<env>.yaml -f values-<env>-secrets.yaml
+        -f values-egress.yaml -f values-<env>.yaml -f values-<env>-secrets.yaml \\
+        [--host other.example.org ...]
 
 The values files are the ones you deploy with (the secrets file too: the chart
-does not render without it; nothing of it is printed). The hosts are resolved
-inside a running Zope pod of the release (kubectl exec, with Zope's own
-Python, else sh + getent), with the cluster's DNS; --pod picks another pod, --local resolves on this machine
-instead (only from the EEA network, and its DNS may differ from the cluster's).
+does not render without it; nothing of it is printed). The destinations and
+their hosts come from the rendered chart, i.e. from those values.
+
+Where the hosts are resolved (with the cluster's DNS, as the pods see it):
+  default   a temporary pod in the namespace (--image, default busybox), not
+            root (uid 65534), no service account token, read-only, all
+            capabilities dropped; removed on exit (and it stops by itself
+            after 10 minutes)
+  --zope    a running Zope pod of the release (kubectl exec, with Zope's own
+            Python, else sh + getent)
+  --pod P   that running pod (same as --zope)
+  --local   this machine (only from the EEA network; its DNS may differ)
+
+Hosts outside the destinations, informational (no effect on the exit status):
+EXTRA_HOSTS below, reached by other rules, are printed with their addresses
+and that rule. Every --host is reported with the destination whose cidrs cover
+it, or as outside with a values snippet to make it one.
 
 Reported, per pod of externalEgress.pods and destination:
   MOVED    a host resolves to an address outside the destination's cidrs:
@@ -31,12 +46,18 @@ Reported, per pod of externalEgress.pods and destination:
   NO HOSTS the destination has no hosts
 Exit status: 0 all match, 1 something to fix, 2 the check itself failed.
 
-Needs helm, python3 and (without --local) kubectl access to the namespace.
+Needs helm, python3 and (without --local) kubectl access to the namespace
+(create/delete pods and exec, or exec only with --zope/--pod). A run killed
+outright (kill -9) leaves its pod, stopped after 10 minutes; remove such pods
+with: kubectl -n <namespace> delete pod -l app.kubernetes.io/name=check-egress
 """
 import argparse
 import ipaddress
+import json
 import os
 import re
+import secrets
+import signal
 import socket
 import subprocess
 import sys
@@ -44,16 +65,28 @@ import sys
 CHART = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEMPLATE = "templates/external-egress-netsecpol.yaml"
 
+# Hosts to resolve besides the destinations' own: services the pods reach by
+# another rule (the ingress controllers, HTTPS to anywhere), each with that
+# rule, printed with its addresses. Add to this list rather than delete from it. The chart is
+# public: public names only here; pass internal ones with --host. The list is
+# per chart (the rest of the script is the same in cdr-py3 and bdr-py3).
+EXTRA_HOSTS = {
+    "sentry.eea.europa.eu": "this cluster's own load balancer: the ingressControllers rule",
+    "database.clamav.net": "the clamav subchart's HTTPS to anywhere (signature updates; Cloudflare)",
+}
+
+TEMP_POD_SECONDS = 600
+
 
 def fail(msg):
     print(f"check-egress: {msg}", file=sys.stderr)
     sys.exit(2)
 
 
-def run(cmd):
-    p = subprocess.run(cmd, capture_output=True, text=True)
+def run(cmd, stdin=None):
+    p = subprocess.run(cmd, capture_output=True, text=True, input=stdin)
     if p.returncode != 0:
-        fail(f"{' '.join(cmd[:3])} ... failed:\n{p.stderr.strip()}")
+        fail(f"{' '.join(cmd[:4])} ... failed:\n{p.stderr.strip()}")
     return p.stdout
 
 
@@ -97,18 +130,41 @@ for h in sys.argv[1:]:
         pass
 """
 SH_RESOLVE = 'for h in "$@"; do echo "@@ $h"; getent ahostsv4 "$h"; done'
+# busybox has no getent: its nslookup, the A records after the answer's "Name:"
+NSLOOKUP_RESOLVE = ('for h in "$@"; do echo "@@ $h"; nslookup -type=a "$h" 2>/dev/null'
+                    " | awk 'f && /^Address/ {print $2} /^Name:/ {f=1}'; done")
+
+
+def parse_resolved(out):
+    found, host = {}, None
+    for line in out.splitlines():
+        if line.startswith("@@ "):
+            host = line[3:].strip()
+            found[host] = set()
+        elif host and line.strip():
+            a = line.split()[0]
+            try:
+                if ipaddress.ip_address(a).version == 4:
+                    found[host].add(a)
+            except ValueError:
+                pass
+    return found
+
+
+def kubectl(args):
+    return args.kubectl.split() + ["-n", args.namespace]
 
 
 def resolve_in_pod(args, hosts):
     pod = args.pod
     if not pod and not args.exec_prefix:
-        out = run(["kubectl", "-n", args.namespace, "get", "pod", "-o", "name",
-                   "-l", f"app.kubernetes.io/instance={args.release},app.kubernetes.io/component=zope"])
+        out = run(kubectl(args) + ["get", "pod", "-o", "name",
+                  "-l", f"app.kubernetes.io/instance={args.release},app.kubernetes.io/component=zope"])
         pods = out.split()
         if not pods:
-            fail(f"no Zope pod of release {args.release} in {args.namespace}; use --pod or --local")
+            fail(f"no Zope pod of release {args.release} in {args.namespace}; drop --zope, or --pod/--local")
         pod = pods[0]
-    prefix = args.exec_prefix.split() if args.exec_prefix else ["kubectl", "-n", args.namespace, "exec", pod, "--"]
+    prefix = args.exec_prefix.split() if args.exec_prefix else kubectl(args) + ["exec", pod, "--"]
     # Zope's own Python first: some clusters block starting a shell in the
     # container (exec /usr/bin/sh: operation not permitted), not the process
     # the container already runs. The shell with getent is the fallback.
@@ -125,16 +181,57 @@ def resolve_in_pod(args, hosts):
         errors.append(f"{how}: {p.stderr.strip() or f'exit {p.returncode}'}")
     else:
         fail("could not resolve in the pod:\n  " + "\n  ".join(errors)
-             + "\n(--python PATH for another interpreter, or --local)")
+             + "\n(--python PATH for another interpreter, or the default temporary pod)")
     print(f"# resolved in {pod if not args.exec_prefix else args.exec_prefix}, with {how}", file=sys.stderr)
-    found, host = {}, None
-    for line in out.splitlines():
-        if line.startswith("@@ "):
-            host = line[3:].strip()
-            found[host] = set()
-        elif host and line.strip():
-            found[host].add(line.split()[0])
-    return found
+    return parse_resolved(out)
+
+
+def temp_pod_manifest(name, image):
+    # Restricted pod security: non-root, no token, nothing writable, bounded
+    return {
+        "apiVersion": "v1",
+        "kind": "Pod",
+        "metadata": {"name": name, "labels": {"app.kubernetes.io/name": "check-egress"}},
+        "spec": {
+            "automountServiceAccountToken": False,
+            "restartPolicy": "Never",
+            "terminationGracePeriodSeconds": 0,
+            "activeDeadlineSeconds": TEMP_POD_SECONDS,
+            "securityContext": {"runAsNonRoot": True, "runAsUser": 65534, "runAsGroup": 65534,
+                                "seccompProfile": {"type": "RuntimeDefault"}},
+            "containers": [{
+                "name": "resolve",
+                "image": image,
+                "command": ["sleep", str(TEMP_POD_SECONDS)],
+                "securityContext": {"privileged": False, "allowPrivilegeEscalation": False,
+                                    "readOnlyRootFilesystem": True, "capabilities": {"drop": ["ALL"]}},
+                "resources": {"requests": {"cpu": "5m", "memory": "8Mi"}, "limits": {"memory": "32Mi"}},
+            }],
+        },
+    }
+
+
+def resolve_in_temp_pod(args, hosts):
+    name = f"check-egress-{secrets.token_hex(3)}"
+    try:
+        # inside the try: an interrupt right after the API created the pod
+        # still removes it
+        run(kubectl(args) + ["create", "-f", "-"], stdin=json.dumps(temp_pod_manifest(name, args.image)))
+        print(f"# temporary pod {name} ({args.image}) in {args.namespace}", file=sys.stderr)
+        p = subprocess.run(kubectl(args) + ["wait", "--for=condition=Ready", f"pod/{name}", "--timeout=120s"],
+                           capture_output=True, text=True)
+        if p.returncode != 0:
+            fail(f"the temporary pod {name} did not start: {p.stderr.strip()}\n"
+                 "(kubectl describe pod for the reason: image pull, pod security; --image, --zope or --local)")
+        out = run(kubectl(args) + ["exec", name, "--", "sh", "-c", NSLOOKUP_RESOLVE, "sh"] + sorted(hosts))
+    finally:
+        d = subprocess.run(kubectl(args) + ["delete", "pod", name, "--wait=false", "--ignore-not-found"],
+                           capture_output=True, text=True)
+        if d.returncode != 0:
+            print(f"check-egress: WARNING: could not remove the temporary pod {name}: {d.stderr.strip()}\n"
+                  f"  remove it: kubectl -n {args.namespace} delete pod {name}", file=sys.stderr)
+    print(f"# resolved in the temporary pod {name} (removed)", file=sys.stderr)
+    return parse_resolved(out)
 
 
 def resolve_locally(hosts):
@@ -148,17 +245,38 @@ def resolve_locally(hosts):
     return found
 
 
+HOSTNAME = re.compile(r"^(?=.{1,253}$)[A-Za-z0-9_]([A-Za-z0-9_-]*[A-Za-z0-9])?(\.[A-Za-z0-9_]([A-Za-z0-9_-]*[A-Za-z0-9])?)*\.?$")
+
+
+def interrupted(signum, frame):
+    # SIGTERM / SIGHUP (a cancelled job, timeout, a closed terminal) end the
+    # run as Ctrl-C does, so the temporary pod is removed
+    raise KeyboardInterrupt
+
+
 def main():
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, interrupted)
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("-r", "--release", required=True)
     ap.add_argument("-n", "--namespace", required=True)
     ap.add_argument("-f", "--values", action="append", default=[], help="values file (repeat, in deploy order)")
-    ap.add_argument("--pod", help="pod to resolve in (default: a Zope pod of the release)")
-    ap.add_argument("--local", action="store_true", help="resolve on this machine, not in the cluster")
+    ap.add_argument("--host", action="append", default=[], metavar="HOST",
+                    help="another host to resolve, a candidate destination (repeat)")
+    where = ap.add_mutually_exclusive_group()
+    where.add_argument("--zope", action="store_true", help="resolve in a running Zope pod of the release")
+    where.add_argument("--pod", help="resolve in this running pod")
+    where.add_argument("--local", action="store_true", help="resolve on this machine, not in the cluster")
+    ap.add_argument("--image", default="busybox:1.38.0",
+                    help="image of the temporary pod (needs sh, nslookup, awk; default %(default)s)")
     ap.add_argument("--python", default="/opt/zope/bin/python",
-                    help="Python to resolve with in the pod (default: Zope's, %(default)s)")
+                    help="Python to resolve with, with --zope/--pod (default: Zope's, %(default)s)")
+    ap.add_argument("--kubectl", default="kubectl", help=argparse.SUPPRESS)  # tests: a stand-in
     ap.add_argument("--exec-prefix", help=argparse.SUPPRESS)  # tests: e.g. "docker exec <container>"
     args = ap.parse_args()
+    bad = [h for h in args.host if not HOSTNAME.match(h)]
+    if bad:
+        ap.error(f"--host: not a host name: {', '.join(bad)}")
 
     out = render(args)
     restricted = "externalEgress.restricted is off" not in out
@@ -168,7 +286,19 @@ def main():
     if not any(policies.values()):
         fail("no externalEgress destinations rendered (externalEgress.pods empty, or every ownPolicy off?)")
     hosts = {h for dests in policies.values() for _, hs, _, _ in dests for h in hs}
-    found = resolve_locally(hosts) if args.local else resolve_in_pod(args, hosts)
+    extra = sorted((set(EXTRA_HOSTS) | set(args.host)) - hosts)
+    everything = hosts | set(extra)
+    if args.local:
+        found = resolve_locally(everything)
+    elif args.zope or args.pod or args.exec_prefix:
+        found = resolve_in_pod(args, everything)
+    else:
+        found = resolve_in_temp_pod(args, everything)
+
+    if not any(found.values()):
+        fail(f"none of the {len(everything)} hosts resolved: is DNS working from "
+             f"{'this machine' if args.local else 'the pod'}? (a node without DNS, a policy blocking it;"
+             " try again, or --zope/--local)")
 
     problems = 0
     for policy in sorted(policies):
@@ -206,9 +336,47 @@ def main():
             print(f"  {status:5} {name:18} {', '.join(cidrs) or '-'} :{','.join(ports)}  ({len(hs)} hosts)")
             for line in lines:
                 print(line)
+
+    if extra:
+        # every destination's cidrs, for the hosts outside the list
+        covering = {}
+        for dests in policies.values():
+            for name, _, cidrs, ports in dests:
+                for c in cidrs:
+                    covering.setdefault((name, tuple(ports)), set()).add(ipaddress.ip_network(c))
+        print("\nother hosts (informational)")
+        snippet = []
+        for h in extra:
+            addrs = sorted(found.get(h, set()), key=ipaddress.ip_address)
+            if not addrs:
+                print(f"  NO DNS   {h}")
+                continue
+            if h in EXTRA_HOSTS and h not in args.host:
+                print(f"  {h} -> {', '.join(addrs)}: allowed by {EXTRA_HOSTS[h]}")
+                continue
+            for a in addrs:
+                ip = ipaddress.ip_address(a)
+                hit = sorted(f"{n} :{','.join(p)}" for (n, p), nets in covering.items() if any(ip in x for x in nets))
+                if hit:
+                    print(f"  covered  {h} -> {a}: {'; '.join(hit)}")
+                else:
+                    print(f"  outside  {h} -> {a}: no destination")
+            if not any(any(ipaddress.ip_address(a) in x for nets in covering.values() for x in nets) for a in addrs):
+                key = re.sub(r"[^a-z0-9]+", "-", h.lower()).strip("-")[:40]
+                snippet.append(f"    {key}:\n      hosts: [{h}]\n"
+                               f"      cidrs: [{', '.join(a + '/32' for a in addrs)}]\n      ports: [443]")
+        if snippet:
+            print("\n  As destinations (externalEgress.destinations; check the ports, and that the"
+                  "\n  address is stable, not a cloud/CDN one, before adding):")
+            print("\n".join(snippet))
+
     print(f"\n{'all destinations match' if not problems else f'{problems} problem(s): update externalEgress.destinations (cidrs or hosts)'}")
     sys.exit(1 if problems else 0)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        print("check-egress: interrupted", file=sys.stderr)
+        sys.exit(130)

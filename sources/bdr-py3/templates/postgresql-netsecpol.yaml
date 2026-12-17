@@ -1,0 +1,35 @@
+{{- /*
+In: 5432 from the registry pods (networkPolicy.allowedComponents) and, with
+postgresql.backup.enabled, the backup job.
+Out: nothing (no replicas, LDAP or other outgoing connections).
+*/}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "appl.postgresql.fullname" . }}
+  labels:
+    {{- include "appl.postgresql.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "appl.postgresql.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Release.Name }}
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values:
+                  {{- toYaml .Values.postgresql.networkPolicy.allowedComponents | nindent 18 }}
+                  {{- if .Values.postgresql.backup.enabled }}
+                  - database-backup
+                  {{- end }}
+      ports:
+        - protocol: TCP
+          port: 5432
+  egress: []

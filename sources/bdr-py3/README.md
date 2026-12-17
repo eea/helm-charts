@@ -12,7 +12,7 @@ This Helm chart deploys Kubernetes Network Policies to enhance the security of t
 
 *   **Instance Pods (`instance.networkPolicy` in `values.yaml`):** on by default. Applies to the Zope instances only (the cron jobs have their own policies, below).
     *   Ingress: only on the Zope port, from the pods of the release whose `app.kubernetes.io/component` is listed in `instance.networkPolicy.allowedComponents` (default: `apache`, `bdr-registry`, `bdr-registry-notifications`, `european-cache-registry`); more rules in `instance.networkPolicy.additionalIngress`. The `helm test` pods (labelled `app.kubernetes.io/component: test`) are admitted by no policy: to run `helm test`, add `test` to `instance.networkPolicy.allowedComponents` and to the `networkPolicy.allowedComponents` of `zeoserver`, `local-converters`, `clamav` and `ldap` (and `apache.networkPolicy.ingressFrom`, as a podSelector).
-    *   Egress: built-in rules cover DNS (any pod of `kube-system`, by namespace only), ZEO, the local converters, ClamAV, Valkey, memcached, the in-release LDAP, the registries and Postfix (25), plus RabbitMQ: any pod of the namespace `instance.networkPolicy.rabbitmq.namespace` (empty: the release namespace) on `instance.env.rabbitmqPort`, when `instance.env.rabbitmqEnabled`. Outside the cluster: the destinations `externalEgress.pods.zope` names (see "Egress outside the cluster" below), the ingress controllers' namespaces for sites served by this cluster (`instance.networkPolicy.egress.ingressControllers`), and `instance.networkPolicy.egress.ipBlockRules` (default: HTTPS outside the cluster, for EU Login, whose addresses are the European Commission's).
+    *   Egress: built-in rules cover DNS (any pod of `kube-system`, or the pods of `global.clusterDnsPodSelector`), ZEO, the local converters, ClamAV, Valkey, memcached, the in-release LDAP, the registries and Postfix (25), plus RabbitMQ: any pod of the namespace `instance.networkPolicy.rabbitmq.namespace` (empty: the release namespace) on `instance.env.rabbitmqPort`, when `instance.env.rabbitmqEnabled`. Outside the cluster: the destinations `externalEgress.pods.zope` names (see "Egress outside the cluster" below), the ingress controllers' namespaces for sites served by this cluster (`instance.networkPolicy.egress.ingressControllers`), and any `instance.networkPolicy.egress.ipBlockRules` (none by default: EU Login is the `ec-europa` destination).
     *   `global.clusterCidrs` (shared with the subcharts, rn-apache included; default `10.42.0.0/16`, `10.43.0.0/16`, `169.254.0.0/16`: RKE2's pod and service networks and link-local addresses) is added to the `except` list of every `ipBlock` in `ipBlockRules` and `rawRules` whose range contains it, so `0.0.0.0/0` means "outside the cluster". The sync jobs' extra egress uses it too.
 
     A list set in an environment's values replaces the chart's default list instead of adding to it, so repeat any default rule you still need. You can configure egress rules in two ways:
@@ -61,18 +61,18 @@ This Helm chart deploys Kubernetes Network Policies to enhance the security of t
 
 
 
-*   **Cron jobs (`cron.networkPolicy`):** on by default; one policy per kind of job, rendered with the jobs, none accepting connections. zeopack (component `cron-zeopack`): out to DNS and ZEO only. Sync jobs (`cron-sync`): out to DNS and `cron.networkPolicy.syncTargets` (default: `european-cache-registry` on 5000, `bdr-registry-notifications` on 12301, the services their `syncURL`s point at), plus `cron.networkPolicy.syncAdditionalEgress`. No cron job runs Zope code, so `cron` is not among the components this chart admits to ZEO, the converters and ClamAV.
+*   **Cron jobs (`cron.networkPolicy`):** on by default; one policy per kind of job, none accepting connections; zeopack's is rendered with the job, the sync jobs' whenever `synccronjobs` lists one, enabled or not (a job enabled later, or run by hand, never runs without it). zeopack (component `cron-zeopack`): out to DNS and ZEO only. Sync jobs (`cron-sync`): out to DNS and `cron.networkPolicy.syncTargets` (default: european-registry-sync on 5000 for the `sync-*` jobs, and bdr-registry-notifications on 12301, not its `-async` pods, for `notifications-fetch`: the services their `syncURL`s call; an entry selects by `component` and optionally `name`), plus `cron.networkPolicy.syncAdditionalEgress`. No cron job runs Zope code, so `cron` is not among the components this chart admits to ZEO, the converters and ClamAV.
 
 
 *   **Valkey and memcached (`valkey.networkPolicy`, `memcached.networkPolicy`):** on by default. Neither has authentication, so only the Zope instances of the release may connect (plus the registry notifications for Valkey); no egress. Add other sources with `extraFrom` (a list of NetworkPolicy peers).
 
-*   **Apache (`apache.networkPolicy`):** on by default. Port 80 is admitted from `apache.networkPolicy.ingressFrom`, set here to the `kube-system` and `traefik-system` namespaces (the subchart's default admits no one), and lets Apache out to DNS, Zope and the registries; outside the cluster only to `externalEgress.pods.apache` (the webforms), with `apache.networkPolicy.httpsEgress: false`. A proxied mailtrap (`apache.mailtrap`, `service: <release>-postfix-mailtrap`) needs a rule to the Postfix pods on 80.
+*   **Apache (`apache.networkPolicy`):** on by default. Port 80 is admitted from `apache.networkPolicy.ingressFrom`, set here to the `kube-system` and `traefik-system` namespaces (the subchart's default admits no one; each entry is a NetworkPolicy peer, so a `podSelector` on the `kube-system` one narrows it to the controller pods where their labels were checked (RKE2: `app.kubernetes.io/name: rke2-ingress-nginx`; a selector that matches no pod blocks the site)), and lets Apache out to DNS, Zope and the registries; outside the cluster only to `externalEgress.pods.apache` (the webforms), with `apache.networkPolicy.httpsEgress: false`. A proxied mailtrap (`apache.mailtrap`, `service: <release>-postfix-mailtrap`) needs a rule to the Postfix pods on 80.
 
 *   **ZEO, local converters, ClamAV:** the subcharts' policies admit the `networkPolicy.allowedComponents` this chart sets for them (ZEO: `zope`, `cron-zeopack`; the local converters and ClamAV: `zope`). The subcharts' own default admits no one. `clamav.networkPolicy.nodeCidr` stays empty: 10.0.0.0/8 would admit every pod in the cluster.
 
-*   **LDAP and PostgreSQL:** the `ldap` subchart's policy is on (`ldap.networkPolicy.enabled`) and admits its `networkPolicy.allowedComponents` (`zope`, `bdr-registry`, `bdr-registry-notifications`) on 389/636; out: DNS, and 636 to the upstream LDAP only (`externalEgress.pods.ldap`, with `ldap.networkPolicy.ldapsEgress: false`). PostgreSQL admits only the registry pods on 5432 (`postgresql.primary.networkPolicy`), and its egress is limited to DNS (`allowExternalEgress: false`).
+*   **LDAP and PostgreSQL:** the `ldap` subchart's policy is on (`ldap.networkPolicy.enabled`) and admits its `networkPolicy.allowedComponents` (`zope`, `bdr-registry`, `bdr-registry-notifications`) on 389/636; out: DNS, and 636 to the upstream LDAP only (`externalEgress.pods.ldap`, with `ldap.networkPolicy.ldapsEgress: false`). PostgreSQL admits only the registry pods (`postgresql.networkPolicy.allowedComponents`) and its backup job on 5432, and has no egress; the backup job may only reach DNS and PostgreSQL.
 
-*   **Postfix:** the bundled chart's policy admits every pod of the namespace on 25 (in `dryrun` with `mailtrap.httpenabled`, also port 80 from any source); the chart has no setting to narrow it. Outside `dryrun` it restricts egress to the relay port and DNS when `mtpPort` is set; in `dryrun`, `templates/postfix-netsecpol.yaml` restricts egress to DNS. The mailtrap UI is the `<fullname>-mailtrap` service (port 80).
+*   **Postfix:** the bundled chart's policy (`postfix.networkPolicy.enabled`) admits every pod of the namespace on 25 (in `dryrun` with `mailtrap.httpenabled`, also port 80 from any source); the chart has no setting to narrow it. Out: DNS, and the relay port (`mtpPort`, else 25) to `postfix.networkPolicy.relayEgressCidr` (default anywhere except 169.254.169.254); in `dryrun`, DNS only. The mailtrap UI is the `<fullname>-mailtrap` service (port 80).
 
 **Modifying Network Policies:**
 
@@ -138,7 +138,11 @@ If you're deploying for the first time:
   `/opt/zope/var`. Measured with the 6.3-16 images, read-only, in the paths tested (startup,
   ZEO with shared and cached blobs, the zip cache, Beaker sessions in Valkey,
   ZMI uploads, `zconsole run`): nothing else is written outside these, `/tmp`
-  and the data volumes. An image that does not compile
+  and the data volumes. `/tmp` is each pod's own emptyDir (`instance.tmpSizeLimit`, default 4Gi;
+  past it the kubelet evicts the pod), no longer one ReadWriteMany PVC shared by
+  every replica: one pod's spooled uploads cannot fill the others' `/tmp`. The
+  old PVC `<fullname>-tmpdir-storage` is kept on upgrade (`resource-policy:
+  keep`) and unused; delete it once the new pods run. An image that does not compile
   its translations at build only logs a warning per missing `.mo` file. The
   entrypoint's `inituser` (with `ZOPE_ADMIN_PASSWORD`, which the chart does not
   set) needs a base image that skips it on a read-only filesystem.
@@ -150,8 +154,20 @@ If you're deploying for the first time:
   Without persistence a restart drops all sessions (users log in again).
 - Postfix (bundled chart) starts as root: it gets RuntimeDefault seccomp and
   no privilege escalation (`postfix.podSecurityContext` /
-  `postfix.securityContext`), and keeps its capabilities. Its chart (3.3.1+)
-  mounts no service account token.
+  `postfix.securityContext`). Its chart (3.5.0) drops every capability but the
+  seven postfix needs (`NET_BIND_SERVICE`, `SETUID`, `SETGID`, `SYS_CHROOT`,
+  `CHOWN`, `FOWNER`, `DAC_OVERRIDE`) and mounts no service account token. The
+  relay password (`postfix.mtpPass`) and the mailtrap UI's
+  (`postfix.mailtrap.mtPasswd`) go into its Secret `<fullname>-secret`, read
+  by `secretKeyRef`; `postfix.mtpPassExistingSecret` /
+  `postfix.mailtrap.existingSecret` name a Secret of your own instead.
+- PostgreSQL (`postgresql.podSecurityContext` / `postgresql.securityContext`,
+  both containers): RuntimeDefault seccomp, non-root 1001:1001, no privilege
+  escalation, all capabilities dropped, read-only root filesystem (writable:
+  the data volume, emptyDirs on `/var/run/postgresql`, `/tmp` and
+  `/dev/shm`), no service account token. fsGroup 1001 with `OnRootMismatch`:
+  the kubelet changes the group of the volume's files only when its root does
+  not already have it (a new volume).
 - None of the other in-scope pods mount a service account token. The registry
   charts (out of scope) still do: the notifications Deployments through their
   own ServiceAccounts, the European registry through `default`.
@@ -165,6 +181,190 @@ by `SESSION_SECRET`. There is no sessions volume any more: the
 The PVC has `helm.sh/resource-policy: keep`, so an upgrade leaves it behind:
 delete it by hand once the upgrade is done
 (`kubectl -n <namespace> delete pvc <release>-sessions-storage`).
+
+## PostgreSQL
+
+The registries' database is part of this chart (`templates/postgresql-*`, no
+sub-chart): a single-replica StatefulSet `<fullname>` with the official
+`postgres` image (`postgresql.image.tag`, 16.x on Debian 13).
+
+- Data: the StatefulSet's PVC `data-<fullname>-0` (`postgresql.persistence`),
+  mounted at `/var/lib/pgsql`; `PGDATA` is its `data` directory
+  (`/var/lib/pgsql/data`). Not `/var/lib/postgresql`: the image declares
+  `/var/lib/postgresql/data` a volume, and containerd mounts an empty one
+  there. The server runs as 1001:1001, which must own that directory.
+- `postgresql.conf` and `pg_hba.conf` come from a ConfigMap (server defaults,
+  plus `postgresql.config`). Every connection needs a password, the local
+  socket included. The method is `md5`, as with Bitnami: passwords stored as
+  SCRAM (every one set on PostgreSQL 14 or later) log in with SCRAM, and one
+  still stored as MD5 by an older server keeps working.
+- `postgresql.auth.*` and the Secret only initialise an empty data directory:
+  superuser `postgres`, then the `username` role (not a superuser) owning
+  `database`. Change passwords afterwards with `ALTER ROLE`.
+- In: 5432 from the pods of this release whose `app.kubernetes.io/component`
+  is in `postgresql.networkPolicy.allowedComponents` (the registries). Out:
+  nothing. The pod mounts no service account token and its root filesystem is
+  read-only.
+- The init container `prepare` runs before the server, on an existing data
+  directory: it starts the server on a private socket only, and in every
+  database
+  - stops (the pod stays in `Init:Error` / `Init:CrashLoopBackOff`, the
+    reason in its log) if the database uses an extension the image does not
+    ship;
+  - when the image's glibc collation version is not the one the database was
+    built with (a new Debian release, e.g. from Debian 12 images), rebuilds
+    its indexes (`REINDEX DATABASE`) and records the new version. Text indexes
+    are sorted by that collation. Otherwise it prints "nothing to do".
+
+  It connects as `postgres` to databases the registries' roles own, so it
+  overrides the options an owner may set on its database (see Backups), looks
+  up functions in the system catalog first, and never reads a database's name
+  as connection options.
+
+  Its log: `kubectl -n <ns> logs <fullname>-0 -c prepare`.
+- A pod that never became ready (a failed `prepare`, a bad setting) is not
+  replaced by a later upgrade that fixes it: Kubernetes waits for it. Delete
+  it after the upgrade: `kubectl -n <ns> delete pod <fullname>-0`.
+
+### Backups
+
+With `postgresql.backup.enabled` (default on), the CronJob `<fullname>-backup`
+dumps the whole server (every database, the roles and their passwords) on
+`postgresql.backup.schedule` (default daily at 01:30, cluster time) to the PVC
+`<fullname>-backup`, as the directory `<fullname>-<UTC time>`:
+`globals.sql.gz` (the roles: `pg_dumpall --globals-only`) and, for every
+database, `NNN.dump` (`pg_dump`, custom format) and `NNN.name` (its name).
+
+- A dump only counts once it is complete: it is written as `.partial`, every
+  archive is checked (`pg_restore -l`), the file `complete` (the number of
+  databases) is written last and only then is it renamed.
+- After each complete dump the oldest are deleted, down to
+  `postgresql.backup.keep` (default 7), except the largest scheduled dump,
+  which is always kept: if the database ever came back empty (a lost volume),
+  its small dumps cannot push the last full one out. After a large deletion
+  of data, an old large dump therefore stays until a larger one replaces it.
+  A failed run deletes nothing. The volume
+  (`postgresql.backup.persistence.size`, default 5Gi) needs room for
+  `keep` + 2 dumps. Single-file dumps of chart 1.1.8 and earlier
+  (`<fullname>-<UTC time>.sql.gz`) are rotated with them.
+- The dump files can be read by their owner (1001) only: they hold every
+  role's password hash, and all of the registries' data.
+- A database that allows no connections (`ALTER DATABASE … ALLOW_CONNECTIONS
+  false`) cannot be dumped: the job dumps the others, then fails, naming it,
+  and deletes nothing.
+- The PVC is kept on uninstall (`helm.sh/resource-policy: keep`).
+- A connection that stalls between the nodes fails within about two minutes
+  (TCP keepalives on the job's side, keepalives and `tcp_user_timeout` on the
+  server's) instead of hanging until `activeDeadlineSeconds`; the server also
+  drops the session, and its locks, of a client that is gone.
+- The job runs with the database's security settings (1001, read-only root
+  filesystem, no capabilities, no token) and connects as `postgres` with the
+  Secret's admin password. Its NetworkPolicy lets it out to DNS and the
+  database only; the database's lets it in.
+- The databases belong to the registries' roles, and an owner may set options
+  on its database (`ALTER DATABASE … SET`) that apply to every session in it.
+  The job's, the restore's and `prepare`'s sessions override the ones that
+  would change what they do (`role`, `default_transaction_read_only`,
+  `search_path`, the timeouts, `exit_on_error`).
+- Only the scheduled dumps (`<fullname>-<UTC time>`) are rotated.
+  `<fullname>-prerestore-*` and `<fullname>-premigration-*` dumps are never
+  deleted.
+- A dump before an upgrade, by hand:
+  `kubectl -n <ns> create job --from=cronjob/<fullname>-backup <fullname>-backup-manual`.
+  It counts as a scheduled dump: it is rotated like them.
+
+### Restore
+
+Set `postgresql.restore.file` to the name of a dump in the backup volume
+(see the backup job's log for the names) and upgrade. The Job
+`<fullname>-restore-<hash>`:
+
+1. checks the dump (the file `complete` and every archive; for a `.sql.gz`,
+   gzip and `pg_dumpall`'s closing line);
+2. dumps the current state, as `<fullname>-prerestore-<UTC time>`;
+3. stops new connections to the databases (except `postgres` and
+   `template1`) and closes the open ones, then ends any other session on
+   `postgres` and `template1` (the restore drops and recreates `postgres`
+   too; a session left by a client that is gone, such as a deleted Job,
+   would block that);
+4. drops every database in the dump except `template1` and restores the
+   roles. The `postgres` role keeps its current password (the Secret's); the
+   other roles get the passwords they had when the dump was made;
+5. recreates each database, with its settings, comment and privileges, as
+   `postgres`, then loads its objects and data as their owners
+   (`pg_restore --use-set-session-authorization`): a function a registry's
+   role wrote, in a CHECK constraint, an index or a default, runs with that
+   role's rights, never as `postgres`. `template1`'s objects are replaced.
+
+It goes on with the other databases after an error, then fails on any error
+except the two the roles' dump always gives about the `postgres` role.
+Connections are allowed again in every case.
+
+A single-file `pg_dumpall` dump (`.sql.gz`: chart 1.1.8 and earlier) is
+loaded as it is, in one `psql` session as `postgres`. Functions the
+databases' owners wrote then run as `postgres` during the load (the log
+warns about it): restore one only if no registry role could have been
+misused before it was made.
+
+The Job waits up to 5 minutes for the server and is not retried; read its log
+(`kubectl -n <ns> logs job/<fullname>-restore-<hash>`). A restored dump is
+marked in the backup volume (`.restored-<name>`, or `.restored-<name>-<id>`
+with `postgresql.restore.id`), and a dump is restored once per id. The `<hash>`
+covers everything the Job is made of (dump, id, chart version, image,
+security settings, resources): a Job cannot be changed, so an upgrade that
+changes any of them creates a new Job instead of failing, and that Job finds
+the marker and does nothing. Remove `postgresql.restore.file` afterwards: the
+next upgrade deletes the Job. To restore the same dump again, set
+`postgresql.restore.id` to a new value (e.g. the date) and upgrade. The
+registries lose their connections during the restore and reconnect; to keep
+them from writing to a half-restored database, scale them to 0 first.
+
+### Moving from the Bitnami sub-chart
+
+Earlier versions of the chart used Bitnami's `postgresql` chart (no longer
+maintained), with a StatefulSet of the same name, `<fullname>`. Its data
+directory is the `data` directory of the same PVC, `data-<fullname>-0`, owned
+by 1001: the new StatefulSet picks it up as it is. The Service and the Secret
+(same keys) keep their names. In the values, `postgresql.primary.*` becomes
+`postgresql.*` (`persistence`, `resources`).
+
+1. With Bitnami still running, dump its server: apply the one-off Job in
+   `premigration-backup-<env>.yaml` (kept with the environment values, not in
+   this chart). Check first that its namespace and release name
+   (`meta.helm.sh/release-name`) are the release's: `helm -n <ns> list`. Its
+   pod carries `<fullname>-client: "true"`, which Bitnami's NetworkPolicy
+   lets in, and writes the dump `<fullname>-premigration-<UTC time>` to the PVC
+   `<fullname>-backup`, created with this release's Helm ownership metadata
+   so that the upgrade adopts it as the backup volume. Wait for the Job to
+   complete and check its log. It is a safety copy: the migration itself
+   keeps the data in place, and the registries keep writing after the dump
+   unless they are scaled to 0 first.
+2. Before the upgrade, delete the Bitnami StatefulSet (its selector cannot
+   change, so Helm cannot update it) and wait for its pod to be gone. The PVC
+   stays:
+   `kubectl -n <ns> delete statefulset <fullname> --wait` and
+   `kubectl -n <ns> wait --for=delete pod/<fullname>-0 --timeout=120s`.
+   The upgrade creates the new StatefulSet and removes the headless Service
+   `<fullname>-hl` and the ServiceAccount.
+3. Run the upgrade. Bitnami's image was Debian 12 (glibc 2.36): on its first
+   start the pod's `prepare` init container reindexes every database, which
+   takes a few seconds for the registries' databases. Its log may start with
+   crash recovery (`database system was not properly shut down`): Bitnami's
+   pod was stopped without a clean shutdown, and PostgreSQL replays its
+   write-ahead log, as after any crash; nothing committed is lost.
+
+4. Bitnami created the `postgresql.auth.username` role with `CREATEDB`;
+   the registries do not need it. Take it away (the chart's own new roles
+   never get it), as `postgres` in the database pod:
+   `ALTER ROLE <username> NOCREATEDB;` The same holds for any other registry
+   role created with it (`SELECT rolname FROM pg_roles WHERE rolcreatedb`).
+
+Going back to the Bitnami chart (a rollback) needs step 2 again. Its server
+(glibc 2.36) then runs on indexes built for 2.41, the mismatch the reindex
+exists to avoid: every database needs `REINDEX DATABASE` and
+`ALTER DATABASE … REFRESH COLLATION VERSION` again. Bitnami's server only
+warns about it. Without a shell in the pod, restoring the premigration dump
+into the Bitnami server is the other way back.
 
 ## LDAP cache (memcached)
 
@@ -205,7 +405,7 @@ Two modes, `externalEgress.restricted`:
 
 The chart has no addresses: it is public. Each deployment sets the `cidrs` of
 its destinations (and any internal hosts) in its own values, kept with the
-deployment's other values (e.g. a `values-egress.yaml` passed with `-f`). They
+deployment's other values (e.g. a `values-<env>-egress.yaml` passed with `-f`). They
 are needed only restricted, where the render fails while a destination a pod
 lists has none, and by `scripts/check-egress.py`.
 
@@ -220,10 +420,20 @@ the same pods as the pod's own policy, never pods that have none (such as the
 |---|---|---|---|
 | `eea-front-main` | 443 | rod, bdr | Zope: ROD (obligations, countries), `webq_url`, "sync collection" |
 | `eea-front-services` | 443 | webq2test, bdr-test | Apache on bdr-test and bdr-dev: the test webforms; Zope on bdr-test: its own hostname |
-| `eea-uns-http` | 80 | uns | Zope: UNS notifications (http) |
-| `eea-front-bdr` | 443 | convertersbdr, webformsbdr | Zope: QA, remote conversions; Apache: the webforms |
+| `converters` | 443 | convertersbdr (a deployment sets its own: the ZODB names them) | Zope: QA, remote conversions, QA result files |
+| `eea-webforms-bdr` | 443 | webformsbdr | Apache: the webforms (production) |
 | `webforms-http` | 80 | an internal host, set by the deployment | Apache: the webforms (http) |
 | `eionet-ldap` | 636 | ldap2 | LDAP: the replication (`ldap.syncURL`) |
+| `ec-europa` | 443 | ecas, webgate, ods-licensing, fgas-licensing (and their `acc.` hosts), all `.ec.europa.eu` | Zope: EU Login. The registries call the licensing services, but their own charts still allow HTTPS to anywhere. Pin the Commission's address block, not single addresses: they move between its sites |
+
+Overriding: a deployment replaces a destination's `hosts` and `cidrs` in its own
+values (maps merge, lists replace), e.g. `converters` with the converters its
+ZODB uses, or adds its own destination and lists it in
+`externalEgress.pods.<pod>.destinations` (a list: give it whole). Apache can
+have several webforms (`apache.defaultWebformsUrl`, `apache.webforms[]`): the
+render fails while one of their URLs uses a port none of Apache's destinations
+has (it would be blocked) or, with `restricted`, a host none of them lists;
+add the host to `webforms-http` (or another destination) then.
 
 Several EEA sites share one front proxy address, so
 allowing it reaches every site behind it: restricted is narrower than
@@ -237,12 +447,9 @@ keep HTTPS / LDAPS to anywhere. That matters only restricted: open, their
 `-outside` policies allow the same ports to anywhere.
 
 Not in it, on purpose: Sentry (served by this cluster's own ingress, see the
-next section), the in-cluster services, EU Login
-(`ecas.ec.europa.eu`, `webgate.ec.europa.eu`: the European Commission's
-addresses; Zope keeps HTTPS to anywhere in `instance.networkPolicy.egress.ipBlockRules`
-until there is an egress proxy), ClamAV's signature updates (Cloudflare: the
+next section), the in-cluster services, ClamAV's signature updates (Cloudflare: the
 clamav subchart keeps HTTPS to anywhere), Postfix's relay (the postfix chart
-allows port 25 to anywhere itself) and the registries (out of scope: their
+allows the relay port to anywhere itself, `postfix.networkPolicy.relayEgressCidr`) and the registries (out of scope: their
 charts allow HTTPS to anywhere).
 
 The list was derived from configuration on 2026-12-11, not measured: the values
@@ -270,14 +477,21 @@ resolved to. Two things make it go stale:
   ```
 
   It renders this deployment's `-outside` policies with the same values files
-  you deploy with, resolves every host inside a running Zope pod (`kubectl exec
-  ... getent`, the cluster's DNS), and reports `MOVED` (a host resolves outside
-  its destination's cidrs), `UNUSED` (a cidr no host resolves to), `NO DNS`,
-  and `NO CIDRS` / `NO HOSTS` (the values file with the addresses missing?).
-  Exit 0: all match; 1: update `externalEgress.destinations`; 2: the check
-  failed. `--pod` picks the pod, `--local` resolves on your machine instead
-  (EEA network only; internal names may resolve only in the cluster). `scripts/` is
-  not packaged with the chart.
+  you deploy with, resolves every host with the cluster's DNS in a temporary
+  pod it creates in the namespace and removes on exit (busybox by default,
+  `--image`; not root, no service account token, read-only, all capabilities
+  dropped, it stops by itself after 10 minutes), and reports `MOVED` (a host
+  resolves outside its destination's cidrs), `UNUSED` (a cidr no host resolves
+  to), `NO DNS`, and `NO CIDRS` / `NO HOSTS` (the values file with the
+  addresses missing?). Exit 0: all match; 1: update
+  `externalEgress.destinations`; 2: the check failed. Hosts outside the
+  destinations (the script's `EXTRA_HOSTS` list, public names only, and any
+  `--host`, repeatable, for internal ones) are resolved too and reported with
+  the destination that covers them, or with a values snippet to add one;
+  they do not change the exit status. `--zope` resolves in a running Zope pod
+  instead (`kubectl exec`), `--pod` in another pod, `--local` on your machine
+  (EEA network only; internal names may resolve only in the cluster).
+  `scripts/` is not packaged with the chart.
 - **Zope gets a new outside dependency**: a new QA, FME or REST application in
   the ZMI, a new ReportekEngine URL, a new environment variable with a URL.
   Whoever adds it adds its host to a destination (a new one if its address is
@@ -299,8 +513,69 @@ are the controllers' **container** ports: `kube-system` (RKE2 ingress-nginx) 80,
 443; `traefik-system` (Traefik) 8000, 8443, its `web` and `websecure`
 entrypoints, not 80/443. Set it to `[]` to disallow.
 
+Each entry is a NetworkPolicy peer: add a `podSelector` to allow only the
+controller pods instead of their whole namespace, where their labels are known
+on the cluster (RKE2's ingress-nginx: `app.kubernetes.io/name:
+rke2-ingress-nginx`). A selector that matches no pod blocks these calls.
+
 Other pods that call such sites get the same rules with
 `externalEgress.pods.<pod>.ingressControllers: true`: on by default for Apache (it proxies the webforms, webq2test on the production cluster).
+
+### DNS (`global.clusterDnsPodSelector`)
+
+Every pod with an egress policy may resolve names: by default it reaches any pod
+of the `kube-system` namespace on port 53 (UDP and TCP). `global.clusterDnsPodSelector`
+narrows that to the DNS pods, with a label selector:
+
+```yaml
+global:
+  clusterDnsPodSelector:
+    matchExpressions:
+      - key: k8s-app
+        operator: In
+        values: [kube-dns, coredns]
+```
+
+The labels differ between distributions, and a selector that matches no pod
+breaks name resolution for the whole release: set it only where it was checked
+on the cluster (an egress policy with the selector, and the same policy with a
+label no pod has as the control). Empty (`{}`, the default): any pod of
+`kube-system`. Helm passes `global` to the subcharts: rn-apache (>= 0.4.1),
+rn-bdr-ldap (>= 0.1.8) and rn-clamav (>= 1.0.4) apply it too; postfix keeps any pod of `kube-system`, and the registries
+select the `k8s-app` label themselves.
+
+### Response headers and Content-Security-Policy (`ingress`)
+
+The ingress (nginx, or the Gateway API HTTPRoutes) sets the site's security
+headers on every response:
+
+*   **`ingress.responseHeaders`:** the headers added (`name`, `value`), the
+    Content-Security-Policy among them. A deployment that sets the list
+    replaces it whole. The Content-Security-Policy is added (nginx
+    `add_header … always`, Gateway API `add`), next to any policy of the
+    backend (browsers enforce each); the others are set.
+*   **`ingress.removeResponseHeaders`:** the headers removed before the
+    response reaches the client, because they tell what runs behind the site.
+    Default `X-Powered-By`, `X-Url`, `X-Backend`, `Via`; `[]` removes none.
+*   **`ingress.cspReportUri`:** where browsers send the policy's violation
+    reports, a Sentry project's security endpoint
+    (`https://<sentry>/api/<project>/security/?sentry_key=<public key>`). The
+    chart adds `report-uri` and `report-to csp-endpoint` to the policy and a
+    `Reporting-Endpoints` header. Keep it in the secrets file, with a client
+    key of its own: reports can be numerous, and a key shared with the
+    application would use up its rate limit. Empty (the default): no reports,
+    unless `cspReportSentryDSN`.
+*   **`ingress.cspReportSentryDSN`:** `true`, with `cspReportUri` empty, sends
+    the reports to Zope's Sentry project, the endpoint derived from
+    `instance.env.sentryDSN`. The render fails if that DSN is missing or not a
+    Sentry DSN, and it cannot be used with `instance.existingSecret` (the DSN is
+    not in the values then).
+
+Apache sets no security headers of its own (`apache.securityHeaders: false`,
+rn-apache >= 0.4.2): the ingress's policy is the site's only one. With both,
+browsers would enforce both, and Apache's `Header set` would also replace the
+policy Zope sends for files it serves sandboxed (uploaded HTML and XML).
+`apache.sentryReportUri` is not used while Apache's headers are off.
 
 ### Valkey password (`valkey.auth`)
 
@@ -318,19 +593,25 @@ Valkey: it reads only `REDIS_HOST`/`REDIS_PORT` and has no password setting.
 
 ## Values files and secrets
 
-Each environment is deployed with two values files, on top of this chart's
+Each environment is deployed with three values files, on top of this chart's
 `values.yaml` (which Helm loads by itself):
 
+- `values-<env>-egress.yaml`: the addresses (`cidrs`, and any internal hosts)
+  of the `externalEgress` destinations, for that environment's cluster. Private:
+  the chart is public and has none. Required while `externalEgress.restricted`
+  is true (the render fails without the addresses), and read by
+  `scripts/check-egress.py`. First, so that the environment's own values can
+  still override a destination.
 - `values-<env>.yaml`: the environment's settings (hostnames, resources,
   RabbitMQ namespace, the `synccronjobs` list, ...). No credentials.
 - `values-<env>-secrets.yaml`: the credentials only, kept out of version control
   and readable only by its owner (`chmod 600`).
 
-Both are required, the secrets file last so that its values win:
+In this order, the secrets file last so that its values win:
 
 ```sh
 helm upgrade --install <release> ./bdr-py3 -n <namespace> \
-  -f values-<env>.yaml -f values-<env>-secrets.yaml
+  -f values-<env>-egress.yaml -f values-<env>.yaml -f values-<env>-secrets.yaml
 ```
 
 The secrets file holds the values below (each can instead come from an existing
@@ -367,6 +648,9 @@ registries:                     # with createSecret: true (the default)
 cron:
   syncTokens:                   # by tokenSecretKey, or cron.tokenSecretName
     sync-fgases: "..."
+ingress:
+  cspReportUri: "..."           # optional: the CSP reports' Sentry endpoint, with
+                                # a client key of its own (see "Response headers")
 ```
 
 Deployed without the secrets file, rendering fails on the required values
@@ -401,9 +685,39 @@ provide `SECRET_KEY`. Changing a key logs users out of that app. The apps read
 it at start, so a changed key takes effect when their pods restart.
 
 PostgreSQL supports `postgresql.auth.existingSecret` with the configured
-`postgres-password`, `password`, and `replication-password` keys. Admin ingress
+`postgres-password` and `password` keys. Admin ingress
 auth similarly accepts `apache.adminAuth.existingSecret` with `auth` (nginx)
 and `users` (Traefik) keys, or a deploy-time `htpasswd` value.
+
+### Admin paths from the VPN only
+
+`ingress.adminPaths` (`/registry/admin`, `/notifications/admin`) are their own
+Ingress, with basic auth. `ingress.adminSourceRanges` (CIDRs: a list, or a
+comma-separated string) also restricts them to those sources, checked first:
+nginx's `whitelist-source-range` answers 403 to any other source, Traefik's
+`ipAllowList` (gatewayAPI mode) likewise. The chart holds no addresses: set the
+VPN's ranges in the environment's values. Rendering fails on an entry that is
+not a CIDR, whose prefix is shorter than /8 (IPv4) or /32 (IPv6), or an IPv6
+one in `::/16` (`::ffff:0:0/96`, the IPv4-mapped addresses, is `0.0.0.0/0`
+to the controller).
+
+- Do not copy the CIDR list of other EEA charts unchanged: it usually holds
+  the cluster's node and load-balancer network (public traffic can arrive
+  from it) and sometimes the pod network, which turn the list into one that
+  lets everyone in.
+- Check after deploying, from a connection that is **not** on the VPN: an
+  admin path must answer 403 (the source range), not 401 (basic auth). A 401
+  means the controller does not see the client's address, and the list does
+  nothing.
+- Any path under `/registry/` or `/notifications/` (the admin paths' parents)
+  that was encoded twice, such as `/registry/%2561dmin/`, gets a 404. Apache
+  proxies those paths without re-encoding them (`[NE]`), so the registry
+  would decode it once more into an admin path that never met the admin
+  route's checks. With nginx, the main Ingress refuses a path that still
+  holds a `%` after nginx's decoding; in gatewayAPI mode the Traefik
+  Middleware `<fullname>-admin-decode-guard` on the main route replaces a
+  path holding `%25` with one Apache answers 404 from its static directory.
+  A literal `%` (`%25`) in such a path is refused as well.
 
 ## Sync CronJob credentials and deadlines
 

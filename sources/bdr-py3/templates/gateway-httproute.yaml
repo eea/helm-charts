@@ -1,5 +1,6 @@
 {{- if and .Values.ingress.enabled (eq .Values.ingress.type "gatewayAPI") .Values.ingress.paths }}
 {{- $fullName := include "appl.fullname" . }}
+{{- $guard := and .Values.ingress.adminPaths (fromJsonArray (include "appl.adminPathParents" .)) }}
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -31,12 +32,21 @@ spec:
       timeouts:
         backendRequest: {{ printf "%ss" . | quote }}
       {{- end }}
-      {{- if or $.Values.ingress.responseHeaders $.Values.ingress.rateLimit.enabled $.Values.ingress.proxyBodySize }}
+      {{- if or $.Values.ingress.responseHeaders $.Values.ingress.removeResponseHeaders $.Values.ingress.rateLimit.enabled $.Values.ingress.proxyBodySize $guard }}
       filters:
-        {{- if $.Values.ingress.responseHeaders }}
+        {{- if $guard }}
+        # a twice-encoded path under /registry or /notifications never reaches
+        # the registries (traefik-middleware.yaml)
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: {{ $fullName }}-admin-decode-guard
+        {{- end }}
+        {{- if or $.Values.ingress.responseHeaders $.Values.ingress.removeResponseHeaders }}
         {{- $setHeaders := list }}
         {{- $addHeaders := list }}
-        {{- range $.Values.ingress.responseHeaders }}
+        {{- range (fromJsonArray (include "appl.responseHeaders" $)) }}
         {{- if eq (lower .name) "content-security-policy" }}
         {{- $addHeaders = append $addHeaders . }}
         {{- else }}
@@ -59,6 +69,11 @@ spec:
               - name: {{ .name }}
                 value: {{ .value | quote }}
               {{- end }}
+            {{- end }}
+            {{- with $.Values.ingress.removeResponseHeaders }}
+            # not sent to clients: they tell what runs behind the site
+            remove:
+              {{- toYaml . | nindent 14 }}
             {{- end }}
         {{- end }}
         {{- if $.Values.ingress.rateLimit.enabled }}

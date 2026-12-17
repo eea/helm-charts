@@ -14,6 +14,15 @@ global:
     - 10.42.0.0/16    # pods
     - 10.43.0.0/16    # services
     - 169.254.0.0/16  # link-local / metadata
+  # Narrows this chart's DNS egress rules from any pod of kube-system to the
+  # DNS pods. Empty: any pod of kube-system. The labels differ between
+  # distributions and a selector that matches nothing breaks name resolution:
+  # set it only where it was checked on the cluster (on rn2dev, checked
+  # 2026-12-16: {matchExpressions: [{key: k8s-app, operator: In, values:
+  # [kube-dns, coredns]}]}). Helm passes it to the subcharts too: rn-apache
+  # (>= 0.4.1), rn-bdr-ldap (>= 0.1.8) and rn-clamav (>= 1.0.4) apply it;
+  # postfix keeps any pod of kube-system, the registries always use k8s-app.
+  clusterDnsPodSelector: {}
 
 # Egress outside the cluster, by destination (templates/external-egress-netsecpol.yaml).
 # NetworkPolicies match addresses and ports, never host names: each destination
@@ -41,12 +50,8 @@ global:
 #   RabbitMQ): pod and namespace selectors in each pod's own NetworkPolicy.
 # - ClamAV's signature updates (database.clamav.net, Cloudflare: addresses
 #   rotate): the clamav subchart keeps HTTPS to anywhere outside the cluster.
-# - EU Login (ecas.ec.europa.eu, webgate.ec.europa.eu: the European
-#   Commission's addresses): Zope keeps HTTPS to anywhere outside the cluster
-#   for it, instance.networkPolicy.egress.ipBlockRules (decided 2026-12-11,
-#   until there is an egress proxy).
-# - Postfix's relay (postfix.mtpRelay, port 25): the postfix chart allows port
-#   25 to anywhere itself.
+# - Postfix's relay (postfix.mtpRelay, port 25): the postfix chart allows the
+#   relay port to anywhere itself (postfix.networkPolicy.relayEgressCidr).
 # - The registries (bdr-registry, notifications, european-registry): out of
 #   scope; their own charts allow HTTPS to anywhere.
 externalEgress:
@@ -70,7 +75,6 @@ externalEgress:
       # Apache). Other deployments: the "sync collection" of ReportekEngine.
     eea-front-services:
       hosts:
-        - uns.eionet.europa.eu
         - webq2test.eionet.europa.eu
         - bdr-test.eionet.europa.eu
       ports: [443]
@@ -78,22 +82,22 @@ externalEgress:
       # Another EEA front proxy. The test webforms (apache.defaultWebformsUrl on
       # bdr-test and bdr-dev). bdr-test itself: its Zope's webq_url and "sync
       # collection".
-    eea-uns-http:
-      hosts:
-        - uns.eionet.europa.eu
-      ports: [80]
-      cidrs: []
-      # UNS notifications, over http (ReportekEngine UNS_server, when
-      # UNS_NOTIFICATIONS is on); same front proxy as eea-front-services
-    eea-front-bdr:
+    converters:
       hosts:
         - convertersbdr.eionet.europa.eu
+      ports: [443]
+      cidrs: []
+      # The converters Zope calls: QA (XQuery, REST and RabbitMQ QA applications
+      # in /Applications/Common), remote conversions (/Converters api_url) and
+      # the QA result files. Set in the ZODB, not here: a deployment whose ZODB
+      # uses other converters replaces hosts (and cidrs) in its own values.
+    eea-webforms-bdr:
+      hosts:
         - webformsbdr.eionet.europa.eu
       ports: [443]
       cidrs: []
-      # The BDR front proxy. Converters: QA (XQuery, REST and RabbitMQ QA
-      # applications in /Applications/Common), remote conversions (/Converters
-      # api_url) and the QA result files. The webforms: apache.defaultWebformsUrl.
+      # The webforms Apache serves (apache.defaultWebformsUrl, production);
+      # the same front proxy as convertersbdr
     webforms-http:
       # An internal host: the deployments set it (hosts) with its address
       hosts: []
@@ -106,6 +110,21 @@ externalEgress:
       ports: [636]
       cidrs: []
       # The upstream LDAP the BDR LDAP replicates from (ldap.syncURL)
+    ec-europa:
+      hosts:
+        - ecas.ec.europa.eu
+        - webgate.ec.europa.eu
+        - ods-licensing.ec.europa.eu
+        - fgas-licensing.ec.europa.eu
+        - acc.ods-licensing.ec.europa.eu
+        - acc.fgas-licensing.ec.europa.eu
+      ports: [443]
+      cidrs: []
+      # The European Commission. EU Login (ECAS: login and ticket validation,
+      # acl_users) for Zope; the ODS and F-gas licensing services for the
+      # registries (whose own charts still allow HTTPS to anywhere). Their
+      # addresses move between the Commission's sites: pin its address block
+      # rather than single addresses.
   # Which pods reach which destinations. podSelector is added to
   # app.kubernetes.io/instance: <release> and must select the same pods as the
   # pod's own NetworkPolicy (not the helm test pods, which have none);
@@ -120,7 +139,7 @@ externalEgress:
       podSelector:
         matchLabels:
           app.kubernetes.io/component: zope
-      destinations: [eea-front-main, eea-uns-http, eea-front-bdr]
+      destinations: [eea-front-main, converters, ec-europa]
     apache:
       ownPolicy: apache.networkPolicy.enabled
       # also to the ingress controllers (instance.networkPolicy.egress.ingressControllers):
@@ -131,7 +150,7 @@ externalEgress:
         matchLabels:
           app.kubernetes.io/name: apache
           app.kubernetes.io/component: apache
-      destinations: [webforms-http, eea-front-bdr]
+      destinations: [webforms-http, eea-webforms-bdr]
     ldap:
       ownPolicy: ldap.networkPolicy.enabled
       podSelector:
@@ -145,6 +164,11 @@ timezone: Europe/Copenhagen
 instance:
   existingSecret: ""
   replicaCount: 2
+  # Size limit of each Zope pod's own /tmp (an emptyDir on the node; the cron
+  # jobs that mount /tmp get the same). Zope and waitress spool request bodies
+  # and uploads there, a body up to ingress.proxyBodySize possibly twice.
+  # Past the limit the kubelet evicts the pod. "" for no limit.
+  tmpSizeLimit: 4Gi
   port: 8080
   resources:
     requests:
@@ -215,17 +239,15 @@ instance:
             matchLabels:
               kubernetes.io/metadata.name: traefik-system   # Traefik
           ports: [8000, 8443]
-      # Outside the cluster: externalEgress (pods.zope) names the destinations.
-      # Extra ipBlock rules here; global.clusterCidrs is added to each rule's
-      # except list.
+      # Outside the cluster: externalEgress (pods.zope) names the destinations,
+      # EU Login included (ec-europa). Extra ipBlock rules here, for what is
+      # not there yet; global.clusterCidrs is added to each rule's except list.
       ipBlockRules:
-        # EU Login (eCas: ecas.ec.europa.eu, webgate.ec.europa.eu), the
-        # European Commission's addresses: HTTPS to anywhere outside the
-        # cluster until there is an egress proxy
-        - cidr: 0.0.0.0/0
-          ports:
-            - protocol: TCP
-              port: 443
+        []
+        # - cidr: 192.0.2.0/24  # Example: another network
+        #   ports:
+        #     - protocol: TCP
+        #       port: 443     # HTTPS
       # Raw egress rules; global.clusterCidrs is added to the except list of their
       # ipBlock peers too
       rawRules:
@@ -397,6 +419,9 @@ zeoserver:
 
 local-converters:
   enabled: true
+  # /tmp (an emptyDir), where the converters unpack and convert the files; past
+  # the limit the kubelet evicts the pod
+  tmpSizeLimit: 4Gi
   # The converters (5000): the Zope instances
   networkPolicy:
     allowedComponents:
@@ -415,6 +440,9 @@ local-converters:
 
 clamav:
   enabled: true
+  # /tmp (an emptyDir), where clamd writes each stream it scans (up to
+  # streamMaxLength, 2 GiB, per thread); past the limit the kubelet evicts the pod
+  tmpSizeLimit: 8Gi
   # clamd (3310): the Zope instances; out: DNS and public HTTPS (freshclam)
   networkPolicy:
     allowedComponents:
@@ -462,8 +490,8 @@ podAnnotations: {}
 # filesystem: what Zope writes goes to emptyDirs on /opt/zope/etc (filled by
 # the zope-etc init container) and /opt/zope/var, /tmp and the data volumes
 # (see appl.zopeEtcInitContainer in _helpers.tpl). No fsGroup: the kubelet
-# would change the group of every file on the tmpdir and zipcache
-# volumes on the first rollout; the blob cache emptyDir
+# would change the group of every file on the zipcache volume on the
+# first rollout; the blob cache emptyDir
 # (instance.env.blobStorageCacheVolumeEnabled) is mounted as is, and an
 # emptyDir is writable by every user.
 podSecurityContext:
@@ -517,17 +545,24 @@ cron:
   sharedCronJobTolerations: []
   # One NetworkPolicy per kind of cron job, none accepting connections:
   # zeopack (component cron-zeopack) out to ZEO, the sync jobs (cron-sync) out
-  # to syncTargets.
+  # to syncTargets. The sync jobs' policy is rendered whenever synccronjobs
+  # lists a job, enabled or not: a job enabled later, or one run by hand from
+  # its template, never runs without it.
   networkPolicy:
     enabled: true
     # The in-release services the sync jobs' syncURLs point at: component
-    # (app.kubernetes.io/component, same release) and container ports
+    # (app.kubernetes.io/component, same release), optionally name
+    # (app.kubernetes.io/name), and container ports
     syncTargets:
-      # european-registry(-sync):5000/sync/..., /match/run
+      # european-registry-sync:5000 (/sync/..., /match/run, the sync-* jobs).
+      # european-registry has the same component: name tells them apart
       - component: european-cache-registry
+        name: european-registry-sync
         ports: [5000]
-      # bdr-registry-notifications:12301/fetch/
+      # bdr-registry-notifications:12301 (/fetch/, the notifications-fetch
+      # job); not the -async pods, which share the component
       - component: bdr-registry-notifications
+        name: bdr-registry-notifications
         ports: [12301]
     # Extra egress rules for the sync jobs (raw NetworkPolicy egress rules,
     # global.clusterCidrs added to their ipBlock excepts)
@@ -550,7 +585,21 @@ ingress:
       backendServiceName: bdr-py3-apache
       backendPort: 80
 
-  # Rendered as a separate nginx Ingress protected with basic auth.
+  # Only these source CIDRs reach adminPaths (a list, or a comma-separated
+  # string), checked before the basic auth: nginx whitelist-source-range (403
+  # for any other source), Traefik ipAllowList in gatewayAPI mode. Empty:
+  # basic auth only. Not the cluster's own node, load-balancer or pod
+  # networks: public traffic can arrive from those, and the list would then
+  # let everyone in. Check from outside the VPN after a change: an admin path
+  # must answer 403, not 401 (a 401 means the controller does not see the
+  # client's address and the list does nothing).
+  adminSourceRanges: []
+
+  # Rendered as a separate nginx Ingress protected with basic auth (and
+  # adminSourceRanges). The main Ingress refuses (404) a path under one of
+  # these paths' parents (/registry, /notifications) that is still
+  # percent-encoded after nginx's decoding: Apache's proxy would decode it
+  # again into an admin path, past the admin Ingress's checks.
   adminPaths:
     - path: /registry/admin
       pathType: Prefix
@@ -588,8 +637,34 @@ ingress:
     # it the filter itself could be abused; the CSP below is the control
     - name: X-XSS-Protection
       value: "0"
+    # The site's only policy (apache.securityHeaders is off): what browsers
+    # enforced while Apache sent a policy of its own too (2026-12-16), the
+    # sources both allowed. ingress.cspReportUri sends the violation reports.
     - name: Content-Security-Policy
-      value: "default-src 'self' blob: data: https://*.eea.europa.eu https://*.eionet.europa.eu; connect-src 'self' https://*.openstreetmap.org https://*.eea.europa.eu https://*.eionet.europa.eu http://*.eea.europa.eu; font-src 'self' data: https://cdnjs.cloudflare.com/ https://fonts.gstatic.com/ https://*.eea.europa.eu https://*.eionet.europa.eu; frame-src 'self'  https://ec.europa.eu/  https://*.eea.europa.eu https://*.eionet.europa.eu http://*.eea.europa.eu; img-src http: https: blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data: https://matomo.eea.europa.eu https://openlayers.org/ https://www.google.com/jsapi https://www.google.com/uds/ https://www.gstatic.com/ https://spreadsheets.google.com/ https://docs.google.com/ https://*.eea.europa.eu https://*.eionet.europa.eu http://*.eea.europa.eu https://cdnjs.cloudflare.com https://code.jquery.com; style-src 'self' 'unsafe-inline' https://openlayers.org/ https://www.google.com/uds/ https://ajax.googleapis.com/ https://www.gstatic.com/ https://*.eionet.europa.eu https://*.eea.europa.eu https://cdnjs.cloudflare.com https://code.jquery.com"
+      value: "default-src 'self' blob: data: https://*.eionet.europa.eu; connect-src 'self' https://*.eionet.europa.eu https://matomo.eea.europa.eu; font-src 'self' data: https://cdnjs.cloudflare.com/ https://fonts.gstatic.com/ https://*.eea.europa.eu; frame-src 'self' https://ec.europa.eu/ https://*.eea.europa.eu https://*.eionet.europa.eu http://*.eea.europa.eu; img-src http: https: blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data: https://matomo.eea.europa.eu https://*.eionet.europa.eu https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://*.eionet.europa.eu"
+
+  # Where browsers send the Content-Security-Policy's violation reports (a
+  # Sentry project's security endpoint,
+  # https://<sentry>/api/<project>/security/?sentry_key=<public key>): added
+  # to the policy of responseHeaders as report-uri and report-to, with a
+  # Reporting-Endpoints header. Empty: no reports, unless cspReportSentryDSN.
+  cspReportUri: ""
+  # true (with cspReportUri empty): the reports go to Zope's Sentry project,
+  # the endpoint derived from instance.env.sentryDSN (not with
+  # instance.existingSecret: the DSN is not in the values then).
+  cspReportSentryDSN: false
+
+  # Response headers removed before they reach clients (nginx
+  # more_clear_headers, Gateway API responseHeaderModifier.remove): they tell
+  # what runs behind the site (X-Powered-By: Zope and Python; X-Url: Zope's
+  # virtual-host path; X-Backend: the backend; Via: the proxies, with pod
+  # names and versions). Lists replace: a deployment gives the whole list, []
+  # removes none.
+  removeResponseHeaders:
+    - X-Powered-By
+    - X-Url
+    - X-Backend
+    - Via
 
   nginx:
     className: "nginx"
@@ -732,60 +807,109 @@ valkey:
       memory: 256Mi
 
 postgresql:
+  # PostgreSQL for the registries (templates/postgresql-*), official image
   fullnameOverride: "bdr-py3-postgres"
   image:
-    repository: bitnamilegacy/postgresql
+    repository: postgres
+    # Debian 13 (trixie). The text indexes depend on the image's glibc
+    # collation: when its version changes, the pod's init container reindexes
+    # the databases before the server starts (see the README)
+    tag: "16.16"
+    pullPolicy: IfNotPresent
+  # Users, passwords and database only initialise an empty data directory;
+  # afterwards change them in the database itself (ALTER ROLE)
   auth:
+    # Secret with the two keys below; empty: the chart creates <fullname>
+    # from these values (or keeps the passwords it stored before)
     existingSecret: ""
     secretKeys:
       adminPasswordKey: postgres-password
       userPasswordKey: password
-      replicationPasswordKey: replication-password # betterleaks:allow -- Secret data key name, not a credential
-    password: ""
-    enablePostgresUser: true
     postgresPassword: ""
-    database: ""
     username: ""
-  primary:
-    # Only the registries use the database (Bitnami's default lets in any
-    # source). Its own pods and pods labelled bdr-py3-postgres-client=true
-    # are still let in by the chart. Out: DNS only (the chart's rule, any
-    # destination on 53) and its read replicas (none here).
-    networkPolicy:
-      allowExternal: false
-      allowExternalEgress: false
-      extraIngress:
-        - from:
-            - podSelector:
-                matchLabels:
-                  app.kubernetes.io/instance: "{{ .Release.Name }}"
-                matchExpressions:
-                  - key: app.kubernetes.io/component
-                    operator: In
-                    values:
-                      - bdr-registry
-                      - bdr-registry-notifications
-                      - european-cache-registry
-          ports:
-            - protocol: TCP
-              port: 5432
+    password: ""
+    database: ""
+  # Extra postgresql.conf lines
+  config: ""
+  # In: 5432 from these app.kubernetes.io/component values of this release.
+  # Out: nothing
+  networkPolicy:
+    allowedComponents:
+      - bdr-registry
+      - bdr-registry-notifications
+      - european-cache-registry
+  # The StatefulSet's PVC data-<fullname>-0 (its "data" directory is PGDATA).
+  # Neither can change once the StatefulSet exists (resize the PVC itself)
+  persistence:
+    storageClass: ""
+    size: 8Gi
+  # Scheduled dump of the whole server (all databases and roles) to the PVC
+  # <fullname>-backup, as the directory <fullname>-<UTC time> (the roles, and
+  # a pg_dump archive per database). After each complete dump the oldest are
+  # deleted, down to "keep", except the largest, which is
+  # always kept (a failed run deletes nothing; the volume needs room for
+  # keep + 2 dumps). The job runs with the database's
+  # security settings below; one can also be started by hand:
+  # kubectl create job --from=cronjob/<fullname>-backup <fullname>-backup-now
+  backup:
+    enabled: true
+    schedule: "30 1 * * *"
+    keep: 7
+    activeDeadlineSeconds: 3600
     persistence:
-      size: 8Gi
+      storageClass: ""
+      size: 5Gi
     resources:
       requests:
-        memory: 1Gi
-        cpu: 1
+        cpu: 50m
+        memory: 64Mi
       limits:
-        memory: 2Gi
+        memory: 256Mi
+  # Restore a dump of the backup volume (its name, e.g.
+  # bdr-py3-postgres-20270101T013000Z, or an older .sql.gz file): the next
+  # upgrade runs a Job that dumps the current state first
+  # (<fullname>-prerestore-<time>, never deleted), closes the connections to
+  # the databases and loads the dump. A dump is restored once per id (a marker in the backup volume);
+  # remove the value afterwards. Change "id" (any word, e.g. a date) to
+  # restore the same dump again. Needs backup.enabled.
+  restore:
+    file: ""
+    id: ""
+  # The data directory must belong to the user the server runs as
+  podSecurityContext:
+    fsGroup: 1001
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsUser: 1001
+    runAsGroup: 1001
+    runAsNonRoot: true
+    allowPrivilegeEscalation: false
+    privileged: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: ["ALL"]
+  resources:
+    requests:
+      memory: 1Gi
+      cpu: 1
+    limits:
+      memory: 2Gi
 
 postfix:
   enabled: true
   fullnameOverride: ""
-  # Postfix starts as root and drops to its own users, so it keeps its
-  # capabilities. The chart mounts no service account token (3.3.1+). Its own
-  # NetworkPolicy admits the whole namespace on 25 (and, in dryrun with the
-  # mailtrap UI on, port 80 from any source); it restricts egress only with
-  # mtpPort. In dryrun templates/postfix-netsecpol.yaml adds egress to DNS only.
+  # Postfix starts as root and drops to its own users. The chart (3.5.0) drops
+  # every capability but the seven postfix needs (NET_BIND_SERVICE, SETUID,
+  # SETGID, SYS_CHROOT, CHOWN, FOWNER, DAC_OVERRIDE) and mounts no service
+  # account token. Its NetworkPolicy (networkPolicy.enabled) admits the whole
+  # namespace on 25 (and, in dryrun with the mailtrap UI on, port 80 from any
+  # source); egress: DNS, and the relay port (mtpPort, else 25) to
+  # networkPolicy.relayEgressCidr (default anywhere but 169.254.169.254), or in
+  # dryrun DNS only. mtpPass and mailtrap.mtPasswd go into the chart's Secret
+  # <fullname>-secret (the container gets them by secretKeyRef), or name a
+  # Secret of your own: mtpPassExistingSecret / mailtrap.existingSecret.
   # The mailtrap UI has its own service, <fullname>-mailtrap (3.3.0+).
   podSecurityContext:
     seccompProfile:
@@ -1072,6 +1196,12 @@ apache:
   zopeBackend: "bdr-py3-instance"
   timeout: 30
   proxyTimeout: 30
+  # Apache's own security headers (rn-apache >= 0.4.2): off, the ingress sets
+  # them (ingress.responseHeaders); with both, browsers would enforce Apache's
+  # Content-Security-Policy too
+  securityHeaders: false
+  # The report-uri of Apache's policy: not used while securityHeaders is off
+  # (ingress.cspReportUri sends the reports)
   sentryReportUri: ""
   volumes:
     - name: bdr-py3-bdr-registry-notifications-static
@@ -1087,6 +1217,8 @@ apache:
       name: bdr-py3-bdr-registry-static
   # In: port 80 from the ingress controllers and the Traefik gateway, by
   # namespace (kube-system: RKE2's ingress-nginx; traefik-system: Gateway API).
+  # ingressFrom entries are NetworkPolicy peers: where the controllers' pod
+  # labels were checked, a deployment adds a podSelector to the kube-system one.
   # Out: DNS, Zope, the registries, and outside the cluster only what
   # externalEgress.pods.apache names (httpsEgress: false below).
   networkPolicy:

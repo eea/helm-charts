@@ -87,15 +87,20 @@ Secret rendered by this chart.
 {{- end }}
 
 {{/*
-Egress to the cluster DNS. Any pod of kube-system, by namespace only: the
-labels of the DNS pods differ between distributions (k8s-app: kube-dns on some,
-not on RKE2), and a pod selector that matches nothing breaks name resolution.
+Egress to the cluster DNS: the pods of kube-system, all of them unless
+global.clusterDnsPodSelector narrows them (the labels of the DNS pods differ
+between distributions, and a selector that matches nothing breaks name
+resolution: set it only where it was checked on the cluster).
 */}}
 {{- define "appl.dnsEgressRule" -}}
 - to:
     - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: kube-system
+      {{- with (.Values.global).clusterDnsPodSelector }}
+      podSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
   ports:
     - protocol: UDP
       port: 53
@@ -262,3 +267,103 @@ site-packages at startup: an image without them only logs a warning per file
 - name: zope-var
   emptyDir: {}
 {{- end }}
+
+{{/*
+ingress.adminSourceRanges as a list (it may be a list, or a comma-separated
+string from a form field), each entry checked to be an IPv4 or IPv6 CIDR.
+Prints JSON: fromJsonArray (include "appl.adminSourceRanges" .)
+*/}}
+{{- define "appl.adminSourceRanges" -}}
+{{- $ranges := .Values.ingress.adminSourceRanges | default list }}
+{{- if kindIs "string" $ranges }}
+{{- $ranges = regexSplit "\\s*,\\s*" (trim $ranges) -1 | compact }}
+{{- end }}
+{{- range $ranges }}
+{{- $r := toString . }}
+{{- $v4 := regexMatch "^[0-9]{1,3}(\\.[0-9]{1,3}){3}/[0-9]{1,3}$" $r }}
+{{- if not (or $v4 (regexMatch "^[0-9A-Fa-f:]*:[0-9A-Fa-f:]*/[0-9]{1,3}$" $r)) }}
+{{- fail (printf "ingress.adminSourceRanges: %q is not a CIDR (e.g. 192.0.2.0/24)" $r) }}
+{{- end }}
+{{- /* ::ffff:0:0/96 (IPv4-mapped) is 0.0.0.0/0 to the controller's parser */}}
+{{- if and (not $v4) (regexMatch "^0{0,4}:" $r) }}
+{{- fail (printf "ingress.adminSourceRanges: %q is in ::/16 (IPv4-mapped and special addresses); give IPv4 ranges as IPv4" $r) }}
+{{- end }}
+{{- $bits := atoi (regexReplaceAll "^.*/0*([0-9])" $r "$1") }}
+{{- if $v4 }}
+{{- range splitList "." (regexReplaceAll "/.*$" $r "") }}
+{{- if gt (atoi .) 255 }}
+{{- fail (printf "ingress.adminSourceRanges: %q is not an IPv4 address" $r) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* the prefix as a number: "/00" is /0 to the controller */}}
+{{- if or (and $v4 (or (lt $bits 8) (gt $bits 32))) (and (not $v4) (or (lt $bits 32) (gt $bits 128))) }}
+{{- fail (printf "ingress.adminSourceRanges: %q: the prefix must be /8 to /32 (IPv4) or /32 to /128 (IPv6)" $r) }}
+{{- end }}
+{{- end }}
+{{- toJson $ranges }}
+{{- end }}
+
+{{/*
+appl.adminPathParents: the admin paths' parents (registry, notifications),
+regex-quoted, as JSON. appl.adminDecodeGuard: guard for the main Ingress
+(nginx), a path under one of those parents (/registry, /notifications) that still holds a "%" after nginx's
+decoding. Apache proxies those paths with [NE], so the backend decodes them
+once more: /registry/%2561dmin/ is /registry/%61dmin/ to nginx (no admin
+Ingress match) and /registry/admin/ to the registry. Refused here, such a
+path cannot reach an admin page without the admin Ingress's checks. In
+gatewayAPI mode the Traefik Middleware <fullname>-admin-decode-guard does the
+same (traefik-middleware.yaml).
+*/}}
+{{- define "appl.adminPathParents" -}}
+{{- $parents := list }}
+{{- range .Values.ingress.adminPaths }}
+{{- $p := trimSuffix "/" .path }}
+{{- $parent := regexReplaceAll "/[^/]*$" $p "" }}
+{{- if $parent }}{{- $parents = append $parents (regexQuoteMeta (trimPrefix "/" $parent)) }}{{- end }}
+{{- end }}
+{{- toJson ($parents | uniq) }}
+{{- end }}
+
+{{- define "appl.adminDecodeGuard" -}}
+{{- with fromJsonArray (include "appl.adminPathParents" .) }}
+# a second decoding (Apache [NE]) must not turn a path into an admin one
+if ($uri ~ "^/+({{ join "|" . }})/.*%") {
+  return 404;
+}
+{{- end }}
+{{- end }}
+
+{{/*
+ingress.responseHeaders, as a JSON list: with ingress.cspReportUri set, the
+Content-Security-Policy also sends its violation reports there (report-uri,
+and report-to with a Reporting-Endpoints header).
+*/}}
+{{- define "appl.responseHeaders" -}}
+{{- $uri := .Values.ingress.cspReportUri | default "" -}}
+{{- if and (not $uri) .Values.ingress.cspReportSentryDSN -}}
+{{- /* Zope's Sentry DSN, https://<key>@<host>[/<path>]/<project>, gives the
+security endpoint https://<host>[/<path>]/api/<project>/security/?sentry_key=<key> */ -}}
+{{- $dsn := ((.Values.instance).env).sentryDSN | default "" -}}
+{{- $re := "^https://([0-9a-f]+)(:[^@]*)?@([^/@\\s]+)(/.*)?/([0-9]+)/?$" -}}
+{{- if not (regexMatch $re $dsn) -}}
+{{- fail "ingress.cspReportSentryDSN: instance.env.sentryDSN is not set (instance.existingSecret?) or not a Sentry DSN (https://<key>@<host>/<project>): set ingress.cspReportUri instead" -}}
+{{- end -}}
+{{- $uri = regexReplaceAll $re $dsn "https://${3}${4}/api/${5}/security/?sentry_key=${1}" -}}
+{{- end -}}
+{{- if and $uri (not (regexMatch "^https://[^\\s\"';,]+$" $uri)) -}}
+{{- fail (printf "ingress.cspReportUri: %q is not an https URL (no spaces, quotes, ; or ,)" $uri) -}}
+{{- end -}}
+{{- $out := list -}}
+{{- range (.Values.ingress.responseHeaders | default list) -}}
+{{- if and $uri (eq (lower .name) "content-security-policy") -}}
+{{- $out = append $out (dict "name" .name "value" (printf "%s; report-uri %s; report-to csp-endpoint" (trimSuffix ";" (trim .value)) $uri)) -}}
+{{- else -}}
+{{- $out = append $out . -}}
+{{- end -}}
+{{- end -}}
+{{- if and $uri .Values.ingress.responseHeaders -}}
+{{- $out = append $out (dict "name" "Reporting-Endpoints" "value" (printf "csp-endpoint=\"%s\"" $uri)) -}}
+{{- end -}}
+{{- toJson $out -}}
+{{- end -}}

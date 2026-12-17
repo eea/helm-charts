@@ -1,0 +1,110 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "appl.postgresql.fullname" . }}-configuration
+  labels:
+    {{- include "appl.postgresql.labels" . | nindent 4 }}
+data:
+  # The server's defaults, apart from these lines and postgresql.config
+  postgresql.conf: |
+    listen_addresses = '*'
+    port = 5432
+    hba_file = '/etc/postgresql/pg_hba.conf'
+    unix_socket_directories = '/var/run/postgresql'
+    password_encryption = 'scram-sha-256'  # a setting, not a secret: gitleaks:allow
+    # A client that is gone without closing its connection (its pod deleted,
+    # the network between nodes broken) would otherwise keep its session, and
+    # its locks, for hours: probes after 60s idle drop it within ~2 minutes,
+    # and data left unacknowledged for 2 minutes ends the connection
+    tcp_keepalives_idle = 60
+    tcp_keepalives_interval = 10
+    tcp_keepalives_count = 6
+    tcp_user_timeout = 120000
+    {{- with .Values.postgresql.config }}
+    {{- . | nindent 4 }}
+    {{- end }}
+  # A password for every connection, the local socket included. "md5", as
+  # Bitnami had: a role whose password is stored as SCRAM (all of them since
+  # PostgreSQL 14, password_encryption above) logs in with SCRAM; one still
+  # stored as MD5 (set on an older server) can log in too.
+  pg_hba.conf: |
+    local all all              md5
+    host  all all 0.0.0.0/0    md5
+    host  all all ::/0         md5
+  # Run by the image's entrypoint only when the data directory is empty:
+  # creates the application user (not a superuser) and its database
+  10-app-user.sh: |
+    #!/bin/sh
+    set -eu
+    # POSTGRES_APP_*: the entrypoint unsets every POSTGRES_* variable before
+    # it starts the server, so the password does not stay in its environment
+    if [ -n "${POSTGRES_APP_USER:-}" ] && [ "$POSTGRES_APP_USER" != postgres ]; then
+      psql -v ON_ERROR_STOP=1 --username postgres --dbname postgres \
+        -v user="$POSTGRES_APP_USER" -v pw="$POSTGRES_APP_PASSWORD" <<'SQL'
+    CREATE ROLE :"user" LOGIN PASSWORD :'pw';
+    SQL
+    fi
+    if [ -n "${POSTGRES_APP_DATABASE:-}" ] && [ "$POSTGRES_APP_DATABASE" != postgres ]; then
+      psql -v ON_ERROR_STOP=1 --username postgres --dbname postgres \
+        -v db="$POSTGRES_APP_DATABASE" -v owner="${POSTGRES_APP_USER:-postgres}" <<'SQL'
+    CREATE DATABASE :"db" OWNER :"owner";
+    SQL
+    fi
+  # Init container, before the server starts on an existing data directory:
+  # starts it on a private socket only (no TCP, trust for postgres on that
+  # socket), then in every database
+  # - stops if the database uses an extension this image does not ship (the
+  #   server would start, but fail on it later);
+  # - when the image's glibc collation version differs from the one the
+  #   database was built with (another Debian release), rebuilds its indexes
+  #   (REINDEX DATABASE) and records the new version. Otherwise it changes
+  #   nothing.
+  #
+  # The databases belong to the registries' roles: the session options
+  # (PGOPTIONS) override what an owner may set on its database, and the
+  # catalog's functions come before any of the owner's.
+  prepare.sh: |
+    #!/bin/bash
+    set -euo pipefail
+    [ -s "$PGDATA/PG_VERSION" ] || exit 0
+    export PGOPTIONS="{{ include "appl.postgresql.sessionOptions" . }}"
+    {{- include "appl.postgresql.conninfoFunction" . | nindent 4 }}
+    # postgres refuses a data directory with group write access (the kubelet
+    # adds it when it applies fsGroup to the volume)
+    chmod 0700 "$PGDATA"
+    printf 'local all postgres trust\n' > /tmp/prepare-hba.conf
+    trap 'pg_ctl -D "$PGDATA" -m fast -w stop >/dev/null 2>&1 || :' EXIT
+    # log_min_messages=error: until its reindex, every connection to a
+    # database logs a collation WARNING (LOG lines, such as crash recovery,
+    # are still logged)
+    pg_ctl -D "$PGDATA" -w -t 3600 start -o "-c config_file=/etc/postgresql/postgresql.conf -c hba_file=/tmp/prepare-hba.conf -c listen_addresses='' -c unix_socket_directories=/tmp -c log_min_messages=error"
+    # psql prints the same WARNING on connecting: filtered out of its stderr
+    q() {
+      local rc=0
+      psql -h /tmp -U postgres -X -q -v ON_ERROR_STOP=1 "$@" 2>/tmp/psql.err || rc=$?
+      grep -v -e 'has a collation version mismatch' \
+        -e 'The database was created using collation version' \
+        -e 'Rebuild all objects in this database' /tmp/psql.err >&2 || :
+      return "$rc"
+    }
+    # into a variable first: a failure here stops the script
+    dbs=$(q -d postgres -Atc "SELECT datname FROM pg_database WHERE datallowconn ORDER BY 1")
+    while IFS= read -r d; do
+      [ -n "$d" ] || continue
+      c=$(conninfo "$d")
+      missing=$(q -d "$c" -Atc "SELECT string_agg(extname, ', ') FROM pg_extension WHERE extname NOT IN (SELECT name FROM pg_available_extensions)")
+      if [ -n "$missing" ]; then
+        echo "ERROR: database $d uses extensions this image does not have: $missing" >&2
+        exit 1
+      fi
+      stale=$(q -d "$c" -Atc "SELECT datcollversion IS DISTINCT FROM pg_database_collation_actual_version(oid) FROM pg_database WHERE datname = current_database()")
+      if [ "$stale" = t ]; then
+        echo "Collation version changed: reindexing database $d"
+        q -d "$c" -v d="$d" <<'SQL'
+    REINDEX DATABASE :"d";
+    ALTER DATABASE :"d" REFRESH COLLATION VERSION;
+    SQL
+      else
+        echo "Database $d: nothing to do"
+      fi
+    done <<< "$dbs"
