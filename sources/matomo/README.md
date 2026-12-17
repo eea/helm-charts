@@ -471,6 +471,9 @@ You don't need to change anything on this container, it should work by having th
 
 ## Releases
 
+### Version 3.19.2 - 17 December 2026
+- Matomo: patch for invalid SAML response [miahi - [`2617d2c78`](https://github.com/eea/helm-charts/commit/2617d2c787a06fe7d28b843bb2d0c71c6bdb3f2e)]
+
 ### Version 3.19.1 - 17 December 2026
 - Matomo: run as non root [miahi - [`d79e23304`](https://github.com/eea/helm-charts/commit/d79e233043b6994e61892c5d051087bbe7d82302)]
 
