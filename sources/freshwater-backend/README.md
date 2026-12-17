@@ -2,6 +2,9 @@
 
 ## Releases
 
+### Version 3.64.2 - 17 December 2026
+- release freshwater-backend [laszlocseh - [`25f4ad674`](https://github.com/eea/helm-charts/commit/25f4ad674e082fa5198a5a1d53dca150cacc7742)]
+
 ### Version 3.64.0 - 17 December 2026
 - improve freshwater-backend: harden pods, Secrets, per-workload NetworkPolicies, Varnish VCL, VPN-only /admin
 
