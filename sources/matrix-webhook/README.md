@@ -1,5 +1,8 @@
 ## Releases
 
+### Version 0.1.5 - 18 December 2026
+- Automated release of nginx:1.31.11 [EEA Jenkins - [`523bf50a3`](https://github.com/eea/helm-charts/commit/523bf50a31b1d651db0a3b9db7f731c3e5b3f70b)]
+
 ### Version 0.1.4 - 26 November 2026
 - Automated release of nginx:1.31.10 [Valentina Balan - [`1e6db6681`](https://github.com/eea/helm-charts/commit/1e6db6681a9688505a6c28d26ab6c4505385dfcc)]
 
