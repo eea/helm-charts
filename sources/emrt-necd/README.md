@@ -4,6 +4,12 @@ The EMRT (EEA Emission Review Tool) is a web-based tool hosted by the EEA to fac
 
 ## Releases
 
+### Version 2.2.1 - 18 December 2026
+- Plone 6 image `eeacms/plone-emrt-necd:6.2.4-3.1.4` (emrt.necd.content 3.1.4:
+  fixes `tableau-snapshot.json` on Python 3).
+- Varnish keeps Plone's `Cache-Control` (`private`) on responses it does not
+  cache instead of replacing it with `no-cache, max-age=0, must-revalidate`.
+
 ### Version 2.2.0 - 17 December 2026
 - Plone 6 image `eeacms/plone-emrt-necd:6.2-3.1.3.1` (Plone 6.2.4,
   emrt.necd.content 3.1.3). After rollout run `@@plone-upgrade` and the

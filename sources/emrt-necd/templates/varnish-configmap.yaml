@@ -184,8 +184,10 @@ data:
 
         # Only cache css/js/image content types
         if (beresp.http.Content-Type !~ "application/javascript|application/x-javascript|text/javascript|text/css|image/*") {
-            unset beresp.http.Cache-Control;
-            set beresp.http.Cache-Control = "no-cache, max-age=0, must-revalidate";
+            # Keep Plone's Cache-Control (plone.app.caching sends "private").
+            if (!beresp.http.Cache-Control) {
+                set beresp.http.Cache-Control = "no-cache, max-age=0, must-revalidate";
+            }
             set beresp.ttl = 0s;
             set beresp.http.Pragma = "no-cache";
             set beresp.uncacheable = true;
