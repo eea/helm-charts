@@ -8,22 +8,75 @@ proxy_set_header X-Forwarded-Port 443;
 {{- end }}
 
 {{/*
-Edge guard for the CMFEditions portal_modifier tool.
+Edge guards for Plone/Zope management tools.
 
-portal_modifier is an OFS OrderedFolder mounted in the portal root, so it is
-reachable from the web through any URL that reaches classic Plone traversal.
+The 2026-12-15 Plone security hotfix (Products.PloneHotfix20261215) fixed four
+advisories, three of which are about portal tools being publishable to anonymous
+visitors:
+
+  GHSA-h88x-9c9j-f6mv  plone_utils deleteObjectsByPaths / renameObjectsByPaths
+  GHSA-qxgj-7v34-qg7f  portal_modifier and portal_purgepolicy methods
+  GHSA-6647-rh6j-733p  portal_diff.setDiffField (sandbox escape -> RCE)
+
+The backend runs Plone 6.1.7, one of the fixed releases, so this block is the
+belt, not the braces. The braces are that the code is patched (declareProtected
+/ zpublish(False)) and that no public route reaches classic Plone traversal at
+all: /_admin is denied, and the ++api++ wrapper rejects anything that is not
+IContentish or IService, which is why portal_setup, acl_users and manage_main
+already 404.
+
+What this adds is a 403 that does not depend on any of that staying true. It is
+the same rule set the EEA infrastructure team applied to insitu-backend 6.82.0
+and to CLMS in taskman #311988 / #311987, so the Plone stacks in the agency now
+present one reviewable pattern.
+
 The cca-* ingresses talk to the backend varnish directly, bypassing the
-frontend nginx (which carries the same guard in its own config), so it is
-repeated here as defence in depth. Blocking the path at the edge is the
-mitigation recommended on community.plone.org while the upstream fix is
-prepared.
+frontend nginx (which carries an equivalent guard in its own config), so the
+rule set is repeated on both sides.
 
 $uri is the normalised, percent-decoded path, so /portal%5Fmodifier and
 /a/b/portal_modifier are matched too. Nothing in Climate-ADAPT has a content
-id or view named portal_modifier, so this cannot produce false 403s.
+id or view named any of the tokens below, so this cannot produce false 403s.
+Checked against the live catalog on 2026-12-18: no content in Climate-ADAPT has
+an id of maintenance, sentry, manage, manage_content, controlpanel,
+control-panel, control_panel or admin, and no path exists under /admin or
+/maintenance.
+
+ONE DELIBERATE DEVIATION FROM THE HOUSE RULE. The reference snippet matches
+(^|/)(@@)?[^/]*control[-_]?panel(/|$) - the @@ is optional. Here it is required:
+(^|/)@@[^/]*control[-_]?panel(/|$). Volto's own control panel is a frontend SPA
+route at /controlpanel, and on Climate-ADAPT it is live: /en/controlpanel,
+/en/controlpanel/security and /en/controlpanel/types all answer 200 today.
+Making @@ optional 403s the editors' control panel. Verified on 2026-12-18 that
+this has already happened to CLMS - land.copernicus.eu/en/controlpanel now
+returns 403 after the snippet landed in #311987. Plone's control-panel views are
+always @@x-controlpanel browser views, so requiring @@ loses nothing on the
+backend side. Raise it on #311987.
+
+Status codes are deliberately split, the same way the frontend nginx splits
+them: portal tools are 403 (they exist, they are simply not for the web), while
+/_admin and /admin are 404 (a path that is not served should look missing).
 */}}
 {{- define "cca-backend.ingressClassicToolGuard" -}}
-if ($uri ~* "portal_modifier") {
+if ($uri ~* "(portal_modifier|portal_purgepolicy|portal_diff)") {
+  return 403;
+}
+if ($uri ~* "(^|/)(portal_setup|acl_users)(/|$)") {
+  return 403;
+}
+if ($uri ~* "(^|/)manage(_[^/]*)?(/|$)") {
+  return 403;
+}
+if ($uri ~* "(^|/)@@[^/]*control[-_]?panel(/|$)") {
+  return 403;
+}
+if ($uri ~* "(^|/)(@@)?maintenance(/|$)") {
+  return 403;
+}
+if ($uri ~* "(^|/)(@@)?manage-[^/]+(/|$)") {
+  return 403;
+}
+if ($uri ~* "(^|/)@{0,2}sentry(/|$)") {
   return 403;
 }
 {{- end -}}
@@ -49,3 +102,38 @@ more_set_headers "Server: HTTPS";
 # disable it explicitly. The CSP is the real control.
 more_set_headers "X-XSS-Protection: 0";
 {{- end }}
+
+{{/*
+Render .Values.ingress.annotations except configuration-snippet.
+
+An ingress can carry only one configuration-snippet. The ingress templates set
+that key themselves (the tool guards above) and then appended
+.Values.ingress.annotations verbatim underneath it. A values-level
+configuration-snippet would therefore have produced a duplicate YAML key, and
+the last one wins - silently deleting the guards.
+
+The key is not dropped, it is merged: see ingressValuesSnippet below, which is
+appended to the same block. Only the remaining annotations are rendered here, so
+neither side can clobber the other. cca-frontend's admin-ingress.yaml omits the
+key this way already (e16a8cda0); the difference is that cca-frontend/ingress.yaml
+has a live values-level snippet (the /[a-z]{2}/mission 301 to the mission
+portal) that must survive, so merging is not optional here.
+*/}}
+{{- define "cca-backend.ingressAnnotationsWithoutSnippet" -}}
+{{- $omitted := omit (default dict .Values.ingress.annotations) "nginx.ingress.kubernetes.io/configuration-snippet" -}}
+{{- with $omitted }}
+{{- toYaml . }}
+{{- end }}
+{{- end -}}
+
+{{/*
+The configuration-snippet carried by .Values.ingress.annotations, if any.
+
+Appended to the ingress's own snippet so that a values-level snippet and the
+tool guards coexist in the single configuration-snippet key an ingress allows.
+Guards come first: a 403 must win over a values-level 301.
+*/}}
+{{- define "cca-backend.ingressValuesSnippet" -}}
+{{- $ann := default dict .Values.ingress.annotations -}}
+{{- index $ann "nginx.ingress.kubernetes.io/configuration-snippet" | default "" -}}
+{{- end -}}
