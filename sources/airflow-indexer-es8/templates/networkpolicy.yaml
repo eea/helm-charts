@@ -3,6 +3,7 @@ Egress-scoped NetworkPolicies per workload (Pod Security strict [8]):
 DNS is scoped to kube-system; every other egress rule has an explicit
 destination. Documented exceptions:
 - headless-chrome-api: the crawler fetches arbitrary public URLs -> 443 anywhere
+- airflow-worker: crawler tasks fetch public URLs from the worker -> 443 anywhere (same exception as headless-chrome-api)
 - ide: code-server marketplace egress is intentionally not allowed (documented)
 */}}
 {{- $ns := .Release.Namespace }}
@@ -120,8 +121,9 @@ spec:
       protocol: TCP
     - port: 53
       protocol: UDP
-{{- if eq $component "headless-chrome-api" }}
-  # crawler: arbitrary public URLs (documented exception to strict egress)
+{{- if has $component (list "headless-chrome-api" "airflow-worker") }}
+  # crawler: arbitrary public URLs (documented exception to strict egress;
+  # worker runs the crawler tasks directly, same need as headless-chrome-api)
   - to:
     - ipBlock:
         cidr: 0.0.0.0/0
