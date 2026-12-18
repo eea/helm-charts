@@ -57,6 +57,9 @@ controller such as External Secrets or SealedSecrets.
 
 ## Releases
 
+### Version 1.1.0 - 18 December 2026
+- european.cache.registry 4.0.1 (non-root uid 1000, read-only root filesystem, no capabilities, no SA token, emptyDir /tmp, writable settings volume), NetworkPolicy by allowedComponents (Apache for the check_sync health checks), required API token, LOG_FILE to stderr by default, BDR_HELP_DESK_MAIL name fixed, removed unused MAIL_SUPPRESS_SEND [Olimpiu Rob - [`e5b02e121`](https://github.com/eea/helm-charts/commit/e5b02e121af833aa212cef48ce39be93957928bf)]
+
 ### Version 1.0.6 - 12 November 2026
 - Updated appVersion to 3.0.7 [Diana Boiangiu - [`732c65752`](https://github.com/eea/helm-charts/commit/732c65752afe21b09047345202a594066e22a6e8)]
 
