@@ -10,6 +10,9 @@ and the broken-links cron job.
 Sensitive values are intentionally left empty in `values.yaml`.
 ## Releases
 
+### Version 0.24.3 - 18 December 2026
+- 2026-12-15 Plone hotfix edge guards on the cca-api, cca-images, cca-redirects and cca-vibriomap ingresses; merge instead of clobber the values-level configuration-snippet; stop values-level proxy-body-size duplicating the template's own key (kubeconform) [Tiberiu Ichim - [`dbe14f945`](https://github.com/eea/helm-charts/commit/dbe14f945e9e2b65af94f2b9f26b76171cd0def9)]
+
 ### Version 0.24.1 - 17 December 2026
 - hash checksum/config over the ConfigMap data, not the rendered manifest (appl.configChecksum, same helper as cca-frontend). the old form hashed the whole rendered varnish-configmap.yaml including the helm.sh/chart label, so backend varnish restarted on every chart release - it did so on 0.20.1, 0.21.0, 0.22.0, 0.23.0 and 0.24.0 with no VCL change. measured: same chart at 0.24.0 and 0.24.99 now gives an identical checksum; varnish.environment.VARNISH_BERESP_TTL=120s still moves it; ConfigMap data byte-identical to published 0.24.0 [Tiberiu Ichim - [`53770209c`](https://github.com/eea/helm-charts/commit/53770209c496327321caea4467074bfbac70229b)]
 

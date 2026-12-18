@@ -99,26 +99,79 @@ data:
         deny all;
       }
 
-      # Block traversal to the CMFEditions portal_modifier tool (an OFS
-      # OrderedFolder mounted in the portal root). It is reachable through any
-      # URL that reaches classic Plone traversal. The public /_admin prefix is
-      # denied further down, so no public path exposes classic Plone any more;
-      # this block stays as defence in depth, because requests that reach
-      # Varnish or the backend without passing through this server (direct pod
-      # access, a NodePort, another release) still need it. Blocking it
-      # at the edge is the mitigation recommended on community.plone.org while
-      # the fix is prepared upstream; the Traefik/Varnish recipes there are
-      # equivalent. Nothing in Climate-ADAPT has a content id, view or query
-      # named portal_modifier, so this cannot produce false 403s.
+      # Edge guards for Plone/Zope management tools.
+      #
+      # The 2026-12-15 Plone security hotfix (Products.PloneHotfix20261215)
+      # fixed four advisories, three of which are about portal tools being
+      # publishable to anonymous visitors:
+      #
+      #   GHSA-h88x-9c9j-f6mv  plone_utils deleteObjectsByPaths / renameObjectsByPaths
+      #   GHSA-qxgj-7v34-qg7f  portal_modifier and portal_purgepolicy methods
+      #   GHSA-6647-rh6j-733p  portal_diff.setDiffField (sandbox escape -> RCE)
+      #
+      # The backend runs Plone 6.1.7, one of the fixed releases, so these blocks
+      # are the belt, not the braces. The braces are that the code is patched
+      # (declareProtected / zpublish(False)) and that no public route reaches
+      # classic Plone traversal at all - /_admin and /admin are denied further
+      # down. What these add is a 403 that does not depend on any of that
+      # staying true, and that also covers requests reaching Varnish or the
+      # backend without passing through the ingress (direct pod access, a
+      # NodePort, another release).
+      #
+      # The same rule set is applied as an ingress-nginx configuration-snippet
+      # on the cca ingress (templates/ingress.yaml) and on the cca-api,
+      # cca-images, cca-redirects and cca-vibriomap ingresses in the
+      # cca-backend chart, which reach backend-varnish without passing through
+      # this nginx. All three copies are textually identical on purpose.
       #
       # nginx matches location regexes against the normalised, percent-decoded
       # URI, so /portal_modifier, /a/b/portal_modifier, //portal_modifier and
-      # /portal%5Fmodifier are all caught. Unanchored on purpose - the tool is
-      # traversable at any depth. This must stay the FIRST regex location in
+      # /portal%5Fmodifier are all caught. Unanchored on purpose - the tools are
+      # traversable at any depth. These must stay the FIRST regex locations in
       # this server block: nginx evaluates regex locations in order of
-      # appearance and stops at the first match, so it has to win over the
+      # appearance and stops at the first match, so they have to win over the
       # /_admin, /++api++ and @@... locations below.
-      location ~* portal_modifier {
+      #
+      # Verified against the live catalog on 2026-12-18: no content in
+      # Climate-ADAPT has an id of maintenance, sentry, manage, manage_content,
+      # controlpanel, control-panel, control_panel or admin, and no path exists
+      # under /admin or /maintenance. None of these can produce a false 403 on
+      # public content. Note that "management" as a path segment is NOT matched:
+      # the manage rules require the segment to end, or to continue with an
+      # underscore or a hyphen.
+      #
+      # The control-panel rule requires the @@ view prefix, unlike the reference
+      # snippet in taskman #311988 where (@@)? is optional. Volto's control
+      # panel is a frontend SPA route at /controlpanel and it is live here -
+      # /en/controlpanel, /en/controlpanel/security and /en/controlpanel/types
+      # all answer 200 today. Making @@ optional 403s the editors' control
+      # panel; land.copernicus.eu/en/controlpanel already returns 403 for
+      # exactly that reason after #311987. Plone's control-panel views are
+      # always @@x-controlpanel browser views, so requiring @@ costs nothing.
+      #
+      # Every regex is quoted. nginx's configuration parser treats an unquoted {
+      # as a block delimiter, so the {0,2} quantifier in the sentry rule aborts
+      # the config load with `unknown directive "0,2}sentry(/|$)"`. Verified
+      # with nginx -t against the rendered ConfigMap.
+      location ~* "(portal_modifier|portal_purgepolicy|portal_diff)" {
+        return 403;
+      }
+      location ~* "(^|/)(portal_setup|acl_users)(/|$)" {
+        return 403;
+      }
+      location ~* "(^|/)manage(_[^/]*)?(/|$)" {
+        return 403;
+      }
+      location ~* "(^|/)@@[^/]*control[-_]?panel(/|$)" {
+        return 403;
+      }
+      location ~* "(^|/)(@@)?maintenance(/|$)" {
+        return 403;
+      }
+      location ~* "(^|/)(@@)?manage-[^/]+(/|$)" {
+        return 403;
+      }
+      location ~* "(^|/)@{0,2}sentry(/|$)" {
         return 403;
       }
 

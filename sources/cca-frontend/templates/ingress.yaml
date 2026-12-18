@@ -6,8 +6,18 @@ metadata:
     {{- include "appl.labels" . | nindent 4 }}
     component: cca-frontend
   annotations:
-  {{- with .Values.ingress.annotations }}
-    {{- toYaml . | nindent 4 }}
+    # Host-wide guard for Plone/Zope management tools. See
+    # _helpers.tpl (cca-frontend.ingressClassicToolGuard) for why this exists
+    # and why it is a configuration-snippet rather than a server-snippet. The
+    # values-level snippet is appended below rather than replaced - the deployed
+    # release uses it for the /[a-z]{2}/mission 301.
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+{{ include "cca-frontend.ingressClassicToolGuard" . | indent 6 }}
+    {{- with (include "cca-frontend.ingressValuesSnippet" .) }}
+{{ . | nindent 6 }}
+    {{- end }}
+  {{- with (include "cca-frontend.ingressAnnotationsWithoutSnippet" .) }}
+    {{- . | nindent 4 }}
   {{- end }}
 spec:
   ingressClassName: nginx
