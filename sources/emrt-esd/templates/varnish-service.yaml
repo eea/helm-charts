@@ -1,15 +1,14 @@
 apiVersion: v1
 kind: Service
 metadata:
-  # Must match what Ingress connects to.
-  name: {{ include "appl.fullname" . }}
+  name: {{ .Values.varnish.service.name }}
   labels:
     {{- include "appl.labels" . | nindent 4 }}
     component: varnish
 spec:
-  type: ClusterIP
+  type: {{ .Values.varnish.service.type }}
   ports:
-    - port: 6081
+    - port: {{ .Values.varnish.service.port }}
       targetPort: 6081
       protocol: TCP
   selector:

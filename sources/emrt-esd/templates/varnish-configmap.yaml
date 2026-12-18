@@ -6,23 +6,26 @@ metadata:
     {{- include "appl.labels" . | nindent 4 }}
 data:
   default.vcl: |-
-    vcl 4.0;
+    vcl 4.1;
+
+    # Same VCL as the emrt-necd chart.
 
     backend default {
-      .host = "plone6";
-      .port = "{{ .Values.varnish.backendPort | default "8080" }}";
-      .connect_timeout = {{ .Values.varnish.connectTimeout | default "300s" }};
-      .first_byte_timeout = {{ .Values.varnish.firstByteTimeout | default "300s" }};
-      .between_bytes_timeout = {{ .Values.varnish.betweenBytesTimeout | default "300s" }};
+        .host = "{{ .Values.varnish.backendHost }}";
+        .port = "{{ .Values.varnish.backendPort }}";
+        .connect_timeout = {{ .Values.varnish.connectTimeout }};
+        .first_byte_timeout = {{ .Values.varnish.firstByteTimeout }};
+        .between_bytes_timeout = {{ .Values.varnish.betweenBytesTimeout }};
     }
 
     acl purge {
         "127.0.0.1";
-        "localhost";
+        "::1";
     }
 
     sub vcl_recv {
 
+        # Health check for the Kubernetes probes.
         if (req.url == "/ok") {
             return (synth(200, "OK"));
         }
@@ -164,6 +167,8 @@ data:
             return(synth(200, "Purged. in miss " + req.url));
         }
 
+        // fetch & deliver once we get the result
+        return (fetch);
     }
 
     sub vcl_backend_fetch{
@@ -176,9 +181,11 @@ data:
         set beresp.http.Vary = "X-Anonymous,Accept-Encoding";
 
         # Only cache css/js/image content types
-        if (beresp.http.Content-Type !~ "application/javascript|application/x-javascript|text/css|image/*") {
-            unset beresp.http.Cache-Control;
-            set beresp.http.Cache-Control = "no-cache, max-age=0, must-revalidate";
+        if (beresp.http.Content-Type !~ "application/javascript|application/x-javascript|text/javascript|text/css|image/*") {
+            # Keep Plone's Cache-Control (plone.app.caching sends "private").
+            if (!beresp.http.Cache-Control) {
+                set beresp.http.Cache-Control = "no-cache, max-age=0, must-revalidate";
+            }
             set beresp.ttl = 0s;
             set beresp.http.Pragma = "no-cache";
             set beresp.uncacheable = true;
@@ -263,10 +270,14 @@ data:
     We can come here "invisibly" with the following errors: 413, 417 & 503
     */
     sub vcl_synth {
+        if (resp.status == 200 && req.url == "/ok") {
+            set resp.body = "OK";
+            return (deliver);
+        }
         set resp.http.Content-Type = "text/html; charset=utf-8";
         set resp.http.Retry-After = "5";
 
-        synthetic( {"
+        set resp.body = {"
             <!DOCTYPE html>
             <html>
               <head>
@@ -281,7 +292,7 @@ data:
                 <p>Varnish cache server</p>
               </body>
             </html>
-        "} );
+        "};
 
         return (deliver);
     }

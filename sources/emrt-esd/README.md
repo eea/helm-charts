@@ -4,6 +4,27 @@ The EMRT(EEA Emission Review Tool) is a web-based tool hosted by the EEA to faci
 
 ## Releases
 
+### Version 4.1.0 - 18 December 2026
+- Plone 6 image `eeacms/plone-emrt:6.2.4-2.0.8` (Plone 6.2.4, esdrt.content
+  2.0.8). After rollout run `@@plone-upgrade` and the esdrt.content upgrade
+  steps.
+- Route the ingress through Varnish to Plone 6. Varnish caches CSS, JS and
+  images unless Plone marks them private; everything else is passed.
+- Same VCL as the emrt-necd chart: VCL 4.1, `text/javascript` cached,
+  `resp.body` instead of `synthetic()` (removed in Varnish 9), Plone's
+  `Cache-Control` kept on responses Varnish does not cache.
+- Pin the Varnish image to 9.1.1 instead of `stable`.
+- Varnish runs `varnishd` directly (no extra listeners and storage from the
+  image entrypoint), accepts large request headers (cookies), and restarts
+  when the VCL changes.
+- Hide Varnish and plone.app.caching debug headers at the ingress.
+- NetworkPolicies: the ingress reaches Varnish, Varnish reaches Plone 6.
+- The main ingress backend is `ingress.serviceName`/`servicePort`
+  (`varnish:6081`). The Varnish service is configured in `varnish.service`;
+  the top-level `service` value is no longer used.
+- Security headers, enforced CSP, `X-Forwarded-Host` removal and an HTTP
+  method allowlist in the ingress snippet.
+
 ### Version 4.0.3 - 23 June 2026
 - Remove obsolete, failing cron job.
 

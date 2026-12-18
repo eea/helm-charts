@@ -39,14 +39,11 @@ nodeSelector: {}
 tolerations: []
 affinity: {}
 
-service:
-  type: ClusterIP
-  port: 6081
-
 ingress:
   enabled: false
-  serviceName: plone6
-  servicePort: 8080
+  # Backend: the Varnish service (varnish.service), which passes to plone6.
+  serviceName: varnish
+  servicePort: 6081
   className: "nginx"
   annotations:
     nginx.ingress.kubernetes.io/proxy-max-temp-file-size: '1024m'
@@ -54,6 +51,14 @@ ingress:
     nginx.ingress.kubernetes.io/use-regex: 'true'
     nginx.ingress.kubernetes.io/proxy-read-timeout: '300'
     nginx.ingress.kubernetes.io/configuration-snippet: |
+      if ($request_method !~ ^(GET|HEAD|POST)$) { return 405; }
+      more_clear_input_headers 'X-Forwarded-Host';
+      more_clear_headers 'X-Powered-By' 'Via' 'X-Varnish' 'X-Cache' 'X-Cacheable' 'grace' 'X-Cache-Rule' 'X-Cache-Operation' 'X-Cache-Chain-Operations';
+      more_set_headers
+        'X-Content-Type-Options: nosniff'
+        'Referrer-Policy: strict-origin-when-cross-origin'
+        'Permissions-Policy: accelerometer=(), autoplay=(), camera=(), encrypted-media=(), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), usb=()'
+        "Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://matomo.eea.europa.eu https://tableau.discomap.eea.europa.eu; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://matomo.eea.europa.eu; font-src 'self' data:; connect-src 'self' https://matomo.eea.europa.eu; frame-src 'self' https://tableau.discomap.eea.europa.eu; worker-src 'self' blob:; manifest-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests";
       rewrite ^/(.*)$ /VirtualHostBase/https/emrt-esd.eionet.europa.eu:443/Plone/VirtualHostRoot/$1 break;
   hosts:
     - host: emrt-esd.eionet.europa.eu
@@ -113,7 +118,7 @@ plone6:
   image:
     repository: eeacms/plone-emrt
     pullPolicy: IfNotPresent
-    tag: "6.1-2.0.3"
+    tag: "6.2.4-2.0.8"
   securityContext: {}
   environment:
     ZOPE_FORM_MEMORY_LIMIT: 50MB
@@ -126,7 +131,13 @@ plone6:
   probeTimeoutSeconds: 3
 
 varnish:
+  replicas: 2
+  service:
+    name: varnish
+    type: ClusterIP
+    port: 6081
   securityContext: {}
+  backendHost: plone6
   backendPort: 8080
   connectTimeout: 300s
   firstByteTimeout: 300s
@@ -134,7 +145,8 @@ varnish:
   size: 1G
   image:
     repository: varnish
-    tag: stable
+    tag: "9.1.1"
+    pullPolicy: IfNotPresent
   resources:
     requests:
       memory: 1Gi

@@ -7,7 +7,7 @@ metadata:
     component: varnish
 
 spec:
-  replicas: 2
+  replicas: {{ .Values.varnish.replicas }}
   strategy:
     type: RollingUpdate
     rollingUpdate:
@@ -23,6 +23,9 @@ spec:
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: varnish
+      annotations:
+        # Restart Varnish when the VCL changes.
+        checksum/vcl: {{ include (print $.Template.BasePath "/varnish-configmap.yaml") . | sha256sum }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -32,23 +35,36 @@ spec:
 
       containers:
       - name: varnish
-        image: "{{ .Values.varnish.image.repository | default "varnish" }}:{{ .Values.varnish.image.tag | default "stable" }}"
+        image: "{{ .Values.varnish.image.repository }}:{{ .Values.varnish.image.tag }}"
+        imagePullPolicy: {{ .Values.varnish.image.pullPolicy }}
 
         ports:
         - containerPort: 6081
 
         env:
-        - name: VARNISH_SIZE
-          value: "{{ .Values.varnish.size | default "1G" }}"
+        - name: TZ
+          value: {{ .Values.timezone | quote }}
 
+        # Starts with "varnishd" so the image entrypoint runs it as is,
+        # without adding its own listeners (80, 8443) and storage.
         args:
+        - "varnishd"
         - "-F"
         - "-f"
         - "/etc/varnish/default.vcl"
         - "-s"
-        - "malloc,{{ .Values.varnish.size | default "1G" }}"
+        - "malloc,{{ .Values.varnish.size }}"
         - "-a"
         - "0.0.0.0:6081"
+        # Large request headers (cookies).
+        - "-p"
+        - "http_req_hdr_len=20000"
+        - "-p"
+        - "http_req_size=65536"
+        - "-p"
+        - "http_max_hdr=128"
+        - "-p"
+        - "workspace_client=128k"
 
         volumeMounts:
         - name: varnish-vcl
