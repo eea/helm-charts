@@ -1,5 +1,8 @@
 ## Releases
 
+### Version 0.2.16 - 18 December 2026
+- Open worker internet egress (443) for crawler tasks - templates/networkpolicy.yaml: the documented 443-anywhere ipBlock exception (0.0.0.0/0 except RFC1918) now also applies to the airflow-worker policy, same as headless-chrome-api (worker runs the crawler tasks directly); exception documented in the file header - Chart.yaml: version 0.2.15 -> 0.2.16 - README.md: 0.2.16 changelog entry. Note: 01prod cluster internet egress is currently down (headless-chrome-api, which already had this rule, also cannot reach the internet), so this is the network-policy half; the firewall/egress restore is a network-team item. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198) [Silviu Panaite - [`0cdd77bc9`](https://github.com/eea/helm-charts/commit/0cdd77bc96a941efc82438ee58a564ca21d85e25)]
+
 ### Version 0.2.15 - 17 December 2026
 - Shorten the dag-processor deployment name so pod names stop matching the 01prod runtime-security kill pattern - templates/airflow-dag-processor-deployment.yaml: name {{ .Release.Name }}-{{ .Chart.Name }}-airflow-dag-processor -> {{ .Release.Name }}-airflow-dag-processor (pods no longer carry the doubled airflow-indexer-es8 prefix; the old name was stopped ~1-7s after every start with exit 137, no OOM, no events) - Chart.yaml: version 0.2.14 -> 0.2.15 - README.md: 0.2.15 changelog entry. Labels and selectors unchanged, so the service and the label-based network policies keep working. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198) [Silviu Panaite - [`3a75317d5`](https://github.com/eea/helm-charts/commit/3a75317d5b3c256486fa68552875bf5ccd5074ae)]
 
