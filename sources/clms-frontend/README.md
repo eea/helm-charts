@@ -56,6 +56,9 @@ an unrelated destination is blocked before enabling the same policy in productio
 
 ## Releases
 
+### Version 7.87.8 - 18 December 2026
+- Allow api EU Login CLMS [GhitaB - [`a20383316`](https://github.com/eea/helm-charts/commit/a20383316e180c018d9a4a19d971a0d529172d7a)]
+
 ### Version 7.87.6 - 17 December 2026
 - security frontend CLM [GhitaB - [`b4e467c4e`](https://github.com/eea/helm-charts/commit/b4e467c4e6717f6b3f4b0626be4f3adcaeb359e6)]
 
