@@ -9,12 +9,17 @@ metadata:
     nginx.ingress.kubernetes.io/rewrite-target: /VirtualHostBase/https/{{ .Values.plone.hostname }}:443/{{ .Values.plone.site }}/VirtualHostRoot/_vh_admin/$1
     nginx.ingress.kubernetes.io/use-regex: "true"
     nginx.ingress.kubernetes.io/proxy-body-size: 100m
-    # Blocked at server level so that it also covers the paths of this host that
-    # are served by other ingresses (e.g. the site root).
+    # ingress.blockedPaths are refused here, at server level, so that they
+    # cover every location of this host (frontend and backend ingresses alike)
+    # before any URI rewriting. Only this Ingress may set a server-snippet for
+    # the host.
     nginx.ingress.kubernetes.io/server-snippet: |
 {{ include "appl.blockSnippet" . | indent 6 }}
+{{- if .Values.ingress.blockXmlRpc }}
+      # XML-RPC (POST with an XML body) is not used by Volto.
+      if ($content_type ~* "^(text|application)/xml") { return 403; }
+{{- end }}
     nginx.ingress.kubernetes.io/configuration-snippet: |
-{{ include "appl.blockSnippet" . | indent 6 }}
 {{ include "appl.securityHeadersSnippet" . | indent 6 }}
   {{- with .Values.ingress.adminWhitelistSourceRange }}
     nginx.ingress.kubernetes.io/whitelist-source-range: {{ . | quote }}

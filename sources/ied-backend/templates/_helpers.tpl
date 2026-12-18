@@ -37,8 +37,9 @@ matched anywhere in the path. nginx matches against the decoded, normalised $uri
 so percent-encoded variants (/%70ortal_modifier) are blocked as well.
 */}}
 {{- define "appl.blockSnippet" -}}
-{{- range .Values.ingress.blockedPaths -}}
-if ($uri ~ "{{ . }}") { return 403; }
+{{- range $i, $path := .Values.ingress.blockedPaths }}
+{{- if $i }}{{ "\n" }}{{ end -}}
+if ($uri ~* "{{ $path }}") { return 403; }
 {{- end }}
 {{- end }}
 

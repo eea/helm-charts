@@ -7,7 +7,6 @@ metadata:
     component: ied-api
   annotations:
     nginx.ingress.kubernetes.io/configuration-snippet: |
-{{ include "appl.blockSnippet" . | indent 6 }}
 {{ include "appl.securityHeadersSnippet" . | indent 6 }}
 {{- if .Values.ingress.blockLocalLogin }}
 
