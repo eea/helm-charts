@@ -14,7 +14,7 @@ The chart has no addresses: pass the values file that sets the cidrs (and any
 internal hosts) of the deployment's destinations.
 
     scripts/check-egress.py -r <release> -n <namespace> \\
-        -f values-egress.yaml -f values-<env>.yaml -f values-<env>-secrets.yaml \\
+        -f values-<env>-egress.yaml -f values-<env>.yaml -f values-<env>-secrets.yaml \\
         [--host other.example.org ...]
 
 The values files are the ones you deploy with (the secrets file too: the chart

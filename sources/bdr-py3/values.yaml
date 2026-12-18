@@ -7,7 +7,7 @@ global:
   # The cluster's pod and service networks (RKE2 defaults) and link-local
   # addresses (the cloud metadata endpoint). Excluded ("except") from every
   # ipBlock egress rule that contains them, in this chart and in the subcharts
-  # that read it (rn-apache), so that a rule for the outside world (0.0.0.0/0)
+  # that read it (rn-apache, and the registries with httpsEgress), so that a rule for the outside world (0.0.0.0/0)
   # does not open the cluster's own pods and services. In-cluster peers are
   # reached through pod/namespace selectors.
   clusterCidrs:
@@ -21,7 +21,8 @@ global:
   # 2026-12-16: {matchExpressions: [{key: k8s-app, operator: In, values:
   # [kube-dns, coredns]}]}). Helm passes it to the subcharts too: rn-apache
   # (>= 0.4.1), rn-bdr-ldap (>= 0.1.8) and rn-clamav (>= 1.0.4) apply it;
-  # postfix keeps any pod of kube-system, the registries always use k8s-app.
+  # the registries apply it too, with k8s-app In [kube-dns, coredns] when it
+  # is empty; postfix keeps any pod of kube-system.
   clusterDnsPodSelector: {}
 
 # Egress outside the cluster, by destination (templates/external-egress-netsecpol.yaml).
@@ -52,8 +53,8 @@ global:
 #   rotate): the clamav subchart keeps HTTPS to anywhere outside the cluster.
 # - Postfix's relay (postfix.mtpRelay, port 25): the postfix chart allows the
 #   relay port to anywhere itself (postfix.networkPolicy.relayEgressCidr).
-# - The registries (bdr-registry, notifications, european-registry): out of
-#   scope; their own charts allow HTTPS to anywhere.
+# - Sentry for the registries: as for Zope, served by this cluster's ingress
+#   (externalEgress.pods.<registry>.ingressControllers).
 externalEgress:
   # false (default): each pod of "pods" below may reach anywhere outside the
   # cluster (0.0.0.0/0 except global.clusterCidrs), on the ports of its
@@ -122,9 +123,16 @@ externalEgress:
       cidrs: []
       # The European Commission. EU Login (ECAS: login and ticket validation,
       # acl_users) for Zope; the ODS and F-gas licensing services for the
-      # registries (whose own charts still allow HTTPS to anywhere). Their
-      # addresses move between the Commission's sites: pin its address block
-      # rather than single addresses.
+      # European cache registry (registries.europeanRegistry.config.baseUrl*).
+      # Their addresses move between the Commission's sites: pin its address
+      # block rather than single addresses.
+    eea-discomap:
+      hosts:
+        - fme.discomap.eea.europa.eu
+      ports: [443]
+      cidrs: []
+      # The FME stocks service of the European cache registry
+      # (registries.europeanRegistry.config.stocksApiUrl, the sync-stocks job)
   # Which pods reach which destinations. podSelector is added to
   # app.kubernetes.io/instance: <release> and must select the same pods as the
   # pod's own NetworkPolicy (not the helm test pods, which have none);
@@ -158,6 +166,54 @@ externalEgress:
           app.kubernetes.io/name: ldap
           app.kubernetes.io/component: auth
       destinations: [eionet-ldap]
+    # The registries (their own charts' HTTPS to anywhere is off:
+    # <registry>.networkPolicy.httpsEgress: false). Each calls the BDR site
+    # (frame, side menu, API: eea-front-main in production; a deployment
+    # served by this cluster's ingress, e.g. bdr-test, lists its own front
+    # instead) and Sentry, both through this cluster's ingress where it serves
+    # them (ingressControllers). One entry per Deployment: the web servers and
+    # the workers share a component, not a name.
+    bdr-registry:
+      ownPolicy: bdr-registry.networkPolicy.enabled
+      ingressControllers: true
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: bdr-registry
+          app.kubernetes.io/component: bdr-registry
+      destinations: [eea-front-main]
+    notifications:
+      ownPolicy: bdr-registry-notifications.networkPolicy.enabled
+      ingressControllers: true
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: bdr-registry-notifications
+          app.kubernetes.io/component: bdr-registry-notifications
+      destinations: [eea-front-main]
+    notifications-async:
+      ownPolicy: bdr-registry-notifications-async.networkPolicy.enabled
+      ingressControllers: true
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: bdr-registry-notifications-async
+          app.kubernetes.io/component: bdr-registry-notifications
+      destinations: [eea-front-main]
+    # Also the licensing services (ec-europa) and the stocks (eea-discomap)
+    european-registry:
+      ownPolicy: european-registry.networkPolicy.enabled
+      ingressControllers: true
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: european-registry
+          app.kubernetes.io/component: european-cache-registry
+      destinations: [eea-front-main, ec-europa, eea-discomap]
+    european-registry-sync:
+      ownPolicy: european-registry-sync.networkPolicy.enabled
+      ingressControllers: true
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: european-registry-sync
+          app.kubernetes.io/component: european-cache-registry
+      destinations: [eea-front-main, ec-europa, eea-discomap]
 
 timezone: Europe/Copenhagen
 
@@ -957,7 +1013,12 @@ registries:
     config:
       debug: "False"
       adminAllBdrTables: "True"
-      allowedHosts: "['bdr.eionet.europa.eu']"
+      # "yes": the entrypoint runs the database migrations at every start; "no":
+      # run them in the pod after an upgrade (python manage.py migrate)
+      djangoMigrate: "no"
+      # The site, and the service name the notifications (BDR_REGISTRY_URL) and
+      # the European cache registry (bdrHost, bdrApiUrl) call it by
+      allowedHosts: "['bdr.eionet.europa.eu', 'bdr-py3-bdr-registry']"
       authLdapBaseDn: o=EIONET,l=Europe
       authLdapBindDn: ""
       authLdapServerUri: ""
@@ -1004,13 +1065,16 @@ registries:
       bcc: ""
       bdrApiUser: ""
       bdrSidemenuUrl: ""
+      # The BDR registry /fetch/ reads from; "": this release's
+      # (http://<release>-bdr-registry:12300: its host must be in
+      # registries.bdrRegistry.config.allowedHosts)
+      bdrRegistryUrl: ""
       databasesEngine: django.db.backends.postgresql_psycopg2
       databasesName: ""
       databasesUser: ""
       djangoCollectStatic: "yes"
       djangoLoadFixtures: "no"
       djangoMigrate: "no"
-      ecrAcceptedCompaniesStatus: VALID,REVISION
       ecrCompanyPath: /undertaking/[domain]/list
       ecrDomains: FGAS,ODS
       ecrPersonPath: /user/list
@@ -1022,7 +1086,6 @@ registries:
       frameVerifySsl: "False"
       redisHost: bdr-py3-valkey
       redisPort: "6379"
-      siteUrl: /notifications/
       staticRoot: /var/local/bdr.registry.notifications/static
       staticUrl: /notifications-static/
       useSidemenu: "True"
@@ -1044,6 +1107,8 @@ registries:
       # Keys use ENV VAR names. Empty this map to make -async fully identical.
       config:
         DJANGO_COLLECT_STATIC: "no"
+        # The web pod migrates (djangoMigrate): not both at once
+        DJANGO_MIGRATE: "no"
 
   europeanRegistry:
     createSecret: true
@@ -1066,9 +1131,11 @@ registries:
       flaskApp: cache_registry/app.py
       fuzzLimit: "92"
       httpsVerify: "True"
-      logFile: EEA_double_check.log
+      # WARNING and above also to this file; "": stderr only (image >= 4.0.0:
+      # a relative path would be in its read-only code directory; 3.0.x does not
+      # start with "": deploy with the matching rn-bdr-european-registry)
+      logFile: ""
       mailsSenderName: ""
-      mailSuppressSend: "False"
       manualVerifyAllCompanies: ""
       requestsCaBundle: /etc/ssl/certs/ca-certificates.crt
       sendMatchingMails: "True"
@@ -1087,6 +1154,13 @@ registries:
 # Each release only points at the ConfigMap/Secret it consumes. envFrom is
 # ordered: later entries win over earlier ones.
 
+# The registries' own NetworkPolicies (the releases of the three registry
+# charts that run the non-root images).
+# In: the service port, from the components in allowedComponents only (each
+# chart's default: who calls it). Out: DNS and the pods of the release they
+# call; outside the cluster only externalEgress.pods.<registry> (httpsEgress:
+# false). Older charts ignore allowedComponents and httpsEgress (any pod of the
+# namespace in, HTTPS to anywhere out).
 bdr-registry:
   inlineEnv: false
   envFrom:
@@ -1094,6 +1168,11 @@ bdr-registry:
         name: bdr-py3-bdr-registry-env
     - secretRef:
         name: bdr-py3-bdr-registry-secrets
+  # In: Apache, Zope, the notifications, the European cache registry and the
+  # test pod (the chart's default allowedComponents)
+  networkPolicy:
+    enabled: true
+    httpsEgress: false
 
 bdr-registry-notifications:
   inlineEnv: false
@@ -1104,6 +1183,11 @@ bdr-registry-notifications:
         name: bdr-py3-notifications-secrets
   service:
     port: 12301
+  # In: Apache, Zope, the notifications-fetch job and the test pod (the
+  # chart's default)
+  networkPolicy:
+    enabled: true
+    httpsEgress: false
 
 bdr-registry-notifications-async:
   inlineEnv: false
@@ -1116,6 +1200,11 @@ bdr-registry-notifications-async:
         name: bdr-py3-notifications-async-env
   deploymentArgs:
     - qcluster
+  # The qcluster worker serves nothing: no one in (and no test pod)
+  networkPolicy:
+    enabled: true
+    allowedComponents: []
+    httpsEgress: false
 
 european-registry:
   inlineEnv: false
@@ -1124,6 +1213,18 @@ european-registry:
         name: bdr-py3-european-registry-env
     - secretRef:
         name: bdr-py3-european-registry-secrets
+  # In: Apache (apache.registriesHealthChecks: /syncfgas-health and
+  # /syncods-health; the caller's Authorization header is passed on), Zope
+  # and the notifications (ECR_REGISTRY_URL); the sync jobs call
+  # european-registry-sync
+  networkPolicy:
+    enabled: true
+    allowedComponents:
+      - apache
+      - zope
+      - bdr-registry-notifications
+      - helm-test
+    httpsEgress: false
 
 european-registry-sync:
   inlineEnv: false
@@ -1132,17 +1233,24 @@ european-registry-sync:
         name: bdr-py3-european-registry-env
     - secretRef:
         name: bdr-py3-european-registry-secrets
+  # In: the sync jobs (synccronjobs[].syncURL) and the test pod
+  networkPolicy:
+    enabled: true
+    allowedComponents:
+      - cron-sync
+      - helm-test
+    httpsEgress: false
 
 ldap:
   storage: 1Gi
-  # LDAP and LDAPS only, from the Zope instances and the registries; out: DNS,
+  # LDAP and LDAPS only, from the Zope instances and the BDR registry (the
+  # notifications have no LDAP code); out: DNS,
   # and 636 for the sync from Eionet's LDAP (syncURL)
   networkPolicy:
     enabled: true
     allowedComponents:
       - zope
       - bdr-registry
-      - bdr-registry-notifications
     # Outside the cluster only to externalEgress.pods.ldap (the upstream LDAP):
     # not LDAPS to anywhere (rn-bdr-ldap >= the release with ldapsEgress)
     ldapsEgress: false

@@ -14,7 +14,6 @@ data:
   POSTGRES_ADDR: {{ $c.postgresHost | quote }}
   EMAIL_HOST: {{ $c.mailHost | quote }}
   EMAIL_PORT: {{ $c.mailPort | quote }}
-  MAIL_HOST: {{ printf "%s:%s" $c.mailHost ($c.mailPort | toString) | quote }}
   BDR_SERVER_URL: {{ $c.bdrServerUrl | quote }}
   {{/* specific to the notifications application */}}
   DEBUG: {{ $n.config.debug | quote }}
@@ -22,6 +21,8 @@ data:
   APP_REVERSE_PROXY: {{ $n.config.appReverseProxy | quote }}
   BCC: {{ $n.config.bcc | quote }}
   BDR_API_USER: {{ $n.config.bdrApiUser | quote }}
+  {{- /* /fetch/ reads the companies and persons from it (BDR_REGISTRY_TOKEN) */}}
+  BDR_REGISTRY_URL: {{ $n.config.bdrRegistryUrl | default (printf "http://%s-bdr-registry:12300" (include "appl.fullname" .)) | quote }}
   BDR_SIDEMENU_URL: {{ $n.config.bdrSidemenuUrl | quote }}
   DATABASES_ENGINE: {{ $n.config.databasesEngine | quote }}
   DATABASES_NAME: {{ $n.config.databasesName | quote }}
@@ -29,7 +30,6 @@ data:
   DJANGO_COLLECT_STATIC: {{ $n.config.djangoCollectStatic | quote }}
   DJANGO_LOAD_FIXTURES: {{ $n.config.djangoLoadFixtures | quote }}
   DJANGO_MIGRATE: {{ $n.config.djangoMigrate | quote }}
-  ECR_ACCEPTED_COMPANIES_STATUS: {{ $n.config.ecrAcceptedCompaniesStatus | quote }}
   ECR_COMPANY_PATH: {{ $n.config.ecrCompanyPath | quote }}
   ECR_DOMAINS: {{ $n.config.ecrDomains | quote }}
   ECR_PERSON_PATH: {{ $n.config.ecrPersonPath | quote }}
@@ -41,7 +41,6 @@ data:
   FRAME_VERIFY_SSL: {{ $n.config.frameVerifySsl | quote }}
   REDIS_HOST: {{ $n.config.redisHost | quote }}
   REDIS_PORT: {{ $n.config.redisPort | quote }}
-  SITE_URL: {{ $n.config.siteUrl | quote }}
   STATIC_ROOT: {{ $n.config.staticRoot | quote }}
   STATIC_URL: {{ $n.config.staticUrl | quote }}
   USE_SIDEMENU: {{ $n.config.useSidemenu | quote }}
@@ -64,8 +63,8 @@ stringData:
   ECR_REGISTRY_TOKEN: {{ $n.secrets.ecrRegistryToken | quote }}
   NOTIFICATIONS_TOKEN: {{ $n.secrets.notificationsToken | quote }}
   SENTRY_DSN: {{ $n.secrets.sentryDsn | quote }}
-  {{- /* Django secret key; without one the image falls back to a key published in it */}}
-  {{- $sk := required "registries.notifications.secrets.secretKey is required (Django SECRET_KEY; the image's fallback is public)" $n.secrets.secretKey }}
+  {{- /* Django secret key; the image (>= 1.5.0) refuses to start without one */}}
+  {{- $sk := required "registries.notifications.secrets.secretKey is required (Django SECRET_KEY)" $n.secrets.secretKey }}
   {{- if eq $sk "secret" }}{{ fail "registries.notifications.secrets.secretKey must not be the image's public default" }}{{ end }}
   SECRET_KEY: {{ $sk | quote }}
 {{- end }}

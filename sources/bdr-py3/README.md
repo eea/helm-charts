@@ -70,7 +70,9 @@ This Helm chart deploys Kubernetes Network Policies to enhance the security of t
 
 *   **ZEO, local converters, ClamAV:** the subcharts' policies admit the `networkPolicy.allowedComponents` this chart sets for them (ZEO: `zope`, `cron-zeopack`; the local converters and ClamAV: `zope`). The subcharts' own default admits no one. `clamav.networkPolicy.nodeCidr` stays empty: 10.0.0.0/8 would admit every pod in the cluster.
 
-*   **LDAP and PostgreSQL:** the `ldap` subchart's policy is on (`ldap.networkPolicy.enabled`) and admits its `networkPolicy.allowedComponents` (`zope`, `bdr-registry`, `bdr-registry-notifications`) on 389/636; out: DNS, and 636 to the upstream LDAP only (`externalEgress.pods.ldap`, with `ldap.networkPolicy.ldapsEgress: false`). PostgreSQL admits only the registry pods (`postgresql.networkPolicy.allowedComponents`) and its backup job on 5432, and has no egress; the backup job may only reach DNS and PostgreSQL.
+*   **LDAP and PostgreSQL:** the `ldap` subchart's policy is on (`ldap.networkPolicy.enabled`) and admits its `networkPolicy.allowedComponents` (`zope`, `bdr-registry`) on 389/636; out: DNS, and 636 to the upstream LDAP only (`externalEgress.pods.ldap`, with `ldap.networkPolicy.ldapsEgress: false`). PostgreSQL admits only the registry pods (`postgresql.networkPolicy.allowedComponents`) and its backup job on 5432, and has no egress; the backup job may only reach DNS and PostgreSQL.
+
+*   **The registries (`bdr-registry`, `bdr-registry-notifications`, `bdr-registry-notifications-async`, `european-registry`, `european-registry-sync`):** each subchart's policy is on (`<registry>.networkPolicy.enabled`). In: the service port, only from the components in its `networkPolicy.allowedComponents`: the BDR registry from Apache, Zope, the notifications and the European cache registry; the notifications from Apache, Zope and the `notifications-fetch` job (`cron-sync`); the `-async` worker from no one; `european-registry` from Apache (the `/syncfgas-health` and `/syncods-health` checks of `apache.registriesHealthChecks`: since 4.0.0 `check_sync` needs the API token, so the monitor sends `Authorization: <token>`, which Apache passes on), Zope and the notifications; `european-registry-sync` from the sync jobs only; each also admits its `helm test` pod (`helm-test`), except the `-async` worker, which has none (it listens on no port). Out: DNS and the pods of the release they call (PostgreSQL, Postfix, LDAP, Zope, Valkey, each other); outside the cluster only `externalEgress.pods.<registry>` (with `networkPolicy.httpsEgress: false`, set here). The options need the registry charts' releases that run the non-root images: older ones ignore them (any pod of the namespace in, HTTPS to anywhere out). Deploy these values only together with those releases (the `Chart.yaml` dependencies): the old European cache registry image (3.0.x) does not start with `logFile: ""`.
 
 *   **Postfix:** the bundled chart's policy (`postfix.networkPolicy.enabled`) admits every pod of the namespace on 25 (in `dryrun` with `mailtrap.httpenabled`, also port 80 from any source); the chart has no setting to narrow it. Out: DNS, and the relay port (`mtpPort`, else 25) to `postfix.networkPolicy.relayEgressCidr` (default anywhere except 169.254.169.254); in `dryrun`, DNS only. The mailtrap UI is the `<fullname>-mailtrap` service (port 80).
 
@@ -168,9 +170,106 @@ If you're deploying for the first time:
   `/dev/shm`), no service account token. fsGroup 1001 with `OnRootMismatch`:
   the kubelet changes the group of the volume's files only when its root does
   not already have it (a new volume).
-- None of the other in-scope pods mount a service account token. The registry
-  charts (out of scope) still do: the notifications Deployments through their
-  own ServiceAccounts, the European registry through `default`.
+- The registries (eeacms/reportek.bdr-registry >= 1.10.0,
+  bdr.registry.notifications >= 1.5.0, european.cache.registry >= 4.0.0, and
+  their charts' matching releases): non-root 1000:1000, read-only root
+  filesystem, all capabilities dropped, no privilege escalation, RuntimeDefault
+  seccomp, no service account token (no ServiceAccount of their own). Writable:
+  `/tmp` (an emptyDir each), the BDR registry's `/bdrreg/logs` (its audit log,
+  an emptyDir), the static files volumes and the European cache registry's
+  settings volumes. See "The registries" below for the
+  upgrade.
+- None of the other in-scope pods mount a service account token.
+
+## The registries
+
+Three Django/Flask apps, five Deployments: the BDR registry, the registry
+notifications (web, and `-async`, the qcluster worker) and the European cache
+registry (`european-registry`, and `european-registry-sync`, which only the
+sync jobs call). Their settings are `registries.*` (ConfigMaps and Secrets this
+chart renders); the subcharts only wire them in (`envFrom`).
+
+Upgrading to the non-root images (above), and to the matching chart releases
+(the `Chart.yaml` dependencies, in the same upgrade: the old European cache
+registry image crashes with `logFile: ""`, and the old charts ignore the
+network policy options). Roll back promptly if the new pods do not become
+ready: the old ones read the same ConfigMaps when they restart.
+
+1. **Before the upgrade:**
+   - **Check the outside addresses** with `scripts/check-egress.py` (see
+     "Keeping the list current"): the registries go from HTTPS to anywhere to
+     the destinations of `externalEgress.pods.<registry>`. Include the hosts of
+     their `SENTRY_DSN` (`--host`): on the dev and test clusters Sentry is
+     reached only if it is behind that cluster's ingress controllers.
+   - **Give the health monitor its token.** `/syncfgas-health` and
+     `/syncods-health` (Apache, to the European cache registry's
+     `/log/check_sync`) answer 401 without `Authorization: <token>` from the
+     moment the new pods serve (see the API token below; give the monitor
+     its own token in the list).
+   - **Back up the registries' databases.** The BDR registry's migration 0013
+     (1.10.0) deletes the account passwords stored in its database (they are
+     in LDAP only from then on), and cannot be undone.
+   - **Check whether NFS squashes root**, for the chowns below: files written
+     by the old (root) images show as uid 0, not 65534:
+     `kubectl -n <ns> exec deploy/<release>-apache -- ls -ln /bdrreg/static /var/local/bdr.registry.notifications/static`.
+     Squashed (65534), `chown` fails: use `chmod -R a+rwX` (as the files'
+     owner, 65534) instead of the `chown`s below.
+   - **The European cache registry's settings volumes**
+     (`<release>-european-registry-settings`, `<release>-european-registry-sync-settings`,
+     on `instance/extra`, where the overrides (`localsettings.py`) are kept)
+     stay writable by uid 1000; fsGroup 1000 does it on volume types that
+     support it, not on NFS. The app only reads `localsettings.py`, and a file
+     uid 1000 cannot read stops it (with an unreadable directory, its
+     overrides are silently ignored). On NFS, from the old pods (root, with
+     `CHOWN`):
+     `kubectl -n <ns> exec deploy/<release>-european-registry -- chown -R 1000:1000 /var/local/european.cache.registry/instance/extra`,
+     and the same for `deploy/<release>-european-registry-sync`.
+2. **After the upgrade:**
+   - **Migrations** (first: the apps serve the new code on the old schema
+     until they ran):
+     - The BDR registry migrates at start only when
+       `registries.bdrRegistry.config.djangoMigrate` is `"yes"` (default
+       `"no"`): run
+       `kubectl -n <ns> exec deploy/<release>-bdr-registry -- python manage.py migrate --noinput`.
+     - The notifications: the web pod migrates at start when
+       `registries.notifications.config.djangoMigrate` is `"yes"` (the quoted
+       string; `yes` unquoted is a boolean and does not migrate); the `-async`
+       worker never does (`DJANGO_MIGRATE: "no"` in
+       `registries.notifications.async.config`), so the two do not migrate at
+       once. Where it is `"no"` (the default), run
+       `kubectl -n <ns> exec deploy/<release>-bdr-registry-notifications -- python manage.py migrate --noinput`.
+     - The European cache registry runs `flask db upgrade` at every start;
+       from 4.0.1 the pods starting together wait for each other (a Postgres
+       advisory lock), and a failed upgrade is retried at the next start.
+   - **The static files volumes** (`<release>-bdr-registry-static`,
+     `<release>-bdr-registry-notifications-static`, which Apache serves under
+     `/registry-static` and `/notifications-static`): the apps copy their
+     static files there at every start (the notifications web pod with
+     `DJANGO_COLLECT_STATIC: "yes"`), as uid 1000. They only log `WARNING:
+     could not update the static files` when they cannot, and they skip every
+     file whose copy there is newer than theirs: the old pods' copies (made
+     at each of their starts) can be newer than the new images' files, and
+     would stay. So empty both volumes (the apps write them again at their
+     next start) and give the directories to uid 1000, from the Apache pod,
+     which mounts both and runs as root with `CHOWN` (after the upgrade: an old
+     pod restarting would copy its files again), then restart the two apps
+     (the pages miss their scripts and styles until they are up):
+     `kubectl -n <ns> exec deploy/<release>-apache -- sh -c 'for d in /bdrreg/static /var/local/bdr.registry.notifications/static; do find "$d" -mindepth 1 -delete && chown 1000:1000 "$d"; done'`,
+     `kubectl -n <ns> rollout restart deploy/<release>-bdr-registry deploy/<release>-bdr-registry-notifications`.
+- **The European cache registry's API token** (`registries.europeanRegistry.secrets.apiToken`,
+  required by the chart) is needed on every route since 4.0.0, `/healthz` and
+  `/log/check_sync` included (several comma-separated tokens are allowed: one
+  per client, and for rotation); without one it refuses every request. Its
+  clients send it: the notifications
+  (`registries.notifications.secrets.ecrRegistryToken`), the sync jobs
+  (`cron.syncTokens`), Zope (the registry's token in the ZODB, the
+  RegistryManagement objects), and the monitor of `/syncfgas-health` and
+  `/syncods-health` (`Authorization: <token>`, which Apache passes on).
+- The registries' ConfigMaps and Secrets (`registries.*`) are read at start
+  only, and a change to them alone does not restart the pods:
+  `kubectl -n <ns> rollout restart deploy/<release>-<registry>` after one.
+- `registries.europeanRegistry.config.logFile` defaults to `""` (stderr): the
+  code directory is read-only.
 
 ## Sessions
 
@@ -424,7 +523,8 @@ the same pods as the pod's own policy, never pods that have none (such as the
 | `eea-webforms-bdr` | 443 | webformsbdr | Apache: the webforms (production) |
 | `webforms-http` | 80 | an internal host, set by the deployment | Apache: the webforms (http) |
 | `eionet-ldap` | 636 | ldap2 | LDAP: the replication (`ldap.syncURL`) |
-| `ec-europa` | 443 | ecas, webgate, ods-licensing, fgas-licensing (and their `acc.` hosts), all `.ec.europa.eu` | Zope: EU Login. The registries call the licensing services, but their own charts still allow HTTPS to anywhere. Pin the Commission's address block, not single addresses: they move between its sites |
+| `ec-europa` | 443 | ecas, webgate, ods-licensing, fgas-licensing (and their `acc.` hosts), all `.ec.europa.eu` | Zope: EU Login. The European cache registry: the licensing services. Pin the Commission's address block, not single addresses: they move between its sites |
+| `eea-discomap` | 443 | fme.discomap | The European cache registry: the stocks (`stocksApiUrl`, the `sync-stocks` job) |
 
 Overriding: a deployment replaces a destination's `hosts` and `cidrs` in its own
 values (maps merge, lists replace), e.g. `converters` with the converters its
@@ -439,18 +539,23 @@ Several EEA sites share one front proxy address, so
 allowing it reaches every site behind it: restricted is narrower than
 "anywhere", not exact.
 
-The pods with a list: `zope`, `apache` and `ldap`. Apache and LDAP only lose
-their own "anywhere" rule with `apache.networkPolicy.httpsEgress: false` and
-`ldap.networkPolicy.ldapsEgress: false` (set here), which need the rn-apache
-and rn-bdr-ldap releases that have these options: older ones ignore them and
-keep HTTPS / LDAPS to anywhere. That matters only restricted: open, their
-`-outside` policies allow the same ports to anywhere.
+The pods with a list: `zope`, `apache`, `ldap`, and the registries
+(`bdr-registry`, `notifications`, `notifications-async`, `european-registry`,
+`european-registry-sync`: the BDR site they call, `eea-front-main` by default
+(a deployment served by this cluster lists its own front instead), plus, for
+the European cache registry, `ec-europa` and `eea-discomap`; with
+`ingressControllers: true` for the site and Sentry where this cluster serves
+them). Apache, LDAP and the registries only lose their own "anywhere" rule
+with `apache.networkPolicy.httpsEgress: false`,
+`ldap.networkPolicy.ldapsEgress: false` and `<registry>.networkPolicy.httpsEgress: false`
+(set here), which need the subchart releases that have these options: older
+ones ignore them and keep HTTPS / LDAPS to anywhere. That matters only
+restricted: open, their `-outside` policies allow the same ports to anywhere.
 
 Not in it, on purpose: Sentry (served by this cluster's own ingress, see the
 next section), the in-cluster services, ClamAV's signature updates (Cloudflare: the
 clamav subchart keeps HTTPS to anywhere), Postfix's relay (the postfix chart
-allows the relay port to anywhere itself, `postfix.networkPolicy.relayEgressCidr`) and the registries (out of scope: their
-charts allow HTTPS to anywhere).
+allows the relay port to anywhere itself, `postfix.networkPolicy.relayEgressCidr`).
 
 The list was derived from configuration on 2026-12-11, not measured: the values
 files of every deployment, the CDR and BDR Data.fs (Applications,
@@ -473,7 +578,7 @@ resolved to. Two things make it go stale:
 
   ```sh
   scripts/check-egress.py -r <release> -n <namespace> \
-      -f values-egress.yaml -f values-<env>.yaml -f values-<env>-secrets.yaml
+      -f values-<env>-egress.yaml -f values-<env>.yaml -f values-<env>-secrets.yaml
   ```
 
   It renders this deployment's `-outside` policies with the same values files
@@ -541,8 +646,10 @@ breaks name resolution for the whole release: set it only where it was checked
 on the cluster (an egress policy with the selector, and the same policy with a
 label no pod has as the control). Empty (`{}`, the default): any pod of
 `kube-system`. Helm passes `global` to the subcharts: rn-apache (>= 0.4.1),
-rn-bdr-ldap (>= 0.1.8) and rn-clamav (>= 1.0.4) apply it too; postfix keeps any pod of `kube-system`, and the registries
-select the `k8s-app` label themselves.
+rn-bdr-ldap (>= 0.1.8) and rn-clamav (>= 1.0.4) apply it too, as do the
+registry charts' non-root releases (older ones, and the registries while it is
+empty, select the `k8s-app` label themselves); postfix keeps any pod of
+`kube-system`.
 
 ### Response headers and Content-Security-Policy (`ingress`)
 

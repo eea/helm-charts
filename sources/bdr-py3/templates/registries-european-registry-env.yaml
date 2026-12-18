@@ -24,7 +24,7 @@ data:
   BDR_API_URL: {{ $e.config.bdrApiUrl | quote }}
   BDR_ENDPOINT_URL: {{ $e.config.bdrEndpointUrl | quote }}
   BDR_ENDPOINT_USER: {{ $e.config.bdrEndpointUser | quote }}
-  BDR_HELPDESK_MAIL: {{ $e.config.bdrHelpDeskMail | quote }}
+  BDR_HELP_DESK_MAIL: {{ $e.config.bdrHelpDeskMail | quote }}
   BDR_HOST: {{ $e.config.bdrHost | quote }}
   DB_NAME: {{ $e.config.dbName | quote }}
   DB_SCHEMA: {{ $e.config.dbSchema | quote }}
@@ -34,7 +34,6 @@ data:
   HTTPS_VERIFY: {{ $e.config.httpsVerify | quote }}
   LOG_FILE: {{ $e.config.logFile | quote }}
   MAILS_SENDER_NAME: {{ $e.config.mailsSenderName | quote }}
-  MAIL_SUPPRESS_SEND: {{ $e.config.mailSuppressSend | quote }}
   MANUAL_VERIFY_ALL_COMPANIES: {{ $e.config.manualVerifyAllCompanies | quote }}
   REQUESTS_CA_BUNDLE: {{ $e.config.requestsCaBundle | quote }}
   SEND_MATCHING_MAILS: {{ $e.config.sendMatchingMails | quote }}
@@ -52,7 +51,8 @@ metadata:
 type: Opaque
 stringData:
   API_PASSWORD: {{ $e.secrets.apiPassword | quote }}
-  API_TOKEN: {{ $e.secrets.apiToken | quote }}
+  {{- /* every route needs it (image >= 4.0.0): without one every request is refused */}}
+  API_TOKEN: {{ required "registries.europeanRegistry.secrets.apiToken is required (the image refuses every request without one)" $e.secrets.apiToken | quote }}
   BDR_API_KEY: {{ $e.secrets.bdrApiKey | quote }}
   BDR_ENDPOINT_PASSWORD: {{ $e.secrets.bdrEndpointPassword | quote }}
   DB_PASS: {{ $e.secrets.dbPass | quote }}

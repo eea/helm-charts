@@ -33,6 +33,7 @@ data:
   DATABASES_ENGINE: {{ $r.config.databasesEngine | quote }}
   DATABASES_NAME: {{ $r.config.databasesName | quote }}
   DATABASES_USER: {{ $r.config.databasesUser | quote }}
+  DJANGO_MIGRATE: {{ $r.config.djangoMigrate | default "no" | quote }}
   EMAIL_BACKEND: {{ $r.config.emailBackend | quote }}
   ENABLE_HDV_EDITING: {{ $r.config.enableHdvEditing | quote }}
   ENABLE_HDV_RESIM_EDITING: {{ $r.config.enableHdvResimEditing | quote }}
@@ -62,8 +63,9 @@ stringData:
   DATABASES_PASSWORD: {{ $r.secrets.databasesPassword | quote }}
   LDAP_EDIT_PASSWORD: {{ $r.secrets.ldapEditPassword | quote }}
   SENTRY_DSN: {{ $r.secrets.sentryDsn | quote }}
-  {{- /* Django secret key; without one the image falls back to a key published in it */}}
-  {{- $sk := required "registries.bdrRegistry.secrets.secretKey is required (Django SECRET_KEY; the image's fallback is public)" $r.secrets.secretKey }}
+  {{- /* Django secret key; the image (>= 1.10.0) refuses to start without one
+  outside DEBUG (older ones fell back to a key published in them) */}}
+  {{- $sk := required "registries.bdrRegistry.secrets.secretKey is required (Django SECRET_KEY)" $r.secrets.secretKey }}
   {{- if eq $sk "moo4ge4F" }}{{ fail "registries.bdrRegistry.secrets.secretKey must not be the image's public default" }}{{ end }}
   SECRET_KEY: {{ $sk | quote }}
 {{- end }}
