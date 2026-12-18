@@ -317,6 +317,28 @@ questions:
     group: "Plone configuration"
     show_if: "zodbpack.enabled=true"
 
+  - variable: "plone.environment.HTTP_PROXY"
+    label: "Outbound HTTP proxy"
+    description: "Proxy URL for outbound HTTP requests (e.g. http://proxy.example.com:3128). Leave empty to disable."
+    type: "string"
+    required: false
+    default: ""
+    group: "Plone configuration"
+  - variable: "plone.environment.HTTPS_PROXY"
+    label: "Outbound HTTPS proxy"
+    description: "Proxy URL for outbound HTTPS requests. The same HTTP proxy URL can be used for both protocols. Leave empty to disable."
+    type: "string"
+    required: false
+    default: ""
+    group: "Plone configuration"
+  - variable: "plone.environment.NO_PROXY"
+    label: "Outbound proxy exclusions"
+    description: "Comma-separated hosts, domains and supported IP ranges to access directly. Include internal HTTP services when a proxy is configured."
+    type: "string"
+    required: false
+    default: ""
+    group: "Plone configuration"
+
   - variable: "plone.environment.DEFAULT_PUBLISHER"
     label: "Publisher value"
     description: "Comma separated list of the default value for the 'Publisher' field."
