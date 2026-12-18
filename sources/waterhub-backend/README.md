@@ -6,6 +6,9 @@ Deploy in the same namespace as `plone-postgres`, `waterhub-backend` and `waterh
 
 ## Releases
 
+### Version 0.8.0 - 18 December 2026
+- Automated release of [eeacms/waterhub-backend:6.1.7-4](https://github.com/eea/waterhub-backend/releases) [EEA Jenkins - [`4f377006f`](https://github.com/eea/helm-charts/commit/4f377006f66cd9b04e7f5e93f303c4581bb072dd)]
+
 ### Version 0.7.0 - 18 December 2026
 - Security: refuse the common Plone/Zope admin paths (portal_modifier, portal_purgepolicy, portal_diff, portal_setup, acl_users, manage_*, control panels with or without a separator, maintenance, manage-* views, sentry, /admin) case-insensitively from a single server-snippet, before URI rewriting; Volto's /controlpanel route stays open; serve only the exact Google verification file; refuse XML-RPC (ingress.blockXmlRpc, on by default)
 
