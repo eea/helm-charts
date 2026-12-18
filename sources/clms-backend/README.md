@@ -70,6 +70,9 @@ in staging before enabling the same policy in production.
 
 ## Releases
 
+### Version 2.54.8 - 18 December 2026
+- Allow api EU Login CLMS [GhitaB - [`3763d851b`](https://github.com/eea/helm-charts/commit/3763d851b59ccd815d7adb5d686ebc22bf521797)]
+
 ### Version 2.54.6 - 18 December 2026
 - proxy settings CLMS [GhitaB - [`5d4741951`](https://github.com/eea/helm-charts/commit/5d47419518a393f4c505e86370ffa3410adc41b8)]
 
