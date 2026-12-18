@@ -595,6 +595,10 @@ Notes:
 
 ## Releases
 
+### Version 0.55.1 - 18 December 2026
+- Fix recurring config delivery in the jobs container: write `/opt/recurring/recurring.yml` to the symlink target `/var/local/redmine/recurring.yml` instead of through the symlink (coreutils >= 9.0 `cp` refuses to write through a dangling symlink, and `/var/local/redmine` is a fresh `emptyDir` per pod, so startup silently fell back to the 3-task sample config and the SolidQueue scheduler crash-looped on the `taskman_default_mailbox` upsert); fail loudly (`set -eu`) instead of the silent sample fallback [opencode - [`e0c9b9963`](https://github.com/eea/helm-charts/commit/e0c9b9963749a4f1b080efa1622dfd37a65142fb)]
+- Seed the cron scripts into the `redmine-local` emptyDir via a `crons-seed` initContainer (the image ships them at `/var/local/redmine/crons`, which the `emptyDir` mount hides in the jobs container, so `taskman_mail` could not find `/var/local/redmine/crons/taskman_email.sh`) [opencode - [`1af45e1b1`](https://github.com/eea/helm-charts/commit/1af45e1b12d9855844d9ef994ec027289bc3239c)]
+
 ### Version 0.55.0 - 17 December 2026
 - Automated release of [eeacms/redmine:6.1.7-1.9](https://github.com/eea/eea.docker.redmine/releases) [EEA Jenkins - [`5cd3a69ba`](https://github.com/eea/helm-charts/commit/5cd3a69ba3b8f4adb8238a28f0b181feb1b466fd)]
 
