@@ -52,6 +52,9 @@ Because we are using docker, we only need to access <http://yourSonarQubeServerU
 
 ## Releases
 
+### Version 1.13.1 - 18 December 2026
+- extraEnv for sonarqube statefulset [Mihai Dobrescu - [`f4faa29c9`](https://github.com/eea/helm-charts/commit/f4faa29c9a5106808a36c30d179937caf17a605e)]
+
 ### Version 1.13.0 - 12 December 2026
 - Automated release of sonarqube:2026.6.0-developer [EEA Jenkins - [`4e3a6f454`](https://github.com/eea/helm-charts/commit/4e3a6f4545772905d71e9158aeeb47a86ddc5214)]
 
