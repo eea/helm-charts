@@ -16,7 +16,7 @@ spec:
   - Ingress
   ingress:
   - from:
-    # ingress controller (public site, /++api++, /admin)
+    # ingress controller (public site, /++api++)
     - {{- toYaml .Values.networkPolicy.ingressController | nindent 6 }}
     # pods in this namespace (Volto server-side rendering via the "backend" service)
     - podSelector: {}

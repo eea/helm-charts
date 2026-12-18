@@ -35,20 +35,6 @@ questions:
     type: "string"
     group: "General"
 
-  - variable: "nginx.basicAuth.username"
-    label: "Username for /admin"
-    description: "Set username for /admin endpoint"
-    type: "string"
-    required: true
-    group: "Nginx"
-
-  - variable: "nginx.basicAuth.password"
-    label: "Password for /admin"
-    description: "Set password for /admin endpoint (or set nginx.basicAuth.existingSecret). Without it /admin is not exposed"
-    type: "password"
-    required: true
-    group: "Nginx"
-
   - variable: "links.memcached"
     label: "Memcached service"
     description: "Leave empty when plone-postgres runs in this namespace. Only for memcached in another namespace: SERVICE.NAMESPACE"
@@ -485,12 +471,6 @@ questions:
     description: "Allow only ingress controller -> varnish -> app traffic. Disable to roll back if the site returns 502/504."
     default: true
     type: "boolean"
-    group: "Security"
-  - variable: "ingress.adminSourceRange"
-    label: "/admin allowed source ranges"
-    description: "Comma-separated CIDRs allowed to reach /admin (e.g. EEA office/VPN ranges). Empty allows all; Basic Auth still applies."
-    default: ""
-    type: "string"
     group: "Security"
   - variable: "existingSecret"
     label: "Existing Secret with credentials"

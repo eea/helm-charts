@@ -50,7 +50,7 @@ ingress:
     cert-manager.io/cluster-issuer: 01dev-eea-letsencrypt
   certificate: plone.eea.europa.eu-tls
   tls: enabled
-  # Added to the api, admin and google ingresses: hide internal headers
+  # Added to the api and google ingresses: hide internal headers
   # (Zope, Varnish, backend names) and set the same security headers as
   # eea-website.
   securityHeaders: |
@@ -80,9 +80,8 @@ ingress:
     - '(^|/)(@@)?maintenance(/|$)'
     - '(^|/)(@@)?manage-[^/]+(/|$)'
     - '(^|/)@{0,2}sentry(/|$)'
-    # Classic Plone UI and ZMI, matched like the /admin(.*) ingress path.
-    # Disabled on all environments until EEA agrees on a common way to expose
-    # it; remove this entry to open /admin again.
+    # Classic Plone UI and ZMI. The chart has no /admin Ingress any more;
+    # this entry keeps /admin refused with 403 instead of reaching Volto.
     - '^/admin'
   # Refuse requests with an XML body (XML-RPC) for the whole host.
   blockXmlRpc: true
@@ -94,17 +93,6 @@ ingress:
   # Requests per second per client IP (nginx allows bursts of 5x). Empty disables.
   rateLimit:
     api: "20"
-    admin: "5"
-  # Comma-separated CIDRs allowed to reach /admin. Empty allows all (Basic Auth still applies).
-  adminSourceRange: ""
-
-nginx:
-  basicAuth:
-    username: eeaploneadmin
-    password: ""
-    # /admin (Plone classic) is only exposed when password or existingSecret is set
-    # Existing Secret with an htpasswd "auth" key; overrides username/password
-    existingSecret: ""
 
 plone:
   serviceType: ClusterIP

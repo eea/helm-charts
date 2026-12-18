@@ -8,8 +8,7 @@ metadata:
   annotations:
     {{- /* ingress.blockedPaths and blockXmlRpc are refused here, at server
     level, so that they cover every location of this host (frontend and
-    backend ingresses alike) before any URI rewriting. This Ingress always
-    exists (the admin one depends on basic auth), and only one Ingress may
+    backend ingresses alike) before any URI rewriting. Only one Ingress may
     set a server-snippet for the host. */}}
     {{- if or .Values.ingress.blockedPaths .Values.ingress.blockXmlRpc }}
     nginx.ingress.kubernetes.io/server-snippet: |
