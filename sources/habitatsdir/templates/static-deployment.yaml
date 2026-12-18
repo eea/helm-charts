@@ -14,6 +14,9 @@ spec:
       component: static
   template:
     metadata:
+      annotations:
+        # a changed nginx configuration restarts the pod on helm upgrade
+        checksum/config: {{ include (print $.Template.BasePath "/nginx-conf.yaml") . | sha256sum }}
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: static
@@ -23,6 +26,11 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.automountServiceAccountToken }}
+      {{- with .Values.static.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
 
       containers:
       - name: {{ .Release.Name }}-static
@@ -31,8 +39,16 @@ spec:
         - name: TZ
           value: "{{ .Values.timezone }}"
         resources:
-          {{- toYaml .Values.resources | nindent 10 }}
+          {{- toYaml .Values.static.resources | nindent 10 }}
+        securityContext:
+          {{- toYaml .Values.static.securityContext | nindent 10 }}
         volumeMounts:
+        - mountPath: /var/cache/nginx
+          name: nginx-cache
+        - mountPath: /var/run
+          name: nginx-run
+        - mountPath: /tmp
+          name: tmp
         - mountPath: /etc/nginx/conf.d
           name: {{ .Release.Name }}-conf
         - mountPath: /etc/nginx/html
@@ -40,21 +56,29 @@ spec:
         - mountPath: /var/local/static
           name: {{ .Release.Name }}-static
           readOnly: true
-        - mountPath: /var/local/art17-data/maps
+        # the same paths as in the app: static/maps and static/factsheets
+        # are links to them
+        - mountPath: {{ .Values.dataDir }}/maps
           name: {{ .Release.Name }}-maps
           readOnly: true
-        - mountPath: /var/local/art17-data/factsheets
+        - mountPath: {{ .Values.dataDir }}/factsheets
           name: {{ .Release.Name }}-factsheets
           readOnly: true
         ports:
-        - containerPort: 80
+        - name: http
+          containerPort: {{ .Values.static.containerPort }}
           protocol: TCP
         readinessProbe:
           httpGet:
             path: /
-            port: 80
+            port: http
           initialDelaySeconds: 5
           periodSeconds: 20
+        livenessProbe:
+          tcpSocket:
+            port: http
+          periodSeconds: 30
+          failureThreshold: 5
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -70,6 +94,12 @@ spec:
       restartPolicy: Always
 
       volumes:
+      - name: nginx-cache
+        emptyDir: {}
+      - name: nginx-run
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}
       - name: {{ .Release.Name }}-conf
         configMap:
           name: {{ .Release.Name }}-nginx-conf

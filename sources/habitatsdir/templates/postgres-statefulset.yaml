@@ -44,7 +44,10 @@ spec:
         - name: DB_NAME
           value: art17prod
         - name: DB_PASS
-          value: {{ .Values.postgres.password }}
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "appl.fullname" . }}-env
+              key: DB_PASS
         - name: DB_SCHEMA
           value: postgresql
         - name: DB_USER
@@ -54,7 +57,10 @@ spec:
 #       - name: POSTGRES_ADDR
 #         value: art17-postgres
         - name: POSTGRES_PASSWORD
-          value: {{ .Values.postgres.psqlpw }}
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "appl.fullname" . }}-env
+              key: POSTGRES_PASSWORD
         - name: STATIC_ROOT
           value: /var/local/static
         - name: TZ

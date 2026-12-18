@@ -21,6 +21,20 @@ To set the app up for Article 12 do:
     Then copy art12-values.yaml from the sources and add the passwords etc.
     helm install art17 habitatsdir -f art12-values.yaml
 
+## Upgrading to chart 2.x
+
+Chart 2.x needs art12-viewer 3.0.0+ / art17-consultation 5.0.1+: the app runs
+as uid/gid 10001 with a read-only root filesystem, nginx as uid 10101 on port
+8080, and the passwords/keys are in a Secret.
+
+- Set `dataDir` (art12: `/var/local/art12-data`, art17: `/var/local/art17-data`,
+  the default): the maps and factsheets volumes are mounted there.
+- Before the upgrade, stop the app and chown the static, maps and factsheets
+  volumes to 10001:10001 (NFS volumes ignore `fsGroup`).
+- `migrate: "yes"` runs the database migrations when the app starts.
+- `SECRET_KEY` must be set (32+ characters); `proxyFixXFor` (default 1) is the
+  number of proxies in front of the app.
+
 ## Releases
 
 ### Version 1.0.17 - 18 December 2026

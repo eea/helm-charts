@@ -6,14 +6,15 @@ metadata:
 data:
   default.conf: |
     server {
-        listen       80;
+        listen       {{ .Values.static.containerPort }};
+        server_tokens off;
 
             location {{ .Values.staticPath }}/ {
             alias /var/local/static/;
             sendfile on;
             tcp_nopush on;
             gzip on;
-            gzip_types text/plain application/x-javascript text/css;
+            gzip_types text/plain application/javascript application/x-javascript text/javascript text/css application/json;
             expires 1d;
         }
             location / {

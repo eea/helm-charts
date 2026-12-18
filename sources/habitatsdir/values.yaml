@@ -37,16 +37,51 @@ serviceAccount:
 
 podAnnotations: {}
 
-podSecurityContext: {}
-  # fsGroup: 2000
+# The app images (art12-viewer 3.0.0+, art17-consultation 5.0.1+) run as
+# uid/gid 10001 with a read-only root filesystem (/tmp is an emptyDir).
+# Existing volumes must be owned by 10001 (fsGroup is ignored by NFS volumes):
+# run the chown Job before upgrading from an older image.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  # OnRootMismatch: only when the top directory is not already right
+  fsGroup: 10001
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
 
-securityContext: {}
-  # capabilities:
-  #   drop:
-  #   - ALL
-  # readOnlyRootFilesystem: true
-  # runAsNonRoot: true
-  # runAsUser: 1000
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+# The pods do not use the Kubernetes API: no service account token in them.
+automountServiceAccountToken: false
+
+# Where the image links static/maps and static/factsheets to: the maps and
+# factsheets volumes are mounted here in the app and in nginx.
+# art12: /var/local/art12-data, art17: /var/local/art17-data
+dataDir: /var/local/art17-data
+
+# MIGRATE=yes runs "flask db upgrade" when the app starts
+migrate: "no"
+# Bundled JS/CSS (built in the image) unless True
+assetsDebug: "False"
+# Number of proxies in front of the app (the ingress controller): client IP
+# for the login rate limits, https links
+proxyFixXFor: "1"
+# Strict-Transport-Security max-age; 0: the header is not sent
+hstsSeconds: "0"
+# art17 only; leave empty to keep the image default (changing it on an
+# existing database invalidates the reset/confirm links already sent)
+securityPasswordSalt: ""
+# More environment variables for the app, e.g.
+#   GUNICORN_WORKERS: "4"
+#   LOGIN_RATE_LIMIT: "10 per minute;50 per hour"
+extraEnv: {}
 
 service:
   type: ClusterIP
@@ -80,19 +115,40 @@ ingress:
 
 resources:
   requests:
+    cpu: 250m
     memory: 256Mi
   limits:
+    cpu: "2"
     memory: 256Mi
 
 nodeSelector: {}
 tolerations: []
 affinity: {}
 
+# nginx serving the static files (and maps, factsheets): the official image
+# as a non-root user with no capabilities, listening on containerPort (not
+# 80, a privileged port; the Service keeps port 80). It writes only to
+# emptyDir volumes. No fsGroup: the volumes are the app's (10001), read here.
 static:
+  containerPort: 8080
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 10101
+    runAsGroup: 10101
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   resources:
     requests:
+      cpu: 50m
       memory: 32Mi
     limits:
+      cpu: 500m
       memory: 64Mi
 
 postgres:
