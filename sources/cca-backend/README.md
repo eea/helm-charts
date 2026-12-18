@@ -10,6 +10,9 @@ and the broken-links cron job.
 Sensitive values are intentionally left empty in `values.yaml`.
 ## Releases
 
+### Version 0.24.4 - 18 December 2026
+- bump appVersion to v11.0.105-plone6.1 - enable-xmlrpc off, set via etc/zope.conf.d in the image. base image and all 288 packages unchanged (preflight: package sets identical, add-on 7.6, Zope boots clean) [Tiberiu Ichim - [`fa702a949`](https://github.com/eea/helm-charts/commit/fa702a949553391d4aeec3efe567b258102996b7)]
+
 ### Version 0.24.3 - 18 December 2026
 - 2026-12-15 Plone hotfix edge guards on the cca-api, cca-images, cca-redirects and cca-vibriomap ingresses; merge instead of clobber the values-level configuration-snippet; stop values-level proxy-body-size duplicating the template's own key (kubeconform) [Tiberiu Ichim - [`dbe14f945`](https://github.com/eea/helm-charts/commit/dbe14f945e9e2b65af94f2b9f26b76171cd0def9)]
 
