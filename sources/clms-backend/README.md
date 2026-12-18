@@ -69,6 +69,9 @@ in staging before enabling the same policy in production.
 
 ## Releases
 
+### Version 2.54.6 - 18 December 2026
+- proxy settings CLMS [GhitaB - [`5d4741951`](https://github.com/eea/helm-charts/commit/5d47419518a393f4c505e86370ffa3410adc41b8)]
+
 ### Version 2.54.4 - 17 December 2026
 - enable-xmlrpc off CLMS [GhitaB - [`501a024ab`](https://github.com/eea/helm-charts/commit/501a024abeff4594c56cea3b2b2619d83a199b39)]
 
