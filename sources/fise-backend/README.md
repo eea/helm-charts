@@ -10,6 +10,9 @@ This chart deployes the Forest Information System of Europe website backend app
 
 ## Releases
 
+### Version 1.76.0 - 18 December 2026
+- Automated release of [eeacms/fise-backend:6.1.7-4](https://github.com/eea/fise-backend/releases) [EEA Jenkins - [`e31ac7c61`](https://github.com/eea/helm-charts/commit/e31ac7c61f96bbbbe518f3782e292e1e5565f4bd)]
+
 ### Version 1.75.2 - 16 December 2026
 - Automated release of [eeacms/fise-backend:6.1.7-3.beta1](https://github.com/eea/fise-backend/releases) [EEA Jenkins - [`a6696424e`](https://github.com/eea/helm-charts/commit/a6696424e63ed912e48adb0c7c37cfcb9b923230)]
 
