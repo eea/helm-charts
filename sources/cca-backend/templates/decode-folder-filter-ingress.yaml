@@ -13,7 +13,7 @@ metadata:
 {{ . | nindent 6 }}
     {{- end }}
     nginx.ingress.kubernetes.io/proxy-body-size: 100m
-  {{- with (include "cca-backend.ingressAnnotationsWithoutSnippet" .) }}
+  {{- with (include "cca-backend.ingressAnnotationsWithoutOwned" .) }}
     {{- . | nindent 4 }}
   {{- end }}
 spec:

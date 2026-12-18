@@ -104,23 +104,33 @@ more_set_headers "X-XSS-Protection: 0";
 {{- end }}
 
 {{/*
-Render .Values.ingress.annotations except configuration-snippet.
+Render .Values.ingress.annotations except the keys this chart's own ingress
+templates already set.
 
-An ingress can carry only one configuration-snippet. The ingress templates set
-that key themselves (the tool guards above) and then appended
-.Values.ingress.annotations verbatim underneath it. A values-level
-configuration-snippet would therefore have produced a duplicate YAML key, and
-the last one wins - silently deleting the guards.
+Two keys are owned by the templates and must not be appended a second time:
 
-The key is not dropped, it is merged: see ingressValuesSnippet below, which is
-appended to the same block. Only the remaining annotations are rendered here, so
-neither side can clobber the other. cca-frontend's admin-ingress.yaml omits the
-key this way already (e16a8cda0); the difference is that cca-frontend/ingress.yaml
-has a live values-level snippet (the /[a-z]{2}/mission 301 to the mission
-portal) that must survive, so merging is not optional here.
+  configuration-snippet  - the tool guards live here (see ingressValuesSnippet,
+                           which merges whatever values carries into the same
+                           block rather than dropping it)
+  proxy-body-size        - hardcoded to 100m in api-, images-, vibriomap- and
+                           decode-folder-filter-ingress.yaml, and also present
+                           in this chart's default values.yaml
+
+An ingress annotation block is a YAML map, so appending the values verbatim
+under a key the template already wrote produces a duplicate key. Helm renders it
+and Kubernetes rejects it - kubeconform catches it as `key
+"nginx.ingress.kubernetes.io/proxy-body-size" already set in map`. That has been
+latent on main for a while: it only shows when the chart is rendered with the
+default values, which is what the CI lint job does, and the job only validates
+charts a PR touched. Production never hit it because the deployed cca-backend
+values carry only cert-manager.io/cluster-issuer under ingress.annotations.
+
+The fix is to skip the owned keys, not to delete the hardcoded 100m: the
+deployed values do not set proxy-body-size, so removing the template line would
+have dropped the 100 MiB upload limit in production.
 */}}
-{{- define "cca-backend.ingressAnnotationsWithoutSnippet" -}}
-{{- $omitted := omit (default dict .Values.ingress.annotations) "nginx.ingress.kubernetes.io/configuration-snippet" -}}
+{{- define "cca-backend.ingressAnnotationsWithoutOwned" -}}
+{{- $omitted := omit (default dict .Values.ingress.annotations) "nginx.ingress.kubernetes.io/configuration-snippet" "nginx.ingress.kubernetes.io/proxy-body-size" -}}
 {{- with $omitted }}
 {{- toYaml . }}
 {{- end }}
