@@ -74,6 +74,6 @@ nginx snippet that answers 403 for every ingress.blockedPaths regex.
 {{- define "appl.blockSnippet" -}}
 {{- range $i, $path := .Values.ingress.blockedPaths }}
 {{- if $i }}{{ "\n" }}{{ end -}}
-if ($uri ~ "{{ $path }}") { return 403; }
+if ($uri ~* "{{ $path }}") { return 403; }
 {{- end }}
 {{- end }}

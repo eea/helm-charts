@@ -6,6 +6,9 @@ Deploy in the same namespace as `plone-postgres`, `waterhub-backend` and `waterh
 
 ## Releases
 
+### Version 0.7.0 - 18 December 2026
+- Security: refuse the common Plone/Zope admin paths (portal_modifier, portal_purgepolicy, portal_diff, portal_setup, acl_users, manage_*, control panels with or without a separator, maintenance, manage-* views, sentry, /admin) case-insensitively from a single server-snippet, before URI rewriting; Volto's /controlpanel route stays open; serve only the exact Google verification file; refuse XML-RPC (ingress.blockXmlRpc, on by default)
+
 ### Version 0.6.0 - 17 December 2026
 - Security: deny /admin (classic Plone UI and ZMI) and, like eea-website, portal_modifier, portal_setup, acl_users, manage_* and sentry views (ingress.blockedPaths); refuse POST to @login, @users, reset-password and classic login forms through ++api++ (ingress.blockLocalLogin, on by default) so only Entra ID login is possible; hide internal Zope/Varnish headers and add HSTS preload and Permissions-Policy on the backend ingresses
 

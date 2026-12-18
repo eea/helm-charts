@@ -8,11 +8,10 @@ metadata:
     {{- include "appl.labels" . | nindent 4 }}
     component: waterhub-google-admin
   annotations:
-    nginx.ingress.kubernetes.io/rewrite-target: /VirtualHostBase/https/{{ .Values.plone.hostname }}:443/{{ .Values.plone.site }}/VirtualHostRoot/_vh_admin/{{ .Values.plone.googleUrl }}$1
+    nginx.ingress.kubernetes.io/rewrite-target: /VirtualHostBase/https/{{ .Values.plone.hostname }}:443/{{ .Values.plone.site }}/VirtualHostRoot/_vh_admin/{{ .Values.plone.googleUrl }}
     nginx.ingress.kubernetes.io/use-regex: "true"
     nginx.ingress.kubernetes.io/proxy-body-size: 100m
     nginx.ingress.kubernetes.io/configuration-snippet: |
-      {{- include "appl.blockSnippet" . | nindent 6 }}
       {{- with .Values.ingress.securityHeaders }}
       {{- . | nindent 6 }}
       {{- end }}
@@ -26,7 +25,8 @@ spec:
   - host: {{ .Values.plone.hostname }}
     http:
       paths:
-      - path: /{{ .Values.plone.googleUrl }}(.*)
+      # Only the exact verification file.
+      - path: /{{ .Values.plone.googleUrl | replace "." "\\." }}$
         pathType: ImplementationSpecific
         backend:
           service:

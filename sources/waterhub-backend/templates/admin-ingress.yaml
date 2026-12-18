@@ -12,7 +12,6 @@ metadata:
     nginx.ingress.kubernetes.io/use-regex: "true"
     nginx.ingress.kubernetes.io/proxy-body-size: 100m
     nginx.ingress.kubernetes.io/configuration-snippet: |
-      {{- include "appl.blockSnippet" . | nindent 6 }}
       {{- with .Values.ingress.securityHeaders }}
       {{- . | nindent 6 }}
       {{- end }}
