@@ -41,16 +41,19 @@ commonEnv:
   EXCLUDE_REPORTS_IDS: ""
   PUBLIC_REPORTS_IDS: ""
 
-# Security settings of the web and cron pods (the same image). The image runs
-# as uid 1000 and writes only to /tmp (an emptyDir), the static files volume
-# and the logging volume. Jenkins' smoke test runs it the same way.
+# Security settings of the web and cron pods (the same image). The image is
+# built for uid 1000 but runs as any uid: it writes only to /tmp (an
+# emptyDir), the static files volume and the logging volume. Here it runs as
+# 10001 (a uid above 10000, outside the range of host users). Moving an
+# existing release from 1000 to 10001: chown both volumes to 10001:10001
+# first (fsGroup may not change ownership on NFS).
 podSecurityContext:
   runAsNonRoot: true
-  runAsUser: 1000
-  runAsGroup: 1000
-  # volumes are made writable for group 1000 (replaces the manual chown);
+  runAsUser: 10001
+  runAsGroup: 10001
+  # volumes are made writable for group 10001 (where the storage supports it);
   # OnRootMismatch: only when the top directory is not already right
-  fsGroup: 1000
+  fsGroup: 10001
   fsGroupChangePolicy: OnRootMismatch
   seccompProfile:
     type: RuntimeDefault
@@ -178,10 +181,13 @@ web:
     type: ClusterIP
     port: 8000
     nodePort: ""
+  # CPU: the limit stays high, long reports and exports use a whole core
   resources:
     requests:
+      cpu: 250m
       memory: 1Gi
     limits:
+      cpu: "2"
       memory: 2Gi
   env:
     LOGSPOUT: ""
@@ -213,8 +219,10 @@ cron:
     - ./docker-entrypoint.cron.sh
   resources:
     requests:
+      cpu: 100m
       memory: 512Mi
     limits:
+      cpu: "1"
       memory: 1Gi
   env:
     DEBUG: ""
@@ -245,8 +253,10 @@ postfix:
     tag: "3.5-1.2"
   resources:
     requests:
+      cpu: 50m
       memory: 64Mi
     limits:
+      cpu: 500m
       memory: 64Mi
   timezone: Europe/Copenhagen
 
@@ -261,11 +271,16 @@ webserver:
       port: http
     periodSeconds: 30
     failureThreshold: 5
-  # The official nginx image: the master process starts as root (port 80,
-  # then it switches the workers to the nginx user), so only the
-  # capabilities it needs for that are kept. Writable: /var/cache/nginx,
-  # /var/run and /tmp (emptyDir volumes).
+  # The official nginx image, run as a non-root user with no capabilities:
+  # it listens on containerPort (not 80, a privileged port; the Service keeps
+  # port 80) and writes only to /var/cache/nginx, /var/run and /tmp
+  # (emptyDir volumes, writable by any uid). No fsGroup: the static files
+  # volume is shared with web (fsGroup 10001) and only read here.
+  containerPort: 8080
   podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 10101
+    runAsGroup: 10101
     seccompProfile:
       type: RuntimeDefault
   securityContext:
@@ -274,11 +289,6 @@ webserver:
     capabilities:
       drop:
         - ALL
-      add:
-        - CHOWN
-        - SETUID
-        - SETGID
-        - NET_BIND_SERVICE
   image:
     pullPolicy: IfNotPresent
   service:
@@ -287,8 +297,10 @@ webserver:
     nodePort: ""
   resources:
     requests:
+      cpu: 50m
       memory: 64Mi
     limits:
+      cpu: 500m
       memory: 128Mi
   nodeSelector: {}
   tolerations: []

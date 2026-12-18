@@ -3,6 +3,7 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: {{ include "appl.webserverName" . }}
+  namespace: {{ .Release.Namespace }}
   labels:
     {{- include "appl.labels" . | nindent 4 }}
     component: webserver

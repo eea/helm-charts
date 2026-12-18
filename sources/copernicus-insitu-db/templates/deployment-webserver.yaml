@@ -2,6 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ include "appl.webserverName" . }}
+  namespace: {{ .Release.Namespace }}
   labels:
     {{- include "appl.labels" . | nindent 4 }}
     component: webserver
@@ -36,7 +37,7 @@ spec:
           imagePullPolicy: {{ .Values.webserver.image.pullPolicy }}
           ports:
             - name: http
-              containerPort: {{ .Values.webserver.service.port }}
+              containerPort: {{ .Values.webserver.containerPort }}
               protocol: TCP
           securityContext:
             {{- toYaml .Values.webserver.securityContext | nindent 12 }}

@@ -3,6 +3,7 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: {{ include "appl.loggingClaimName" . }}
+  namespace: {{ .Release.Namespace }}
   labels:
     {{- include "appl.labels" . | nindent 4 }}
     component: logging
