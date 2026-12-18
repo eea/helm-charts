@@ -57,6 +57,9 @@ controller such as External Secrets or SealedSecrets.
 
 ## Releases
 
+### Version 0.3.0 - 18 December 2026
+- reportek.bdr-registry 1.10.1 (non-root uid 1000, read-only root filesystem, no capabilities, no SA token, emptyDirs for /tmp and logs), NetworkPolicy by allowedComponents with egress to the release's services only, TCP probes, DJANGO_MIGRATE, ALLOWED_HOSTS only when set [Olimpiu Rob - [`204ea86cd`](https://github.com/eea/helm-charts/commit/204ea86cdcd666ce979e21ddfbc2f79f0263859c)]
+
 ### Version 0.2.2 - 03 December 2026
 - Run with all capabilities dropped, DEBUG off by default, namespace-only ingress, require SECRET_KEY in inline mode, pinned helm test [Olimpiu Rob - [`bcacaa8c0`](https://github.com/eea/helm-charts/commit/bcacaa8c09c4c85da82de9d0bdca8a53f9556fde)]
 
