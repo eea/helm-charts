@@ -37,6 +37,9 @@ as uid/gid 10001 with a read-only root filesystem, nginx as uid 10101 on port
 
 ## Releases
 
+### Version 2.0.0 - 18 December 2026
+- Harden habitatsdir for art12-viewer 3.0.0 / art17-consultation 5.0.1: [Diana Boiangiu - [`05dff02a1`](https://github.com/eea/helm-charts/commit/05dff02a11e491dc7762722701fb4b1cbe41d724)]
+
 ### Version 1.0.17 - 18 December 2026
 - Automated release of nginx:1.31.11 [EEA Jenkins - [`9091c0e57`](https://github.com/eea/helm-charts/commit/9091c0e573aee4b2f020a6e4fa56bca7df5a676b)]
 
