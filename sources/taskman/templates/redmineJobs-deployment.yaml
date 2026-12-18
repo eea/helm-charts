@@ -92,6 +92,28 @@ spec:
           mountPath: /addons
         - name: plugins-workdir
           mountPath: /work/plugins
+      - name: {{ .Release.Name }}-crons-seed
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        securityContext:
+          {{- toYaml .Values.redmine.securityContext | nindent 10 }}
+        command: ["/bin/sh", "-c"]
+        args:
+        - |
+          set -eu
+          # The image ships the cron scripts at /var/local/redmine/crons, but
+          # in the jobs container the redmine-local emptyDir is mounted at
+          # /var/local/redmine, hiding the image content there. In this init
+          # container the volume is mounted at /redmine-local instead, so the
+          # image tree is still visible and the scripts can be copied into
+          # the volume (the recurring tasks run /var/local/redmine/crons/*).
+          mkdir -p /redmine-local/crons
+          for f in /var/local/redmine/crons/*; do
+            cp -a "$f" /redmine-local/crons/
+          done
+        volumeMounts:
+        - name: redmine-local
+          mountPath: /redmine-local
       {{- if .Values.redmine.databaseCipherKey }}
       - name: {{ .Release.Name }}-configuration-seed
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
