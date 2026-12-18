@@ -23,6 +23,9 @@ To set the app up for Article 12 do:
 
 ## Releases
 
+### Version 1.0.17 - 18 December 2026
+- Automated release of nginx:1.31.11 [EEA Jenkins - [`9091c0e57`](https://github.com/eea/helm-charts/commit/9091c0e573aee4b2f020a6e4fa56bca7df5a676b)]
+
 ### Version 1.0.16 - 26 November 2026
 - Automated release of nginx:1.31.10 [Valentina Balan - [`2f91df0b9`](https://github.com/eea/helm-charts/commit/2f91df0b9cc992e29b57da538f3f58cba538355f)]
 
