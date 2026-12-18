@@ -43,7 +43,6 @@ debug: "False"
 djangoCollectStatic: "no"
 djangoLoadFixtures: "no"
 djangoMigrate: "no"
-ecrAcceptedCompaniesStatus: VALID,REVISION
 ecrCompanyPath: /undertaking/[domain]/list
 ecrDomains: FGAS,ODS
 ecrPersonPath: /user/list
@@ -56,12 +55,14 @@ emailSender: ""
 frameCookies: ""
 frameUrl: ""
 frameVerifySsl: "False"
-mailHost: postfix:25
 notificationsToken: ""
 redisHost: redis
 redisPort: "6379"
+# Django SECRET_KEY, required with inlineEnv (image >= 1.5.0 refuses to start
+# without one outside DEBUG). With inlineEnv: false, the envFrom Secret must
+# provide SECRET_KEY.
+secretKey: ""
 sentryDsn: ""
-siteUrl: /notifications/
 staticRoot: /var/local/bdr.registry.notifications/static
 staticUrl: /notifications-static/
 useSidemenu: "True"
@@ -71,9 +72,9 @@ deploymentArgs: []
 
 serviceAccount:
   # Specifies whether a service account should be created
-  create: true
-  # Automatically mount a ServiceAccount's API credentials?
-  automount: true
+  create: false
+  # The pod does not mount the token either way (the app never calls the API)
+  automount: false
   # Annotations to add to the service account
   annotations: {}
   # The name of the service account to use.
@@ -84,29 +85,66 @@ serviceAccount:
 networkPolicy:
   # -- Enable network policy
   enabled: false
-  additionalIngress: []
-  # -- Additional ingress rules
-  additionalEgress: []
-  # -- Additional egress rules
+  # -- Components (app.kubernetes.io/component) of the pods of this release
+  # allowed in on the service port: Apache (users reach the notifications
+  # through it), the Zope instances, the cron jobs (cron-sync: /fetch/) and
+  # the test pod (helm-test). [] for a release that serves nothing (the
+  # qcluster worker, which has no test pod). Other clients go in
+  # additionalIngress.
+  allowedComponents:
+    - apache
+    - zope
+    - cron-sync
+    - helm-test
   # -- `app.kubernetes.io/component` label of the Redis/Valkey pod (same release) that egress on redisPort is allowed to
   redisComponent: valkey
+  # -- HTTPS (443) to anywhere outside the cluster. false when the parent chart
+  # allows the exact destinations itself (another NetworkPolicy for these pods,
+  # or additionalEgress)
+  httpsEgress: true
+  # -- Address ranges excluded from the HTTPS egress rule: the cluster's pod
+  # and service networks (RKE2 defaults) and link-local addresses (the cloud
+  # metadata endpoint). global.clusterCidrs, when the parent chart sets it, wins.
+  clusterCidrs:
+    - 10.42.0.0/16
+    - 10.43.0.0/16
+    - 169.254.0.0/16
+  # -- Extra ingress rules
+  additionalIngress: []
+  # -- Extra egress rules
+  additionalEgress: []
+  # -- Other NetworkPolicy spec keys (not podSelector, policyTypes, ingress, egress)
   spec: {}
 
 podAnnotations: {}
 podLabels: {}
 
+# The image (>= 1.5.0) runs as uid/gid 1000 with read-only code. fsGroup
+# makes the static files volume writable by that group where the volume type
+# supports it (not NFS: there the volume must belong to uid 1000 already).
 podSecurityContext:
-  {}
-  # fsGroup: 2000
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
 
+# Read-only root filesystem: the app writes only to /tmp (gunicorn control
+# socket, the role file of the health check, uploads) and the static files
+# volume, both mounted by the chart
 securityContext:
-  {}
-  # capabilities:
-  #   drop:
-  #   - ALL
-  # readOnlyRootFilesystem: true
-  # runAsNonRoot: true
-  # runAsUser: 1000
+  runAsNonRoot: true
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+# Size limit of the emptyDir on /tmp; past it the kubelet evicts the pod.
+# "" for no limit.
+tmpSizeLimit: 256Mi
 
 service:
   type: ClusterIP
@@ -125,11 +163,18 @@ resources:
   #   cpu: 100m
   #   memory: 128Mi
 
+# The web server's (not the qcluster worker's, deploymentArgs, which has its
+# own). /healthz answers before the host check and the database (image >= 1.5.0)
+# but from the same worker threads as the requests (/fetch/ runs a sync inside
+# one): readiness uses it, liveness only checks that the port is open, so busy
+# threads do not restart the pod mid-request
 readinessProbe:
-  tcpSocket:
+  httpGet:
+    path: /healthz
     port: http
   initialDelaySeconds: 15
   periodSeconds: 10
+  timeoutSeconds: 5
 livenessProbe:
   tcpSocket:
     port: http

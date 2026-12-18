@@ -1,15 +1,34 @@
+{{- /* The qcluster worker (deploymentArgs) listens on no port: nothing to test */ -}}
+{{- if not .Values.deploymentArgs }}
 apiVersion: v1
 kind: Pod
 metadata:
   name: "{{ include "appl.fullname" . }}-test-connection"
   labels:
     {{- include "appl.labels" . | nindent 4 }}
+    # With networkPolicy.enabled, the notifications admit this pod only if
+    # networkPolicy.allowedComponents lists helm-test
+    app.kubernetes.io/component: helm-test
   annotations:
     "helm.sh/hook": test
 spec:
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    seccompProfile:
+      type: RuntimeDefault
   containers:
     - name: wget
-      image: busybox
+      image: busybox:1.38.0
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
       command: ['wget']
-      args: ['{{ include "appl.fullname" . }}:{{ .Values.service.port }}']
+      args: ['-q', '-O', '/dev/null', '-T', '10', 'http://{{ include "appl.fullname" . }}:{{ .Values.service.port }}/healthz']
   restartPolicy: Never
+{{- end }}

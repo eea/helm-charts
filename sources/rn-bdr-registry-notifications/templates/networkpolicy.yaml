@@ -1,4 +1,12 @@
 {{- if .Values.networkPolicy.enabled }}
+{{- range $k := list "podSelector" "policyTypes" "ingress" "egress" }}
+{{- if hasKey ($.Values.networkPolicy.spec | default dict) $k }}
+{{- fail (printf "networkPolicy.spec.%s would duplicate a key the chart renders; use networkPolicy.additionalIngress / additionalEgress for extra rules" $k) }}
+{{- end }}
+{{- end }}
+{{- /* The cluster's own ranges: global.clusterCidrs (set once by the parent
+chart), else networkPolicy.clusterCidrs */}}
+{{- $clusterCidrs := ((.Values.global).clusterCidrs | default .Values.networkPolicy.clusterCidrs) | default list }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -15,44 +23,50 @@ spec:
     - Ingress
     - Egress
   ingress:
-    # Allow ingress controller access
+    {{- with .Values.networkPolicy.allowedComponents }}
+    # The service port (the container's), only from the pods of this release
+    # whose component is listed in networkPolicy.allowedComponents
     - from:
-        - namespaceSelector:
+        - podSelector:
             matchLabels:
-              kubernetes.io/metadata.name: kube-system
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: rke2-ingress-nginx
-    # Allow same namespace access
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: {{ .Release.Namespace }}
+              app.kubernetes.io/instance: {{ $.Release.Name }}
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values:
+                  {{- toYaml . | nindent 18 }}
       ports:
         - protocol: TCP
-          port: {{ .Values.service.port }}
+          port: {{ $.Values.service.port }}
+    {{- end }}
     {{- with .Values.networkPolicy.additionalIngress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
   egress:
-    # Allow DNS resolution
+    # DNS: the cluster DNS pods (global.clusterDnsPodSelector when the parent
+    # chart sets it, else k8s-app kube-dns / coredns)
     - to:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: kube-system
           podSelector:
+            {{- with (.Values.global).clusterDnsPodSelector }}
+            {{- toYaml . | nindent 12 }}
+            {{- else }}
             matchExpressions:
               - key: k8s-app
                 operator: In
                 values:
                   - kube-dns
                   - coredns
+            {{- end }}
       ports:
         - protocol: UDP
           port: 53
         - protocol: TCP
           port: 53
-    # Allow access to Zope, LDAP, Postgres, Postfix, port 443 everywhere
+    # The European cache registry (ECR_REGISTRY_URL) and the BDR registry
+    # (BDR_REGISTRY_URL) of this release
     - to:
         - podSelector:
             matchLabels:
@@ -64,21 +78,21 @@ spec:
     - to:
         - podSelector:
             matchLabels:
+              app.kubernetes.io/component: bdr-registry
+              app.kubernetes.io/instance: {{ .Release.Name }}
+      ports:
+        - protocol: TCP
+          port: 12300
+    # Zope, PostgreSQL, Postfix and Redis/Valkey of this release (no LDAP: the
+    # app has no LDAP code, the users come from the Zope frame)
+    - to:
+        - podSelector:
+            matchLabels:
               app.kubernetes.io/component: zope
               app.kubernetes.io/instance: {{ .Release.Name }}
       ports:
         - protocol: TCP
           port: 8080
-    - to:
-        - podSelector:
-            matchLabels:
-              app.kubernetes.io/component: auth
-              app.kubernetes.io/instance: {{ .Release.Name }}
-      ports:
-        - protocol: TCP
-          port: 389
-        - protocol: TCP
-          port: 636
     - to:
         - podSelector:
             matchLabels:
@@ -103,12 +117,20 @@ spec:
       ports:
         - protocol: TCP
           port: {{ .Values.redisPort | int }}
+    {{- if .Values.networkPolicy.httpsEgress }}
+    # HTTPS outside the cluster (except global.clusterCidrs, else
+    # networkPolicy.clusterCidrs)
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
+            {{- with $clusterCidrs }}
+            except:
+              {{- toYaml . | nindent 14 }}
+            {{- end }}
       ports:
         - protocol: TCP
           port: 443
+    {{- end }}
     {{- with .Values.networkPolicy.additionalEgress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}

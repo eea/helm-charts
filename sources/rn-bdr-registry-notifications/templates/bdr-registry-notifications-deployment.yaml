@@ -31,6 +31,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
@@ -62,18 +63,23 @@ spec:
             - name: UWSGI_PORT
               value: {{ .Values.service.port | quote }}
             {{- if .Values.inlineEnv }}
+            {{- with .Values.allowedHosts }}
+            {{- /* "" would stop Django (not a list): unset, the image's default applies */}}
             - name: ALLOWED_HOSTS
-              value: {{ .Values.allowedHosts | quote }}
+              value: {{ . | quote }}
+            {{- end }}
             - name: APP_REVERSE_PROXY
               value: {{ .Values.appReverseProxy | quote }}
             - name: BCC
-              value: {{ .Values.bcc }}
+              value: {{ .Values.bcc | quote }}
             - name: BDR_API_PASSWORD
               value: {{ .Values.bdrApiPassword | quote }}
             - name: BDR_API_USER
               value: {{ .Values.bdrApiUser | quote }}
             - name: BDR_REGISTRY_TOKEN
               value: {{ .Values.bdrRegistryToken | quote }}
+            - name: BDR_REGISTRY_URL
+              value: {{ .Values.bdrRegistryUrl | quote }}
             - name: BDR_SERVER_URL
               value: {{ .Values.bdrServerUrl | quote }}
             - name: BDR_SIDEMENU_URL
@@ -96,8 +102,6 @@ spec:
               value: {{ .Values.djangoLoadFixtures | quote }}
             - name: DJANGO_MIGRATE
               value: {{ .Values.djangoMigrate | quote }}
-            - name: ECR_ACCEPTED_COMPANIES_STATUS
-              value: {{ .Values.ecrAcceptedCompaniesStatus | quote }}
             - name: ECR_COMPANY_PATH
               value: {{ .Values.ecrCompanyPath | quote }}
             - name: ECR_DOMAINS
@@ -122,8 +126,6 @@ spec:
               value: {{ .Values.frameUrl | quote }}
             - name: FRAME_VERIFY_SSL
               value: {{ .Values.frameVerifySsl | quote }}
-            - name: MAIL_HOST
-              value: {{ .Values.mailHost | quote }}
             - name: NOTIFICATIONS_TOKEN
               value: {{ .Values.notificationsToken | quote }}
             - name: REDIS_HOST
@@ -132,14 +134,15 @@ spec:
               value: {{ .Values.redisPort | quote }}
             - name: SENTRY_DSN
               value: {{ .Values.sentryDsn | quote }}
-            - name: SITE_URL
-              value: {{ .Values.siteUrl | quote }}
+            {{- /* the image (>= 1.5.0) refuses to start without one outside DEBUG */}}
+            - name: SECRET_KEY
+              value: {{ required "secretKey is required with inlineEnv (Django SECRET_KEY)" .Values.secretKey | quote }}
             - name: STATIC_ROOT
               value: {{ .Values.staticRoot | quote }}
             - name: STATIC_URL
               value: {{ .Values.staticUrl | quote }}
             - name: TZ
-              value: {{ .Values.timezone }}
+              value: {{ .Values.timezone | quote }}
             - name: USE_SIDEMENU
               value: {{ .Values.useSidemenu | quote }}
             - name: USE_ZOPE_LAYOUT
@@ -173,10 +176,20 @@ spec:
           volumeMounts:
             - mountPath: /var/local/bdr.registry.notifications/static
               name: {{ include "appl.fullname" . }}-static
+            # the only other writable path (readOnlyRootFilesystem)
+            - mountPath: /tmp
+              name: tmp
       volumes:
         - name: {{ include "appl.fullname" . }}-static
           persistentVolumeClaim:
             claimName: {{ include "appl.fullname" . }}-static
+        - name: tmp
+          {{- with .Values.tmpSizeLimit }}
+          emptyDir:
+            sizeLimit: {{ . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
