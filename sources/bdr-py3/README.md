@@ -866,6 +866,9 @@ schedule deadlines prevent a hung job from blocking future executions under
 
 ## Releases
 
+### Version 1.3.0 - 18 December 2026
+- non-root registries (bdr-registry 1.10.1, notifications 1.5.1, european.cache.registry 4.0.1) with their own NetworkPolicies and pinned external egress, required registry API token, notifications get BDR_REGISTRY_URL and the async worker does not migrate, LDAP no longer admits the notifications, registry upgrade steps in the README, subchart updates [Olimpiu Rob - [`b198fd0d7`](https://github.com/eea/helm-charts/commit/b198fd0d7a6e4de773cc8fe4defdccfda0a0a234)]
+
 ### Version 1.2.0 - 17 December 2026
 - own PostgreSQL replacing Bitnami, per-pod NetworkPolicies with pinned external egress, VPN-only admin paths, single ingress CSP with Sentry reporting, emptyDir /tmp, subchart updates [Olimpiu Rob - [`7daad9a19`](https://github.com/eea/helm-charts/commit/7daad9a1904d822c69a1a572863eecb1d9bf4ee5)]
 
