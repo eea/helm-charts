@@ -386,6 +386,9 @@ between the two files.
 
 ## Releases
 
+### Version 1.2.1 - 18 December 2026
+- Automated release of [eeacms/reportek-cdr:6.4-3](https://github.com/eea/eea.docker.reportek.cdr-instance/releases) [EEA Jenkins - [`82e9c4226`](https://github.com/eea/helm-charts/commit/82e9c422670f5760b811fd7543b679f2522cd2d2)]
+
 ### Version 1.2.0 - 17 December 2026
 - per-pod NetworkPolicies with pinned external egress, Valkey auth, emptyDir /tmp, configurable response headers and CSP reporting, subchart updates [Olimpiu Rob - [`bdbdf6414`](https://github.com/eea/helm-charts/commit/bdbdf6414dbeee5625dc75a9810f9ff1303280d4)]
 
