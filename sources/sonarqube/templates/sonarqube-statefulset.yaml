@@ -43,6 +43,9 @@ spec:
         env:
         - name: TZ
           value: "{{ .Values.timezone }}"
+        {{- with .Values.sonarqube.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
         securityContext:
           {{- toYaml .Values.securityContext | nindent 10 }}
         volumeMounts:
