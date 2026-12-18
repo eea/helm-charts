@@ -10,6 +10,9 @@ and the broken-links cron job.
 Sensitive values are intentionally left empty in `values.yaml`.
 ## Releases
 
+### Version 0.25.0 - 18 December 2026
+- Automated release of [eeacms/eea.docker.plone-climateadapt:v11.0.105-plone6.1](https://github.com/eea/eea.docker.plone-climateadapt/releases) [EEA Jenkins - [`8650639b3`](https://github.com/eea/helm-charts/commit/8650639b3dbdfd94bf50c247b399c734b1c518ef)]
+
 ### Version 0.24.3 - 18 December 2026
 - 2026-12-15 Plone hotfix edge guards on the cca-api, cca-images, cca-redirects and cca-vibriomap ingresses; merge instead of clobber the values-level configuration-snippet; stop values-level proxy-body-size duplicating the template's own key (kubeconform) [Tiberiu Ichim - [`dbe14f945`](https://github.com/eea/helm-charts/commit/dbe14f945e9e2b65af94f2b9f26b76171cd0def9)]
 
