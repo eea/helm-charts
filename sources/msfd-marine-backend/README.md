@@ -2,6 +2,9 @@
 
 ## Releases
 
+### Version 0.112.0 - 18 December 2026
+- Automated release of [eeacms/msfd-backend:6.1.7-5](https://github.com/eea/msfd-backend/releases) [EEA Jenkins - [`6ad838450`](https://github.com/eea/helm-charts/commit/6ad838450ca7e66e34185cc8fc886c9d49718319)]
+
 ### Version 0.111.0 - 17 December 2026
 - improve msfd-marine-backend: harden pods, Secrets, per-workload NetworkPolicies, Varnish VCL, VPN-only /admin
 
