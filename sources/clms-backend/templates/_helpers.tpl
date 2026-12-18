@@ -57,7 +57,9 @@ Portal tools may be reached at any depth through Zope acquisition.
 */}}
 {{- define "appl.blockAdministrativePaths" -}}
 if ($uri ~* "(portal_modifier|portal_purgepolicy|portal_diff)") { return 403; }
-if ($uri ~* "(^|/)(portal_setup|acl_users)(/|$)") { return 403; }
+if ($uri ~* "(^|/)portal_setup(/|$)") { return 403; }
+# Allow the exact public OIDC login path through the acl_users block.
+if ($uri ~* "^(?!(?-i:/api/acl_users/oidc/login)$).*/acl_users(/|$)") { return 403; }
 if ($uri ~* "(^|/)manage(_[^/]*)?(/|$)") { return 403; }
 if ($uri ~* "(^|/)(@@)?[^/]*control[-_]?panel(/|$)") { return 403; }
 if ($uri ~* "(^|/)(@@)?maintenance(/|$)") { return 403; }

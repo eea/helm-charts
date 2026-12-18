@@ -16,7 +16,7 @@ metadata:
       {{- if .Values.ingress.apiAllowlist.enabled }}
       # Match the original path and method before rewriting for Plone.
       set $clms_api_request "$request_method:$request_uri";
-      if ($clms_api_request !~ "^(GET:/api/(@search|@format_conversion_table|@projections|@get-download-file-urls|@datarequest_search|@datarequest_status_get|technical-library-importer|cdse-status-monitor|cdse-usage-limits-monitor)|POST:/api/@datarequest_post|DELETE:/api/@datarequest_delete)([?].*)?$") {
+      if ($clms_api_request !~ "^(GET:/api/(@search|@format_conversion_table|@projections|@get-download-file-urls|@datarequest_search|@datarequest_status_get|technical-library-importer|cdse-status-monitor|cdse-usage-limits-monitor|acl_users/oidc/login)|POST:/api/@datarequest_post|DELETE:/api/@datarequest_delete)([?].*)?$") {
         return 403;
       }
       rewrite ^/api/(.*)$ /VirtualHostBase/https/{{ .Values.plone.hostname }}:443/{{ .Values.plone.site }}/VirtualHostRoot/_vh_api/$1 break;
