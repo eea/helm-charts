@@ -471,6 +471,9 @@ You don't need to change anything on this container, it should work by having th
 
 ## Releases
 
+### Version 3.19.3 - 18 December 2026
+- Automated release of nginx:1.31.11 [EEA Jenkins - [`90e31d860`](https://github.com/eea/helm-charts/commit/90e31d860ca9eb9e1b5af2816be1ca914580ff6c)]
+
 ### Version 3.19.2 - 17 December 2026
 - Matomo: patch for invalid SAML response [miahi - [`2617d2c78`](https://github.com/eea/helm-charts/commit/2617d2c787a06fe7d28b843bb2d0c71c6bdb3f2e)]
 
