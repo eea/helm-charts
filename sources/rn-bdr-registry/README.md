@@ -3,12 +3,18 @@
 BDR Registry Service Chart for BDR
 
 Security:
-- `podSecurityContext` / `securityContext` - The image has no non-root user; it runs as root with all capabilities dropped, no privilege escalation and RuntimeDefault seccomp. The service-account token is not mounted.
-- `secretKey` - Django `SECRET_KEY`. Required with `inlineEnv` (the image falls back to a key published in it); with `inlineEnv: false`, the `envFrom` Secret must provide `SECRET_KEY`.
+- `podSecurityContext` / `securityContext` - The image (>= 1.10.0) runs as uid/gid 1000: non-root, read-only root filesystem, all capabilities dropped, no privilege escalation, RuntimeDefault seccomp. The service-account token is not mounted.
+- Writable paths: `/tmp` and `/bdrreg/logs` (the audit log, `bdrAuditLogFile`) are emptyDirs (`tmpSizeLimit`, default 256Mi; `logsSizeLimit`, default none), and the static files volume.
+- The static files volume (`<fullname>-static`, served by Apache) must be writable by uid 1000: the entrypoint refreshes it with the image's files at every start, and only logs a warning when it cannot. `fsGroup: 1000` takes care of it where the volume type supports it; on NFS, a volume written by the earlier (root) images has to be given to uid 1000 once (`chown -R 1000:1000`).
+- `djangoMigrate` - `"yes"`: the entrypoint runs the database migrations at every start. Defaults to `"no"` (run `python manage.py migrate` in the pod after an upgrade).
+- `secretKey` - Django `SECRET_KEY`. Required with `inlineEnv` (the image, >= 1.10.0, refuses to start without one outside DEBUG); with `inlineEnv: false`, the `envFrom` Secret must provide `SECRET_KEY`.
 - `debug` - Django `DEBUG`. Defaults to `"False"`; never enable it in production.
 
 Network Policy:
-- `networkPolicy.enabled` - Enable network policy. Defaults to false. Ingress is admitted from the release namespace only (users reach the registry through Apache).
+- `networkPolicy.enabled` - Enable network policy. Defaults to false. In: the service port, only from the pods of the release whose `app.kubernetes.io/component` is in `networkPolicy.allowedComponents`. Out: DNS, Zope, LDAP, PostgreSQL and Postfix of the release, and HTTPS outside the cluster while `networkPolicy.httpsEgress` is on.
+- `networkPolicy.allowedComponents` - Defaults to `apache`, `zope`, `bdr-registry-notifications`, `european-cache-registry` and `helm-test` (the test pod, so `helm test` works with the policy on).
+- `networkPolicy.httpsEgress` - HTTPS (443) to anywhere outside the cluster (`0.0.0.0/0` except `global.clusterCidrs`, else `networkPolicy.clusterCidrs`). Defaults to true; set it to false when the parent chart allows the exact destinations itself.
+- DNS goes to the pods matching `global.clusterDnsPodSelector` when the parent chart sets it, else to `k8s-app` `kube-dns` / `coredns` in `kube-system`.
 - `networkPolicy.additionalIngress` - Additional ingress rules to be added to the default ones. Defaults to [].
 - `networkPolicy.additionalEgress` - Additional egress rules to be added to the default ones. Defaults to [].
 - `networkPolicy.spec` - Other NetworkPolicy spec keys; `podSelector`, `policyTypes`, `ingress` and `egress` are rejected (use the `additional*` lists). Defaults to {}.

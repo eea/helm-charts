@@ -60,8 +60,11 @@ spec:
               value: {{ .Values.timezone | quote }}
             - name: ADMIN_ALL_BDR_TABLES
               value: {{ .Values.adminAllBdrTables | quote }}
+            {{- with .Values.allowedHosts }}
+            {{- /* "" would stop Django (not a list): unset, the image's default applies */}}
             - name: ALLOWED_HOSTS
-              value: {{ .Values.allowedHosts | quote }}
+              value: {{ . | quote }}
+            {{- end }}
             - name: AUTH_LDAP_BASE_DN
               value: {{ .Values.authLdapBaseDn | quote }}
             - name: AUTH_LDAP_BIND_DN
@@ -102,6 +105,8 @@ spec:
               value: {{ .Values.databasesUser | quote }}
             - name: DEBUG
               value: {{ .Values.debug | quote }}
+            - name: DJANGO_MIGRATE
+              value: {{ .Values.djangoMigrate | quote }}
             - name: EMAIL_BACKEND
               value: {{ .Values.emailBackend | quote }}
             - name: EMAIL_HOST
@@ -126,9 +131,9 @@ spec:
               value: {{ .Values.ldapEditPassword | quote }}
             - name: SENTRY_DSN
               value: {{ .Values.sentryDsn | quote }}
-            {{- /* the image falls back to a SECRET_KEY published in it */}}
+            {{- /* the image (>= 1.10.0) refuses to start without one outside DEBUG */}}
             - name: SECRET_KEY
-              value: {{ required "secretKey is required with inlineEnv (Django SECRET_KEY; the image's fallback is public)" .Values.secretKey | quote }}
+              value: {{ required "secretKey is required with inlineEnv (Django SECRET_KEY)" .Values.secretKey | quote }}
             - name: SITE_URL
               value: {{ .Values.siteUrl | quote }}
             - name: STATIC_ROOT
@@ -153,10 +158,29 @@ spec:
           volumeMounts:
             - mountPath: /bdrreg/static
               name: {{ include "appl.fullname" . }}-static
+            # the only other writable paths (readOnlyRootFilesystem)
+            - mountPath: /tmp
+              name: tmp
+            - mountPath: /bdrreg/logs
+              name: logs
       volumes:
         - name: {{ include "appl.fullname" . }}-static
           persistentVolumeClaim:
             claimName: {{ include "appl.fullname" . }}-static
+        - name: tmp
+          {{- with .Values.tmpSizeLimit }}
+          emptyDir:
+            sizeLimit: {{ . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: logs
+          {{- with .Values.logsSizeLimit }}
+          emptyDir:
+            sizeLimit: {{ . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

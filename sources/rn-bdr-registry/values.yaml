@@ -46,6 +46,8 @@ databasesPassword: ""
 databasesUser: ""
 # Django DEBUG: never "True" in production (it shows tracebacks and settings)
 debug: "False"
+# "yes": the entrypoint runs the database migrations at every start
+djangoMigrate: "no"
 emailBackend: post_office.EmailBackend
 emailHost: postfix
 emailPort: "25"
@@ -58,7 +60,8 @@ hdvEmailFrom: HDV-test-monitoring@replace.me
 ldapEditDn: ""
 ldapEditPassword: ""
 sentryDsn: ""
-# Django SECRET_KEY, required with inlineEnv (the image's fallback is public).
+# Django SECRET_KEY, required with inlineEnv (image >= 1.10.0 refuses to start
+# without one outside DEBUG).
 # With inlineEnv: false, the envFrom Secret must provide SECRET_KEY.
 secretKey: ""
 siteUrl: /registry/
@@ -78,7 +81,29 @@ serviceAccount:
 networkPolicy:
   # -- Enable network policy
   enabled: false
-  # -- Extra ingress rules (the default admits the release namespace only)
+  # -- Components (app.kubernetes.io/component) of the pods of this release
+  # allowed in on the service port: Apache (users reach the registry through
+  # it), the Zope instances, the notifications and the European cache
+  # registry, which call its API, and the test pod (helm-test). Other clients
+  # go in additionalIngress.
+  allowedComponents:
+    - apache
+    - zope
+    - bdr-registry-notifications
+    - european-cache-registry
+    - helm-test
+  # -- HTTPS (443) to anywhere outside the cluster. false when the parent chart
+  # allows the exact destinations itself (another NetworkPolicy for these pods,
+  # or additionalEgress)
+  httpsEgress: true
+  # -- Address ranges excluded from the HTTPS egress rule: the cluster's pod
+  # and service networks (RKE2 defaults) and link-local addresses (the cloud
+  # metadata endpoint). global.clusterCidrs, when the parent chart sets it, wins.
+  clusterCidrs:
+    - 10.42.0.0/16
+    - 10.43.0.0/16
+    - 169.254.0.0/16
+  # -- Extra ingress rules
   additionalIngress: []
   # -- Extra egress rules
   additionalEgress: []
@@ -88,19 +113,35 @@ networkPolicy:
 podAnnotations: {}
 podLabels: {}
 
+# The image (>= 1.10.0) runs as uid/gid 1000 with read-only code. fsGroup
+# makes the static files volume writable by that group where the volume type
+# supports it (not NFS: there the volume must belong to uid 1000 already).
 podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  fsGroupChangePolicy: OnRootMismatch
   seccompProfile:
     type: RuntimeDefault
 
-# The image has no non-root user: its setup script writes localsettings.py
-# into the root-owned app directory and collectstatic into the static volume,
-# then runs gunicorn on a port above 1024. Root without any capabilities is
-# enough for that.
+# Read-only root filesystem: the app writes only to /tmp (gunicorn control
+# socket, login rate limit cache, uploads), the audit log directory and the
+# static files volume, all mounted by the chart
 securityContext:
+  runAsNonRoot: true
   allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
   capabilities:
     drop:
       - ALL
+
+# Size limits of the emptyDirs on /tmp and on /bdrreg/logs, the directory of
+# the audit log (bdrAuditLogFile); past a limit the kubelet evicts the pod.
+# "" for no limit. The audit log grows with use and goes with the pod, as it
+# did in the container before.
+tmpSizeLimit: 256Mi
+logsSizeLimit: ""
 
 service:
   type: ClusterIP
@@ -119,6 +160,12 @@ resources:
   #   cpu: 100m
   #   memory: 128Mi
 
+# Both only check that the port is open. /healthz (image >= 1.10.0) answers
+# from the same 3 sync workers as the requests: as liveness, a slow Zope or
+# LDAP keeping them busy would restart the pod mid-request; as readiness, with
+# one replica, it would take the only endpoint away (callers get errors
+# instead of waiting). With several replicas readiness can use it:
+#   httpGet: {path: /healthz, port: http}, timeoutSeconds: 5
 readinessProbe:
   tcpSocket:
     port: http
