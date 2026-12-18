@@ -122,7 +122,13 @@ spec:
         command: ["/bin/bash", "-lc"]
         args:
         - |
-          cp /opt/recurring/recurring.yml /usr/src/redmine/config/recurring.yml
+          set -eu
+          # coreutils >= 9.0 cp refuses to write through a dangling symlink,
+          # and /var/local/redmine (emptyDir) starts empty per pod, so write
+          # the symlink target directly; fail loudly instead of letting
+          # start_redmine.sh silently fall back to the sample config.
+          cp /opt/recurring/recurring.yml /var/local/redmine/recurring.yml
+          chmod 600 /var/local/redmine/recurring.yml 2>/dev/null || true
           exec /start_redmine.sh
         env:
         - name: TZ
