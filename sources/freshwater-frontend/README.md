@@ -4,6 +4,9 @@ A Helm chart for deploying the WISE Freshwater frontend application.
 
 ## Releases
 
+### Version 2.28.3 - 18 December 2026
+- Automated release of nginx:1.31.11 [EEA Jenkins - [`9602ed0cc`](https://github.com/eea/helm-charts/commit/9602ed0ccbeabe32d2479b9b72a1d320da8ae24a)]
+
 ### Version 2.28.2 - 17 December 2026
 - release freshwater-frontend [laszlocseh - [`7fc073367`](https://github.com/eea/helm-charts/commit/7fc07336721fec6de0a7dc9694f860d92fefcba1)]
 
