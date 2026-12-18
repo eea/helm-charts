@@ -10,6 +10,9 @@ This chart deployes the European Industrial Emissions Portal backend app
 
 ## Releases
 
+### Version 2.45.0 - 18 December 2026
+- Security: refuse the common Plone/Zope admin paths (portal_modifier, portal_purgepolicy, portal_diff, portal_setup, acl_users, manage_*, control panels, maintenance, manage-* views, sentry, /admin) case-insensitively from a single server-snippet, before URI rewriting; serve only the exact Google verification file; refuse XML-RPC (ingress.blockXmlRpc, on by default), like insitu-backend 6.83.0 [Dobricean Ioan Dorian - [`04d9514d8`](https://github.com/eea/helm-charts/commit/04d9514d8d220f554f8658b5f48349359834dc4b)]
+
 ### Version 2.44.0 - 18 December 2026
 - Reset appVersion to eeacms/ied-backend:6.1.7-5 (6.21.1-1.beta-1 was a beta) [Razvan Miu - [`a5f8017ff`](https://github.com/eea/helm-charts/commit/a5f8017ffe220f10d406c7373d1c6d8b867cf98c)]
 
