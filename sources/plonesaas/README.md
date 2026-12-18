@@ -18,6 +18,9 @@ This chart deployes the PloneSaaS app together with several frontends as Ingress
 
 ## Releases
 
+### Version 2.19.0 - 18 December 2026
+- Automated release of [eeacms/plonesaas:5.2.13-46](https://github.com/eea/eea.docker.plonesaas/releases) [EEA Jenkins - [`ffb74a170`](https://github.com/eea/helm-charts/commit/ffb74a17067915f5fc5c643cf2d2962dcb141c57)]
+
 ### Version 2.18.5 - 10 December 2026
 - epanet.redirectTo: redirect with a rewrite rule, as the ingress webhook rejects variables in permanent-redirect [nileshgulia1 - [`80baf830a`](https://github.com/eea/helm-charts/commit/80baf830a46c108bb0cefb8f5e9922e6c140ab94)]
 
