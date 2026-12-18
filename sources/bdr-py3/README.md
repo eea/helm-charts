@@ -866,6 +866,9 @@ schedule deadlines prevent a hung job from blocking future executions under
 
 ## Releases
 
+### Version 1.3.1 - 18 December 2026
+- Automated release of [eeacms/reportek-bdr:6.4-3](https://github.com/eea/eea.docker.reportek.bdr-instance/releases) [EEA Jenkins - [`c44af4e0c`](https://github.com/eea/helm-charts/commit/c44af4e0c907edf354382a184e0b7c669ce3e576)]
+
 ### Version 1.3.0 - 18 December 2026
 - non-root registries (bdr-registry 1.10.1, notifications 1.5.1, european.cache.registry 4.0.1) with their own NetworkPolicies and pinned external egress, required registry API token, notifications get BDR_REGISTRY_URL and the async worker does not migrate, LDAP no longer admits the notifications, registry upgrade steps in the README, subchart updates [Olimpiu Rob - [`b198fd0d7`](https://github.com/eea/helm-charts/commit/b198fd0d7a6e4de773cc8fe4defdccfda0a0a234)]
 
