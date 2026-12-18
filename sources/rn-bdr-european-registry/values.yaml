@@ -46,10 +46,11 @@ debug: "False"
 flaskApp: cache_registry/app.py
 fuzzLimit: "92"
 httpsVerify: "True"
-logFile: EEA_double_check.log
+# WARNING and above also to this file; "" (default): stderr only. A relative
+# path would be in the read-only code directory (image >= 4.0.0).
+logFile: ""
 mailsSenderName: ""
 mailServer: postfix
-mailSuppressSend: "False"
 manualVerifyAllCompanies: ""
 requestsCaBundle: /etc/ssl/certs/ca-certificates.crt
 sendMatchingMails: "False"
@@ -61,8 +62,8 @@ stocksIncludeTestdata: "Yes"
 serviceAccount:
   # Specifies whether a service account should be created
   create: false
-  # Automatically mount a ServiceAccount's API credentials?
-  automount: true
+  # The pod does not mount the token either way (the app never calls the API)
+  automount: false
   # Annotations to add to the service account
   annotations: {}
   # The name of the service account to use.
@@ -73,27 +74,66 @@ serviceAccount:
 networkPolicy:
   # -- Enable network policy
   enabled: false
+  # -- Components (app.kubernetes.io/component) of the pods of this release
+  # allowed in on the service port: Apache (the /log/check_sync health
+  # checks it proxies), the Zope instances, the notifications
+  # (ECR_REGISTRY_URL), the cron jobs (cron-sync: the sync URLs) and the test
+  # pod (helm-test). Other clients go in additionalIngress.
+  allowedComponents:
+    - apache
+    - zope
+    - bdr-registry-notifications
+    - cron-sync
+    - helm-test
+  # -- HTTPS (443) to anywhere outside the cluster. false when the parent chart
+  # allows the exact destinations itself (another NetworkPolicy for these pods,
+  # or additionalEgress)
+  httpsEgress: true
+  # -- Address ranges excluded from the HTTPS egress rule: the cluster's pod
+  # and service networks (RKE2 defaults) and link-local addresses (the cloud
+  # metadata endpoint). global.clusterCidrs, when the parent chart sets it, wins.
+  clusterCidrs:
+    - 10.42.0.0/16
+    - 10.43.0.0/16
+    - 169.254.0.0/16
+  # -- Extra ingress rules
   additionalIngress: []
-  # -- Additional ingress rules
+  # -- Extra egress rules
   additionalEgress: []
-  # -- Additional egress rules
+  # -- Other NetworkPolicy spec keys (not podSelector, policyTypes, ingress, egress)
   spec: {}
 
 podAnnotations: {}
 podLabels: {}
 
+# The image (>= 4.0.0) runs as user "app", uid/gid 1000, with read-only code;
+# runAsUser must be numeric for the kubelet to check runAsNonRoot. fsGroup
+# makes the settings volume writable by that group where the volume type
+# supports it (not NFS: there the volume must belong to uid 1000 already).
 podSecurityContext:
-  {}
-  # fsGroup: 2000
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
 
+# Read-only root filesystem: the app writes only to /tmp (gunicorn control
+# socket, the migrations marker, STATE_DIR), an emptyDir. The settings volume
+# (instance/extra: localsettings.py and the overrides kept there) stays
+# writable for the overrides; the app only reads it, as uid 1000.
 securityContext:
-  {}
-  # capabilities:
-  #   drop:
-  #   - ALL
-  # readOnlyRootFilesystem: true
-  # runAsNonRoot: true
-  # runAsUser: 1000
+  runAsNonRoot: true
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+# Size limit of the emptyDir on /tmp; past it the kubelet evicts the pod.
+# "" for no limit.
+tmpSizeLimit: 256Mi
 
 service:
   type: ClusterIP

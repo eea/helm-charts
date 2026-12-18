@@ -4,12 +4,29 @@ metadata:
   name: "{{ include "appl.fullname" . }}-test-connection"
   labels:
     {{- include "appl.labels" . | nindent 4 }}
+    # With networkPolicy.enabled, the European cache registry admits this pod only if
+    # networkPolicy.allowedComponents lists helm-test
+    app.kubernetes.io/component: helm-test
   annotations:
     "helm.sh/hook": test
 spec:
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    seccompProfile:
+      type: RuntimeDefault
   containers:
     - name: wget
-      image: busybox
-      command: ['wget']
-      args: ['{{ include "appl.fullname" . }}:{{ .Values.service.port }}']
+      image: busybox:1.38.0
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+      # every route needs the API token (image >= 4.0.0): the port only
+      command: ['nc']
+      args: ['-z', '-w', '10', '{{ include "appl.fullname" . }}', '{{ .Values.service.port }}']
   restartPolicy: Never

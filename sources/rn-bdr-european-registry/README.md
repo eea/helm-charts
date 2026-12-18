@@ -2,11 +2,21 @@
 
 BDR European Registry Service Chart for BDR
 
+Security:
+- `podSecurityContext` / `securityContext` - The image (>= 4.0.0) runs as uid/gid 1000: non-root, read-only root filesystem, all capabilities dropped, no privilege escalation, RuntimeDefault seccomp. The service-account token is not mounted.
+- Writable paths: `/tmp`, an emptyDir (`tmpSizeLimit`, default 256Mi): the migrations marker (`STATE_DIR`) and gunicorn's control socket; and the settings volume (`<fullname>-settings`, `instance/extra`: `localsettings.py` and the overrides kept there), kept writable for them.
+- The settings volume: the app only reads `localsettings.py`, but uid 1000 must be able to: a file it cannot read stops the container (`PermissionError`), and a directory it cannot read is skipped silently (the `PATCH_*` / `OVERRIDE_*` overrides in it are then ignored; `GET /patches` shows the values in use). `fsGroup: 1000` takes care of it where the volume type supports it; on NFS, a volume written by the earlier (root) images has to be given to uid 1000 once (`chown -R 1000:1000`).
+- `logFile` - Defaults to `""` (stderr only); a relative path would be in the read-only code directory.
+- Since 4.0.0 every route, `/healthz` included, needs the API token (`apiToken`, several comma-separated tokens allowed), and the image refuses all requests when it is not set: the probes stay TCP.
+
 Network Policy:
-- `networkPolicy.enabled` - Enable network policy. Defaults to false.
+- `networkPolicy.enabled` - Enable network policy. Defaults to false. In: the service port, only from the pods of the release whose `app.kubernetes.io/component` is in `networkPolicy.allowedComponents`. Out: DNS, the European cache registry, the BDR registry (`bdrApiUrl`, `bdrHost`), Zope, PostgreSQL and Postfix of the release, and HTTPS outside the cluster while `networkPolicy.httpsEgress` is on.
+- `networkPolicy.allowedComponents` - Defaults to `apache`, `zope`, `bdr-registry-notifications`, `cron-sync` and `helm-test` (the test pod, so `helm test` works with the policy on).
+- `networkPolicy.httpsEgress` - HTTPS (443) to anywhere outside the cluster (`0.0.0.0/0` except `global.clusterCidrs`, else `networkPolicy.clusterCidrs`). Defaults to true; set it to false when the parent chart allows the exact destinations itself.
+- DNS goes to the pods matching `global.clusterDnsPodSelector` when the parent chart sets it, else to `k8s-app` `kube-dns` / `coredns` in `kube-system`.
 - `networkPolicy.additionalIngress` - Additional ingress rules to be added to the default ones. Defaults to [].
 - `networkPolicy.additionalEgress` - Additional egress rules to be added to the default ones. Defaults to [].
-- `networkPolicy.spec` - Additional network policy specifications to be merged with the policy. **Note**: Defining `ingress` or `egress` in spec will completely override the default rules and `additional*` rules. Defaults to {}.
+- `networkPolicy.spec` - Other NetworkPolicy spec keys; `podSelector`, `policyTypes`, `ingress` and `egress` are rejected (use the `additional*` lists). Defaults to {}.
 
 External configuration:
 - `envFrom` - Extra `envFrom` sources (ConfigMap/Secret references) added to the container. Kubernetes applies them in order, so later entries override earlier ones. Defaults to [].
