@@ -4,6 +4,9 @@ This chart is (almost) configured for production.
 
 ## Releases
 
+### Version 1.0.4 - 18 December 2026
+- Automated release of nginx:1.31.11 [EEA Jenkins - [`a2cc7991f`](https://github.com/eea/helm-charts/commit/a2cc7991f73b2b252bf4d6d020911b2133ea8763)]
+
 ### Version 1.0.3 - 26 November 2026
 - Automated release of nginx:1.31.10 [Valentina Balan - [`caf768be7`](https://github.com/eea/helm-charts/commit/caf768be790dd7f30bb019dc18349604f2185d76)]
 
