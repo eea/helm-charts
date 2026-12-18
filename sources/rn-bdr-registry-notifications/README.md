@@ -55,6 +55,9 @@ controller such as External Secrets or SealedSecrets.
 
 ## Releases
 
+### Version 0.3.0 - 18 December 2026
+- bdr.registry.notifications 1.5.1 (non-root uid 1000, read-only root filesystem, no capabilities, no SA token, emptyDir /tmp), NetworkPolicy by allowedComponents (no LDAP), required SECRET_KEY, BDR_REGISTRY_URL, removed unused MAIL_HOST/SITE_URL/ECR_ACCEPTED_COMPANIES_STATUS, TCP liveness, no test pod for the qcluster worker [Olimpiu Rob - [`3d9df965a`](https://github.com/eea/helm-charts/commit/3d9df965a65259f0fb26490a9dfcd8eea4e1c9c4)]
+
 ### Version 0.2.3 - 03 December 2026
 - Added redisComponent to use for networkpolicy selector [Olimpiu Rob - [`b9fbd5133`](https://github.com/eea/helm-charts/commit/b9fbd5133902584c59a81166e0183c61b9261b88)]
 
