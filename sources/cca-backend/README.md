@@ -10,6 +10,9 @@ and the broken-links cron job.
 Sensitive values are intentionally left empty in `values.yaml`.
 ## Releases
 
+### Version 0.26.0 - 18 December 2026
+- Automated release of [eeacms/eea.docker.plone-climateadapt:v11.0.106-plone6.1](https://github.com/eea/eea.docker.plone-climateadapt/releases) [EEA Jenkins - [`46dc46875`](https://github.com/eea/helm-charts/commit/46dc46875274b81fd21d1fd983623692727255d7)]
+
 ### Version 0.25.0 - 18 December 2026
 - Automated release of [eeacms/eea.docker.plone-climateadapt:v11.0.105-plone6.1](https://github.com/eea/eea.docker.plone-climateadapt/releases) [EEA Jenkins - [`8650639b3`](https://github.com/eea/helm-charts/commit/8650639b3dbdfd94bf50c247b399c734b1c518ef)]
 
