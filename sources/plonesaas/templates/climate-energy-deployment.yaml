@@ -27,7 +27,11 @@ spec:
       containers:
       - name: frontend
         image: eeacms/climate-energy-frontend:2.26.0
+        # yarn start:prod needs corepack to download yarn, which fails without Internet access
+        args: ["node", "build/server.js"]
         env:
+        - name: NODE_ENV
+          value: production
         - name: PORT
           value: "3000"
         - name: TZ
