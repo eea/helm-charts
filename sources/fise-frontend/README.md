@@ -10,6 +10,9 @@ This chart deployes the Forest Information System of Europe website frontend app
 
 ## Releases
 
+### Version 1.36.1 - 21 December 2026
+- Automated release of [eeacms/fise-frontend:5.6.0-beta.0](https://github.com/eea/fise-frontend/releases) [EEA Jenkins - [`3d1e28e08`](https://github.com/eea/helm-charts/commit/3d1e28e08fea34542512f53e927690a70a614233)]
+
 ### Version 1.36.0 - 17 December 2026
 - Run every pod as non-root with a read-only root filesystem, move the Sentry values to a Secret, use ClusterIP for debug, opt-in NetworkPolicies and VPN restriction for /fallback_login [nileshgulia1 - [`6904e8bf5`](https://github.com/eea/helm-charts/commit/6904e8bf5)]
 
