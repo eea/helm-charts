@@ -152,11 +152,33 @@ static:
       memory: 64Mi
 
 postgres:
-  securityContext: {}
+  # PostgreSQL 17, run as uid/gid 10001 with a read-only root filesystem.
+  # Its data is in a sub-directory of the volume (pgdata), so the data of an
+  # older version at the top of the volume stays untouched (rollback).
+  # Upgrading from postgres:13 (chart < 2.1): the pg13-dumpall Job dumps the
+  # old data to restoreDump and gives the top of the volume to 10001; on its
+  # first start (empty pgdata) postgres 17 loads that dump.
+  image: postgres:17
+  pgdata: /var/lib/postgresql/data/pg17
+  restoreDump: /var/lib/postgresql/data/pg13-dumpall.sql
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   resources:
     requests:
+      cpu: 100m
       memory: 100Mi
     limits:
+      cpu: "1"
       memory: 1Gi
   database: art17prod
   username: art17prod

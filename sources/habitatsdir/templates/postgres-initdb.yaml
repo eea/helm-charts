@@ -1,0 +1,44 @@
+{{- /*
+Run by the postgres image on the first start of an empty PGDATA
+(/docker-entrypoint-initdb.d, sourced by its entrypoint). A Secret, not a
+ConfigMap: it holds no secret, but scanners flag a ConfigMap that mentions
+passwords.
+*/}}
+apiVersion: v1
+kind: Secret
+metadata:
+  namespace: {{ .Release.Namespace }}
+  name: {{ .Release.Name }}-psql-initdb
+  labels:
+    {{- include "appl.labels" . | nindent 4 }}
+    component: postgres
+type: Opaque
+stringData:
+  restore-dump.sh: |
+    # Loads the pg_dumpall of the previous PostgreSQL version when there is
+    # one ({{ .Values.postgres.restoreDump }}), then sets the passwords again
+    # from the Secret: the dump has md5 hashes, this server accepts only
+    # scram-sha-256. At the end it writes $PGDATA/restore.done: while the
+    # dump is there, the container refuses to start without it (half-restored
+    # database). Then delete {{ .Values.postgres.pgdata }} and start again.
+    restore_failed() {
+      echo >&2 "RESTORE FAILED: $1. Delete {{ .Values.postgres.pgdata }} before the next start."
+      exit 1
+    }
+    dump={{ .Values.postgres.restoreDump | quote }}
+    if [ -f "$dump" ]; then
+      echo "Restoring $dump"
+      # the role postgres exists already (initdb)
+      grep -v -x 'CREATE ROLE postgres;' "$dump" \
+        | psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --no-password --dbname postgres --quiet \
+        || restore_failed "loading $dump"
+      echo "Restored $dump"
+    fi
+    psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --no-password --dbname postgres \
+      -v app_user="$DB_USER" -v app_pw="$DB_PASS" -v su_pw="$POSTGRES_PASSWORD" <<'EOSQL' || restore_failed "setting the passwords"
+    SELECT format('ALTER ROLE %I PASSWORD %L', :'app_user', :'app_pw')
+     WHERE EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'app_user') \gexec
+    ALTER ROLE postgres PASSWORD :'su_pw';
+    EOSQL
+    touch "$PGDATA/restore.done"
+    echo "restore.done"

@@ -21,6 +21,7 @@ spec:
         # container starts: a changed Secret restarts the pod on helm upgrade
         # (it does not change the password stored in an existing database)
         checksum/secret: {{ include (print $.Template.BasePath "/secret-env.yaml") . | sha256sum }}
+        checksum/initdb: {{ include (print $.Template.BasePath "/postgres-initdb.yaml") . | sha256sum }}
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: postgres
@@ -31,40 +32,36 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.automountServiceAccountToken }}
+      {{- with .Values.postgres.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
 
       containers:
       - name: {{ .Release.Name }}-psql
-        image: postgres:13
+        image: {{ .Values.postgres.image }}
         ports:
-        - containerPort: 5432
+        - name: postgres
+          containerPort: 5432
           protocol: TCP
         env:
-        - name: BIND_NAME
-          value: art17_eu
-        - name: DB_HOST
-          value: art17-postgres
-        - name: DB_NAME
-          value: art17prod
+        - name: PGDATA
+          value: {{ .Values.postgres.pgdata | quote }}
+        - name: RESTORE_DUMP
+          value: {{ .Values.postgres.restoreDump | quote }}
+        - name: DB_USER
+          value: {{ .Values.postgres.username | quote }}
         - name: DB_PASS
           valueFrom:
             secretKeyRef:
               name: {{ include "appl.fullname" . }}-env
               key: DB_PASS
-        - name: DB_SCHEMA
-          value: postgresql
-        - name: DB_USER
-          value: art17prod
-        - name: DEBUG
-          value: "False"
-#       - name: POSTGRES_ADDR
-#         value: art17-postgres
         - name: POSTGRES_PASSWORD
           valueFrom:
             secretKeyRef:
               name: {{ include "appl.fullname" . }}-env
               key: POSTGRES_PASSWORD
-        - name: STATIC_ROOT
-          value: /var/local/static
         - name: TZ
           value: "{{ .Values.timezone }}"
         securityContext:
@@ -72,14 +69,39 @@ spec:
         volumeMounts:
         - mountPath: /var/lib/postgresql/data
           name: {{ .Release.Name }}-psqldata
+        - mountPath: /run/postgresql
+          name: run
+        - mountPath: /tmp
+          name: tmp
+        - mountPath: /docker-entrypoint-initdb.d
+          name: initdb
+          readOnly: true
+        # tcp, not exec (exec is blocked in production). While the dump of
+        # the previous version is restored (first start), postgres listens
+        # only on its socket: up to 30 minutes.
+        startupProbe:
+          tcpSocket:
+            port: postgres
+          periodSeconds: 10
+          failureThreshold: 180
         readinessProbe:
           tcpSocket:
-            port: 5432
-          initialDelaySeconds: 15
+            port: postgres
           periodSeconds: 20
         {{- with .Values.postgres.command }}
         command:
           {{- toYaml . | nindent 10 }}
+        {{- else }}
+        # the image's entrypoint, unless the restore of the previous version's
+        # dump did not finish (see postgres-initdb.yaml)
+        command: ["bash", "-c"]
+        args:
+          - |
+            if [ -f "$RESTORE_DUMP" ] && [ -s "$PGDATA/PG_VERSION" ] && [ ! -f "$PGDATA/restore.done" ]; then
+              echo >&2 "$PGDATA was created but the restore of $RESTORE_DUMP did not finish: delete $PGDATA and start again"
+              exit 1
+            fi
+            exec docker-entrypoint.sh postgres
         {{- end }}
         resources:
           {{- toYaml .Values.postgres.resources | nindent 10 }}
@@ -97,6 +119,15 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       restartPolicy: Always
+      volumes:
+      - name: run
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}
+      - name: initdb
+        secret:
+          secretName: {{ .Release.Name }}-psql-initdb
+          defaultMode: 0444
 
   volumeClaimTemplates:
   - metadata:

@@ -35,7 +35,19 @@ as uid/gid 10001 with a read-only root filesystem, nginx as uid 10101 on port
 - `SECRET_KEY` must be set (32+ characters); `proxyFixXFor` (default 1) is the
   number of proxies in front of the app.
 
-## Releases
+## Upgrading to chart 2.1 (PostgreSQL 17)
+
+Chart 2.1 runs `postgres:17` as uid/gid 10001 with a read-only root
+filesystem, its data in `/var/lib/postgresql/data/pg17` (the data of the old
+version stays at the top of the volume). From chart 2.0 (postgres 13), with
+the app and postgres scaled to 0, a one-off Job dumps the old data
+(`pg_dumpall` to `pg13-dumpall.sql` on the same volume) and gives the top of
+the volume to 10001. On its first start postgres 17 loads the dump, sets the
+passwords again from the Secret (scram-sha-256) and writes `restore.done`;
+it refuses to start on a half-restored database.
+Rollback: `helm upgrade --version 2.0.1` (postgres 13 starts on the old data).
+
+
 
 ### Version 2.0.1 - 21 December 2026
 - Implement habitatsdir trivy warnings [Diana Boiangiu - [`c6cfd76af`](https://github.com/eea/helm-charts/commit/c6cfd76afd6e1812146adac161a52ead9758a7ef)]
