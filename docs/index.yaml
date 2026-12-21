@@ -63383,6 +63383,47 @@ entries:
   llm-toolkit:
   - apiVersion: v2
     appVersion: 3.225.11
+    created: "2026-12-21T11:31:44.246292738Z"
+    dependencies:
+    - condition: postgresql.deploy
+      name: postgresql
+      repository: https://charts.bitnami.com/bitnami
+      version: 16.4.9
+    - condition: clickhouse.deploy
+      name: clickhouse
+      repository: https://charts.bitnami.com/bitnami
+      version: 9.0.0
+    - alias: redis
+      condition: redis.deploy
+      name: redis
+      repository: https://charts.bitnami.com/bitnami
+      version: 20.5.0
+    - condition: minio.deploy
+      name: minio
+      repository: https://charts.bitnami.com/bitnami
+      version: 16.0.0
+    - name: common
+      repository: https://charts.bitnami.com/bitnami
+      version: 2.30.0
+    description: A comprehensive LLM Toolkit Helm chart for Kubernetes with Langfuse
+      and LiteLLM integration
+    digest: dea0f0bcfef61463106fc486896c0631714250ef07292adbf73d07747a49c89e
+    icon: https://raw.githubusercontent.com/eea/helm-charts/main/sources/llm-toolkit/langfuse_logo.png
+    keywords:
+    - langfuse
+    - llm
+    - litellm
+    - observability
+    - prompt management
+    - metrics
+    - llm-toolkit
+    name: llm-toolkit
+    type: application
+    urls:
+    - llm-toolkit-0.5.9.tgz
+    version: 0.5.9
+  - apiVersion: v2
+    appVersion: 3.225.11
     created: "2026-12-11T17:54:25.634305834Z"
     dependencies:
     - condition: postgresql.deploy
@@ -93091,4 +93132,4 @@ entries:
     urls:
     - zz-testing-catalogrefresh-2.0.0.tgz
     version: 2.0.0
-generated: "2026-12-21T13:15:27.435818899+02:00"
+generated: "2026-12-21T11:31:44.232601962Z"
