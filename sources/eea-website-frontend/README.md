@@ -36,6 +36,9 @@ ask for the password again for these paths.
 
 ## Releases
 
+### Version 3.47.0 - 21 December 2026
+- Automated release of [eeacms/eea-website-frontend:7.7.1](https://github.com/eea/eea-website-frontend/releases) [EEA Jenkins - [`5c9665a6a`](https://github.com/eea/helm-charts/commit/5c9665a6a426b544ae6da048f041a0f5bfa354c2)]
+
 ### Version 3.46.3 - 16 December 2026
 - Add epanet.eea.europa.eu host to the production ingress, redirected by the redirect-for-epanet action (like datahub) [nileshgulia1 - [`ffda4b30f`](https://github.com/eea/helm-charts/commit/ffda4b30fe690882bb4c452f5e0fa772df35a6b4)]
 
