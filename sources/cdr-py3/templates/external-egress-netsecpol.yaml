@@ -41,6 +41,32 @@ Converters) and the outbound calls in Products.Reportek, 2026-12-11.
 {{- $own = index ($own | default dict) . }}
 {{- end }}
 {{- if $own }}
+{{- if eq $pod "webforms-proxy" }}
+{{- /* The proxies' upstreams (webforms[].upstream.host, https: port 443 unless
+the host names one): each enabled upstream's port must be one of the proxy's
+destinations' ports (else it is blocked, restricted or not), and restricted,
+its host one of their hosts (else it is blocked: e.g. an upstream changed in
+values-<env>.yaml but not in the egress values) */}}
+{{- $dHosts := list }}
+{{- $dPorts := list }}
+{{- range $name := $cfg.destinations }}
+{{- $d := index $destinations $name | default dict }}
+{{- $dHosts = concat $dHosts ($d.hosts | default list) }}
+{{- range ($d.ports | default list) }}{{- $dPorts = append $dPorts (toString .) }}{{- end }}
+{{- end }}
+{{- range ($.Values.webforms | default list) }}
+{{- if and .enabled (.upstream).host }}
+{{- $host := regexReplaceAll ":[0-9]+$" .upstream.host "" }}
+{{- $port := trimPrefix ":" (regexFind ":[0-9]+$" .upstream.host) | default "443" }}
+{{- if not (has $port $dPorts) }}
+{{- fail (printf "webforms %s: upstream %s uses port %s, in none of the proxy's destinations (externalEgress.pods.webforms-proxy.destinations: %s), so it is blocked: set the webforms destination's hosts, ports and cidrs in the egress values" .name .upstream.host $port (join ", " $cfg.destinations)) }}
+{{- end }}
+{{- if and $restricted (not (has $host $dHosts)) }}
+{{- fail (printf "webforms %s: upstream host %s is in none of the proxy's destinations (externalEgress.pods.webforms-proxy.destinations: %s): set it as the webforms destination's hosts, with its address in cidrs, in the deployment's egress values" .name $host (join ", " $cfg.destinations)) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

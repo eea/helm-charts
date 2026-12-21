@@ -1,8 +1,8 @@
 {{- /*
 Measured / verified (cdrdev, dev cluster, 2026-12-10/11):
 - DNS: a rule selecting the DNS pods by their k8s-app labels failed then
-  (Zope: "Temporary failure in name resolution"), in the days node 01dev-w10
-  had no pod networking or DNS at all. Re-checked 2026-12-16 from other nodes,
+  (Zope: "Temporary failure in name resolution"), in the days one of the
+  nodes had no pod networking or DNS at all. Re-checked 2026-12-16 from other nodes,
   with a selector matching no pod as the control (it timed out): k8s-app in
   (kube-dns, coredns) works on this cluster, as does
   app.kubernetes.io/name=rke2-ingress-nginx for the ingress controllers.
@@ -19,9 +19,10 @@ destinations in externalEgress (values files, Data.fs, Products.Reportek's
 outbound calls; see external-egress-netsecpol.yaml).
 Not verified yet: RabbitMQ publishing, uploads (ClamAV), QA / conversions, FME,
 UNS, LDAP over the pinned addresses.
-Measured on cdrtest (2026-12-14): converters, CR and webq2test are behind the
-production cluster's own load balancer; with 80/443 only, the ingressControllers
-rule missed Traefik (container ports 8000/8443) and they timed out.
+Measured on a test deployment (2026-12-14): the converters, CR and the test
+webforms are behind the production cluster's own load balancer; with 80/443
+only, the ingressControllers rule missed Traefik (container ports 8000/8443)
+and they timed out.
 */}}
 {{- if .Values.instance.networkPolicy.enabled }}
 {{- $clusterCidrs := ((.Values.global).clusterCidrs | default list) }}
