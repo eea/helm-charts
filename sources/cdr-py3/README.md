@@ -422,6 +422,9 @@ between the two files.
 
 ## Releases
 
+### Version 1.3.0 - 21 December 2026
+- externalEgress: destinations named per service (adds eea-dd, eea-sentry); hosts and addresses moved to each deployment's egress values file; pods' destination lists fixed in the chart; check-egress.py warns about overridden lists [Olimpiu Rob - [`6ea6e86d8`](https://github.com/eea/helm-charts/commit/6ea6e86d8a4c9dc1f5359a90740c7ae889d293a2)]
+
 ### Version 1.2.1 - 18 December 2026
 - Automated release of [eeacms/reportek-cdr:6.4-3](https://github.com/eea/eea.docker.reportek.cdr-instance/releases) [EEA Jenkins - [`82e9c4226`](https://github.com/eea/helm-charts/commit/82e9c422670f5760b811fd7543b679f2522cd2d2)]
 
