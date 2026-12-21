@@ -67,6 +67,9 @@ database only holds the site and the tool settings.
 
 ## Releases
 
+### Version 0.10.0 - 21 December 2026
+- Security response headers on the ingress (HSTS, nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy; Server and X-Powered-By removed, ingress.securityHeaders); postfix 3.5.0 with its hardening (relay password in a Secret or mtpPassExistingSecret, NetworkPolicies, RuntimeDefault, no service account token) [Dobricean Ioan Dorian - [`688253709`](https://github.com/eea/helm-charts/commit/6882537093a0486b2eefe1b7f08daf83ef9729a2)]
+
 ### Version 0.9.0 - 21 December 2026
 - Run the database on a ZEO server (plone/plone-zeo, same /data volume) so that the new Entra ID sync cron job (entrasync, off by default) can run next to Plone; Entra ID settings in PLONE_REGISTRY_YAML_CONTENT and SENTRY_DSN kept in a Secret (secretEnvKeys, existingSecret); hardening: non-root pods with read-only root filesystem, no service account token, refuse the Plone security fix paths (portal_modifier, portal_purgepolicy, portal_diff), portal_setup, sentry views and XML-RPC on the whole host, optional NetworkPolicies [Dobricean Ioan Dorian - [`c62933a47`](https://github.com/eea/helm-charts/commit/c62933a477947c2e5a91723829c291b7b279891d)]
 
