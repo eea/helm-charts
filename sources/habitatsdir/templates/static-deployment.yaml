@@ -1,6 +1,7 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  namespace: {{ .Release.Namespace }}
   name: {{ include "appl.fullname" . }}-static
   labels:
     {{- include "appl.labels" . | nindent 4 }}

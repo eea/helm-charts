@@ -1,6 +1,7 @@
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
+  namespace: {{ .Release.Namespace }}
   name: {{ .Release.Name }}-psql
   labels:
     {{- include "appl.labels" . | nindent 4 }}
@@ -15,6 +16,11 @@ spec:
       component: postgres
   template:
     metadata:
+      annotations:
+        # the passwords come from the Secret and are read only when the
+        # container starts: a changed Secret restarts the pod on helm upgrade
+        # (it does not change the password stored in an existing database)
+        checksum/secret: {{ include (print $.Template.BasePath "/secret-env.yaml") . | sha256sum }}
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: postgres
@@ -33,10 +39,6 @@ spec:
         - containerPort: 5432
           protocol: TCP
         env:
-        - name: ASSETS_DEBUG
-          value: "True"
-        - name: AUTH_DEBUG
-          value: "False"
         - name: BIND_NAME
           value: art17_eu
         - name: DB_HOST
