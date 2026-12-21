@@ -361,6 +361,9 @@ helm delete llm-toolkit
 
 ## Releases
 
+### Version 0.5.9 - 18 December 2026
+- LiteLLM image pinned to the 1.108 LTS line: v1.112.1 -> v1.108.33 (LTS patch; no DB migrations; the eeacms/llmguard-plugin custom code guardrails are source-compatible with v1.108.33 — verified against the tagged source)
+
 ### Version 0.5.8 - 3 December 2026
 - LiteLLM image upgraded from v1.104.2 to v1.112.1 (latest stable)
 
