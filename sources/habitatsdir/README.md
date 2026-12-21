@@ -167,6 +167,9 @@ Rollback: `helm upgrade --version 2.0.1` (postgres 13 starts on the old data).
 
 ## Releases
 
+### Version 2.1.1 - 21 December 2026
+- Give the app user back its rights on the public schema after the postgres 17 restore [Diana Boiangiu - [`176054ef2`](https://github.com/eea/helm-charts/commit/176054ef22fa7c8c446296ddcfe60d7ecc74cb65)]
+
 ### Version 2.1.0 - 21 December 2026
 - Upgrade postgres database to postgres:17 [Diana Boiangiu - [`2e3219a87`](https://github.com/eea/helm-charts/commit/2e3219a87c5acec33c56598efd39a975bb3102c9)]
 
