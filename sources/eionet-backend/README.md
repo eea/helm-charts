@@ -64,6 +64,9 @@ database only holds the site and the tool settings.
 
 ## Releases
 
+### Version 0.9.0 - 21 December 2026
+- Run the database on a ZEO server (plone/plone-zeo, same /data volume) so that the new Entra ID sync cron job (entrasync, off by default) can run next to Plone; Entra ID settings in PLONE_REGISTRY_YAML_CONTENT and SENTRY_DSN kept in a Secret (secretEnvKeys, existingSecret); hardening: non-root pods with read-only root filesystem, no service account token, refuse the Plone security fix paths (portal_modifier, portal_purgepolicy, portal_diff), portal_setup, sentry views and XML-RPC on the whole host, optional NetworkPolicies [Dobricean Ioan Dorian - [`c62933a47`](https://github.com/eea/helm-charts/commit/c62933a477947c2e5a91723829c291b7b279891d)]
+
 ### Version 0.8.0 - 11 November 2026
 - Automated release of [eeacms/eionet-backend:6.1.6-1](https://github.com/eea/eionet-backend/releases) [EEA Jenkins - [`154e1cfc7`](https://github.com/eea/helm-charts/commit/154e1cfc7228cab80fcf56b6be941992389b534d)]
 
