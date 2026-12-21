@@ -165,3 +165,8 @@ Rollback: `helm upgrade --version 2.0.1` (postgres 13 starts on the old data).
 - Added network security policy to prevent egress from database pods.
 
 
+## Releases
+
+### Version 2.1.0 - 21 December 2026
+- Upgrade postgres database to postgres:17 [Diana Boiangiu - [`2e3219a87`](https://github.com/eea/helm-charts/commit/2e3219a87c5acec33c56598efd39a975bb3102c9)]
+
