@@ -1,0 +1,63 @@
+{{- /*
+Incoming-access allow-list: Plone only from the ingress controller, ZEO only
+from the ZEO clients (Plone and the Entra ID sync job). kubelet probes are not
+affected by NetworkPolicy.
+*/}}
+{{- $np := .Values.networkPolicy | default dict }}
+{{- if $np.enabled }}
+{{- $ic := $np.ingressController }}
+{{- if and (not $ic) $np.ingressControllerNamespace }}
+{{- $ic = dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" $np.ingressControllerNamespace)) }}
+{{- end }}
+{{- if not $ic }}
+{{- fail "networkPolicy.enabled needs networkPolicy.ingressControllerNamespace or networkPolicy.ingressController" }}
+{{- end }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-ingress-plone
+  labels:
+    {{- include "appl.labels" . | nindent 4 }}
+    component: plone
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "appl.selectorLabels" . | nindent 6 }}
+      component: plone
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - {{- toYaml $ic | nindent 10 }}
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-ingress-zeo
+  labels:
+    {{- include "appl.labels" . | nindent 4 }}
+    component: zeo
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "appl.selectorLabels" . | nindent 6 }}
+      component: zeo
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "appl.selectorLabels" . | nindent 14 }}
+              component: plone
+        - podSelector:
+            matchLabels:
+              {{- include "appl.selectorLabels" . | nindent 14 }}
+              component: entrasync
+      ports:
+        - protocol: TCP
+          port: {{ .Values.zeo.port }}
+{{- end }}

@@ -7,8 +7,7 @@ metadata:
     component: plone
 
 spec:
-  # One instance: filestorage allows a single Zope process, so the old pod
-  # must stop before the new one opens the database
+  # One instance; Recreate so that the old pod stops before the new one starts
   replicas: 1
   strategy:
     type: Recreate
@@ -22,17 +21,30 @@ spec:
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: plone
+      {{- if not .Values.existingSecret }}
+      annotations:
+        checksum/secret: {{ include (print $.Template.BasePath "/env-secret.yaml") . | sha256sum }}
+      {{- end }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.plone.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
 
       containers:
       - name: plone
         image: {{ include "appl.image" . | quote }}
         imagePullPolicy: {{ .Values.image.pullPolicy }}
+        {{- with .Values.plone.securityContext }}
+        securityContext:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
         env:
         {{- include "appl.ploneEnv" . | nindent 8 }}
 
@@ -43,6 +55,10 @@ spec:
         volumeMounts:
         - name: data
           mountPath: /data
+        - name: tmp
+          mountPath: /tmp
+        - name: package-includes
+          mountPath: /app/etc/package-includes
 
         {{- if (.Values.plone.livenessProbe) }}
         livenessProbe:
@@ -66,6 +82,12 @@ spec:
       - name: data
         persistentVolumeClaim:
           claimName: {{ .Release.Name }}-data
+      - name: tmp
+        emptyDir:
+          sizeLimit: {{ .Values.emptyDirSizeLimit.tmp }}
+      - name: package-includes
+        emptyDir:
+          sizeLimit: {{ .Values.emptyDirSizeLimit.packageIncludes }}
 
       {{- with .Values.plone.nodeSelector }}
       nodeSelector:

@@ -69,9 +69,59 @@ Image reference
 {{- end }}
 
 {{/*
-Environment shared by Plone, the init containers and the cron jobs
+Name of the Secret with the secretEnvKeys
+*/}}
+{{- define "appl.envSecretName" -}}
+{{- if .Values.existingSecret -}}
+{{- .Values.existingSecret -}}
+{{- else -}}
+{{- printf "%s-secrets" .Release.Name -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+ZEO server address (service name and port)
+*/}}
+{{- define "appl.zeoAddress" -}}
+{{ .Release.Name }}-zeo:{{ .Values.zeo.port }}
+{{- end }}
+
+{{/*
+nginx rules refusing ingress.blockedPaths (and XML-RPC) for the whole host
+*/}}
+{{- define "appl.blockSnippet" -}}
+{{- range $i, $path := .Values.ingress.blockedPaths }}
+{{- if $i }}{{ "\n" }}{{ end -}}
+if ($uri ~* "{{ $path }}") { return 403; }
+{{- end }}
+{{- if .Values.ingress.blockXmlRpc }}
+# XML-RPC (POST with an XML body) is not used by the site.
+if ($content_type ~* "^(text|application)/xml") { return 403; }
+{{- end }}
+{{- end }}
+
+{{/*
+Environment shared by Plone and the cron jobs: ZEO client, writable paths for
+a read-only root filesystem, the Secret-backed keys and plone.environment
 */}}
 {{- define "appl.ploneEnv" -}}
+{{- $secretName := include "appl.envSecretName" . }}
+{{- $secretKeys := .Values.secretEnvKeys | default list }}
+- name: ZEO_ADDRESS
+  value: "{{ include "appl.zeoAddress" . }}"
+- name: ZEO_SHARED_BLOB_DIR
+  value: "on"
+- name: HOME
+  value: "/tmp"
+- name: TMPDIR
+  value: "/tmp"
+- name: CHAMELEON_CACHE
+  value: "/tmp"
+- name: PYTHONDONTWRITEBYTECODE
+  value: "1"
+# The root filesystem is read-only: do not compile .mo files at runtime
+- name: zope_i18n_compile_mo_files
+  value: ""
 - name: SERVER_NAME
   value: "{{ .Values.plone.hostname }}"
 - name: SENTRY_SITE
@@ -84,8 +134,20 @@ Environment shared by Plone, the init containers and the cron jobs
   value: "{{ .Values.image.tag | default .Chart.AppVersion }}"
 - name: TZ
   value: "{{ .Values.timezone }}"
+{{- range $key := $secretKeys }}
+{{- if or $.Values.existingSecret (index ($.Values.plone.environment | default dict) $key) }}
+- name: {{ $key }}
+  valueFrom:
+    secretKeyRef:
+      name: {{ $secretName }}
+      key: {{ $key }}
+      {{- if $.Values.existingSecret }}
+      optional: true
+      {{- end }}
+{{- end }}
+{{- end }}
 {{- range $key, $value := .Values.plone.environment }}
-{{- if ($value) }}
+{{- if and ($value) (not (has $key $secretKeys)) }}
 - name: {{ $key }}
   value: {{ $value | quote }}
 {{- end }}

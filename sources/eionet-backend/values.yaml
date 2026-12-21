@@ -15,6 +15,23 @@ serviceAccount:
 
 timezone: Europe/Copenhagen
 
+# sizeLimit for every emptyDir, so a runaway write is evicted instead of
+# filling the node's disk.
+emptyDirSizeLimit:
+  tmp: 1Gi
+  packageIncludes: 16Mi
+  zeoVar: 64Mi
+
+# plone.environment keys stored in a Secret (<release>-secrets) instead of
+# the Deployment. PLONE_REGISTRY_YAML_CONTENT holds the Entra ID settings of
+# pas.plugins.eea (applied by collective.regenv).
+secretEnvKeys:
+  - SENTRY_DSN
+  - PLONE_REGISTRY_YAML_CONTENT
+# Name of an existing Secret with the secretEnvKeys; when set, the chart does
+# not create <release>-secrets.
+existingSecret: ""
+
 ingress:
   enabled: true
   annotations: {}
@@ -28,6 +45,20 @@ ingress:
     whitelist-source-range: ""
   tls: true
   certificate: "eionet-backend.01dev.eea.europa.eu-tls"
+  # Path patterns (regex, matched case-insensitively against the decoded $uri,
+  # before URI rewriting) refused with 403 by nginx for the whole host.
+  # Zope acquisition makes them reachable at any depth. This is a Classic UI
+  # site whose tools are configured in the ZMI, so manage_*, acl_users and
+  # the control panels stay reachable (behind the Plone login).
+  blockedPaths:
+    # Plone security fixes 20261110 (portal_modifier) and 20261215
+    # (portal_purgepolicy, portal_diff).
+    - '(portal_modifier|portal_purgepolicy|portal_diff)'
+    # Generic Setup and Sentry views.
+    - '(^|/)portal_setup(/|$)'
+    - '(^|/)@{0,2}sentry(/|$)'
+  # Refuse requests with an XML body (XML-RPC) for the whole host.
+  blockXmlRpc: true
 
 plone:
   serviceType: ClusterIP
@@ -44,6 +75,26 @@ plone:
     GRAYLOG: 'logcentral.eea.europa.eu:12201'
     SENTRY_DSN: ''
     SENTRY_ENVIRONMENT: '01dev'
+    # Entra ID settings for pas.plugins.eea, as plone.registry YAML (kept in
+    # the Secret, see secretEnvKeys). Same format as the other EEA backends.
+    PLONE_REGISTRY_YAML_CONTENT: ''
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   nodeSelector: {}
   tolerations: []
   affinity: {}
@@ -63,7 +114,7 @@ plone:
     periodSeconds: 5
     timeoutSeconds: 10
     initialDelaySeconds: 10
-    failureThreshold: 12
+    failureThreshold: 24
     successThreshold: 1
   readinessProbe:
     httpGet:
@@ -75,9 +126,48 @@ plone:
     failureThreshold: 4
     successThreshold: 1
 
-# /data: Plone filestorage and blobs, and /data/ldapdump (naaya.ldapdump
+# ZEO server: serves /data/filestorage/Data.fs and /data/blobstorage (the
+# paths Plone used before, so an existing database is kept), so that Plone and
+# the Entra ID sync job can use the database at the same time. Blobs are read
+# from the shared /data volume (ZEO_SHARED_BLOB_DIR).
+zeo:
+  image:
+    repository: plone/plone-zeo
+    # ZEO 6.2, the version pinned by Plone 6.1
+    tag: "6.2.0"
+  port: 8100
+  environment:
+    # Pack removes old revisions; no .old copy of Data.fs on the volume
+    ZEO_PACK_KEEP_OLD: "false"
+  resources:
+    limits:
+      memory: 1Gi
+    requests:
+      memory: 256Mi
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    fsGroup: 500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 500
+    runAsGroup: 500
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# /data: ZEO filestorage and blobs, and /data/ldapdump (naaya.ldapdump
 # config.yaml, SQLite cache of LDAP users, countries.json). ReadWriteMany:
-# the LDAP dump job may run on another node.
+# the ZEO server, Plone and the jobs may run on different nodes.
 persistence:
   storageClass: ""
   accessMode: ReadWriteMany
@@ -99,6 +189,32 @@ cronjobs:
         memory: 1Gi
       requests:
         memory: 256Mi
+
+# Users and groups sync from Entra ID (pas.plugins.eea sync_eea_entra), through
+# the ZEO server. Enable it once PLONE_REGISTRY_YAML_CONTENT holds the Entra
+# ID settings.
+entrasync:
+  enabled: false
+  schedule: "0 3 * * *"
+  activeDeadlineSeconds: 36000
+  keepSuccessfulPods: 3
+  keepFailedPods: 1
+  resources:
+    limits:
+      memory: 1Gi
+    requests:
+      memory: 512Mi
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podAnnotations: {}
+
+# Incoming-access allow-list (off by default): Plone only from the ingress
+# controller, the ZEO server only from Plone and the Entra ID sync job.
+networkPolicy:
+  enabled: false
+  ingressControllerNamespace: kube-system
+  ingressController: {}
 
 postfix:
   fullnameOverride: ''

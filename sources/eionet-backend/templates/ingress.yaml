@@ -11,6 +11,12 @@ metadata:
     # Classic UI site at the domain root; the add-ons use root-relative links
     {{ $className }}.ingress.kubernetes.io/rewrite-target: /VirtualHostBase/https/{{ .Values.plone.hostname }}:443/{{ .Values.plone.site }}/VirtualHostRoot/$1
     {{ $className }}.ingress.kubernetes.io/use-regex: "true"
+    {{- if or .Values.ingress.blockedPaths .Values.ingress.blockXmlRpc }}
+    # ingress.blockedPaths and XML-RPC are refused at server level, before the
+    # URI rewriting, for every location of this host
+    {{ $className }}.ingress.kubernetes.io/server-snippet: |
+{{ include "appl.blockSnippet" . | indent 6 }}
+    {{- end }}
   {{- if .Values.ingress.letsencrypt }}
     cert-manager.io/cluster-issuer: "{{ .Values.ingress.letsencrypt }}"
   {{- end }}

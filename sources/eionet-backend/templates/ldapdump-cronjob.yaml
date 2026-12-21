@@ -26,15 +26,21 @@ spec:
             {{- toYaml . | nindent 12 }}
           {{- end }}
           serviceAccountName: {{ include "appl.serviceAccountName" . }}
+          automountServiceAccountToken: false
           restartPolicy: Never
-          # Files on the shared volume belong to the plone user
+          # Files on the shared volume belong to the plone user (500)
+          {{- with .Values.plone.podSecurityContext }}
           securityContext:
-            runAsUser: 500
-            runAsGroup: 500
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           containers:
           - name: ldapdump
             image: {{ include "appl.image" . | quote }}
             imagePullPolicy: {{ .Values.image.pullPolicy }}
+            {{- with .Values.plone.securityContext }}
+            securityContext:
+              {{- toYaml . | nindent 14 }}
+            {{- end }}
             command:
             - /app/bin/python
             - /app/scripts/dump_ldap.py
@@ -43,10 +49,15 @@ spec:
             volumeMounts:
             - name: data
               mountPath: /data
+            - name: tmp
+              mountPath: /tmp
             resources:
               {{- toYaml .Values.cronjobs.ldapdump.resources | nindent 14 }}
           volumes:
           - name: data
             persistentVolumeClaim:
               claimName: {{ .Release.Name }}-data
+          - name: tmp
+            emptyDir:
+              sizeLimit: {{ .Values.emptyDirSizeLimit.tmp }}
 {{- end }}

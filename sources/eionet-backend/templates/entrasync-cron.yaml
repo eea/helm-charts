@@ -1,0 +1,88 @@
+{{- if .Values.entrasync.enabled }}
+# Users and groups sync from Entra ID (pas.plugins.eea), as a ZEO client next
+# to Plone. The image entrypoint writes etc/zeo.conf from ZEO_ADDRESS.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ .Release.Name }}-entrasync-cron
+  labels:
+    {{- include "appl.labels" . | nindent 4 }}
+    component: entrasync
+spec:
+  schedule: {{ .Values.entrasync.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: {{ .Values.entrasync.keepSuccessfulPods }}
+  failedJobsHistoryLimit: {{ .Values.entrasync.keepFailedPods }}
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: {{ .Values.entrasync.activeDeadlineSeconds }}
+      template:
+        metadata:
+          {{- with .Values.entrasync.podAnnotations }}
+          annotations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          labels:
+            {{- include "appl.selectorLabels" . | nindent 12 }}
+            component: entrasync
+        spec:
+          {{- with .Values.imagePullSecrets }}
+          imagePullSecrets:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          serviceAccountName: {{ include "appl.serviceAccountName" . }}
+          automountServiceAccountToken: false
+          {{- with .Values.plone.podSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          restartPolicy: Never
+          containers:
+          - name: entrasync
+            image: {{ include "appl.image" . | quote }}
+            imagePullPolicy: {{ .Values.image.pullPolicy }}
+            {{- with .Values.plone.securityContext }}
+            securityContext:
+              {{- toYaml . | nindent 14 }}
+            {{- end }}
+            args:
+            - /app/bin/sync_eea_entra
+            - --portal
+            - {{ .Values.plone.site | quote }}
+            - --zope-conf
+            - /app/etc/zeo.conf
+            env:
+            {{- include "appl.ploneEnv" . | nindent 12 }}
+            volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+            - name: package-includes
+              mountPath: /app/etc/package-includes
+            resources:
+              {{- toYaml .Values.entrasync.resources | nindent 14 }}
+          volumes:
+          - name: data
+            persistentVolumeClaim:
+              claimName: {{ .Release.Name }}-data
+          - name: tmp
+            emptyDir:
+              sizeLimit: {{ .Values.emptyDirSizeLimit.tmp }}
+          - name: package-includes
+            emptyDir:
+              sizeLimit: {{ .Values.emptyDirSizeLimit.packageIncludes }}
+          {{- with .Values.entrasync.nodeSelector }}
+          nodeSelector:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.entrasync.affinity }}
+          affinity:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.entrasync.tolerations }}
+          tolerations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+{{- end }}

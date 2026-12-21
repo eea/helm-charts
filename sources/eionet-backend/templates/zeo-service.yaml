@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-zeo
+  labels:
+    {{- include "appl.labels" . | nindent 4 }}
+    component: zeo
+
+spec:
+  type: ClusterIP
+  ports:
+  - name: zeo
+    port: {{ .Values.zeo.port }}
+    targetPort: zeo
+  selector:
+    {{- include "appl.selectorLabels" . | nindent 4 }}
+    component: zeo

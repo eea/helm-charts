@@ -7,13 +7,19 @@ database only holds the site and the tool settings.
 
 ## Components
 
-- Plone backend, one instance on filestorage. The Classic Plone site (id
+- Plone backend, one instance, ZEO client. The Classic Plone site (id
   `plone.site`), the account tools and their settings are created through
   the web
+- ZEO server (`plone/plone-zeo`) for `/data/filestorage/Data.fs` and
+  `/data/blobstorage`, so that Plone and the Entra ID sync job use the
+  database at the same time
 - `<release>-data` volume (ReadWriteMany) at `/data`: filestorage, blobs, and
   `/data/ldapdump` (`config.yaml`, SQLite cache of LDAP users,
-  `countries.json`), shared with the LDAP dump job
+  `countries.json`), shared by the ZEO server, Plone and the jobs
 - LDAP dump cron job, refreshing the SQLite cache
+- Entra ID sync cron job (`entrasync.enabled`, off by default)
+- `<release>-secrets` Secret with the `secretEnvKeys` (`SENTRY_DSN`,
+  `PLONE_REGISTRY_YAML_CONTENT`), unless `existingSecret` is set
 - Postfix relay ([postfix](../postfix) chart) for account emails
 
 ## Values
@@ -25,6 +31,14 @@ database only holds the site and the tool settings.
 | ingress.configuration.whitelist-source-range | string | "" | Comma separated CIDRs allowed to reach the site; empty for public |
 | persistence.storageClass | string | "" | Storage class supporting ReadWriteMany |
 | cronjobs.ldapdump.schedule | string | 41 8,13,16 * * 1-5 | LDAP dump schedule |
+| plone.environment.PLONE_REGISTRY_YAML_CONTENT | string | "" | Entra ID settings of pas.plugins.eea (plone.registry YAML), stored in the Secret |
+| existingSecret | string | "" | Existing Secret with the secretEnvKeys; the chart then creates none |
+| entrasync.enabled | bool | false | Entra ID users and groups sync cron job |
+| entrasync.schedule | string | 0 3 * * * | Entra ID sync schedule |
+| zeo.image.tag | string | 6.2.0 | plone/plone-zeo image (ZEO 6.2, pinned by Plone 6.1) |
+| ingress.blockedPaths | list | security fixes, portal_setup, sentry | Paths refused with 403 for the whole host |
+| ingress.blockXmlRpc | bool | true | Refuse requests with an XML body (XML-RPC) |
+| networkPolicy.enabled | bool | false | Plone only from the ingress controller, ZEO only from its clients |
 
 ## Notes
 
@@ -37,6 +51,14 @@ database only holds the site and the tool settings.
   start. Change it in the ZMI (`/acl_users`) right after the first deployment.
 - The database only changes when tool settings change; pack it, if ever
   needed, from the ZMI (Control Panel, Database Management).
+- Upgrading from 0.8.0 or older (Plone on filestorage) moves the database to
+  the ZEO server on the same volume, without migration. The ZEO pod may
+  restart a few times until the old Plone pod has released `Data.fs.lock`.
+- All pods run as the plone user (500) with a read-only root filesystem;
+  `/tmp` and `/app/etc/package-includes` are emptyDirs.
+- The ZMI, `acl_users` and the control panels stay reachable (this is a
+  Classic UI site configured in the ZMI); only the paths of the Plone
+  security fixes, `portal_setup`, the Sentry views and XML-RPC are refused.
 - Plone login with LDAP accounts (`pas.plugins.ldap`) is configured through
   the web.
 

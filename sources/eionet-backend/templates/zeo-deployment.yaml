@@ -1,0 +1,108 @@
+# ZEO server for /data/filestorage/Data.fs and /data/blobstorage, shared by
+# Plone and the Entra ID sync job
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-dpl-zeo
+  labels:
+    {{- include "appl.labels" . | nindent 4 }}
+    component: zeo
+
+spec:
+  # A single process may open Data.fs: the old pod must stop first
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "appl.selectorLabels" . | nindent 6 }}
+      component: zeo
+
+  template:
+    metadata:
+      labels:
+        {{- include "appl.selectorLabels" . | nindent 8 }}
+        component: zeo
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "appl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.zeo.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+
+      containers:
+      - name: zeo
+        image: "{{ .Values.zeo.image.repository }}:{{ .Values.zeo.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        {{- with .Values.zeo.securityContext }}
+        securityContext:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        env:
+        - name: ZEO_PORT
+          value: "{{ .Values.zeo.port }}"
+        - name: TZ
+          value: "{{ .Values.timezone }}"
+        {{- range $key, $value := .Values.zeo.environment }}
+        - name: {{ $key }}
+          value: {{ $value | quote }}
+        {{- end }}
+        ports:
+        - name: zeo
+          containerPort: {{ .Values.zeo.port }}
+
+        # Wait up to 10 minutes for the start (index rebuild of a large Data.fs)
+        startupProbe:
+          tcpSocket:
+            port: zeo
+          periodSeconds: 10
+          timeoutSeconds: 6
+          failureThreshold: 60
+        livenessProbe:
+          tcpSocket:
+            port: zeo
+          periodSeconds: 20
+          timeoutSeconds: 6
+          failureThreshold: 3
+
+        volumeMounts:
+        - name: data
+          mountPath: /data
+        # pid file and runzeo socket
+        - name: var
+          mountPath: /app/var
+        - name: tmp
+          mountPath: /tmp
+
+        resources:
+          {{- toYaml .Values.zeo.resources | nindent 10 }}
+
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: {{ .Release.Name }}-data
+      - name: var
+        emptyDir:
+          sizeLimit: {{ .Values.emptyDirSizeLimit.zeoVar }}
+      - name: tmp
+        emptyDir:
+          sizeLimit: {{ .Values.emptyDirSizeLimit.tmp }}
+
+      {{- with .Values.zeo.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.zeo.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.zeo.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      restartPolicy: Always
