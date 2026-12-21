@@ -34,6 +34,9 @@ leave it empty to allow any LDAP user.
 
 ## Releases
 
+### Version 0.7.0 - 21 December 2026
+- Upgrade to version 3.4, fixing the http url on eggs bug [valentinab25 - [`1a4a7466f`](https://github.com/eea/helm-charts/commit/1a4a7466fadefc35e72613fbd8166eaac449a40b)]
+
 ### Version 0.6.0 - 17 December 2026
 - Add restiction on user names who can do POST [valentinab25 - [`47cb683a6`](https://github.com/eea/helm-charts/commit/47cb683a6dcceae855d8f8f25b4101ff87fd52f9)]
 
