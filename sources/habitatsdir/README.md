@@ -37,6 +37,9 @@ as uid/gid 10001 with a read-only root filesystem, nginx as uid 10101 on port
 
 ## Releases
 
+### Version 2.0.1 - 21 December 2026
+- Implement habitatsdir trivy warnings [Diana Boiangiu - [`c6cfd76af`](https://github.com/eea/helm-charts/commit/c6cfd76afd6e1812146adac161a52ead9758a7ef)]
+
 ### Version 2.0.0 - 18 December 2026
 - Harden habitatsdir for art12-viewer 3.0.0 / art17-consultation 5.0.1: [Diana Boiangiu - [`05dff02a1`](https://github.com/eea/helm-charts/commit/05dff02a11e491dc7762722701fb4b1cbe41d724)]
 
