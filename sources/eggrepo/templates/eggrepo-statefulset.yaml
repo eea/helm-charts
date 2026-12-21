@@ -17,8 +17,6 @@ spec:
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         component: eggrepo
-      annotations:
-        checksum/config: {{ include (print $.Template.BasePath "/eggrepo-configmap.yaml") . | sha256sum }}
     spec:
       terminationGracePeriodSeconds: 10
       {{- with .Values.imagePullSecrets }}
@@ -32,8 +30,8 @@ spec:
         {{- if .Values.commandArgs }}
         args:
           {{- toYaml .Values.commandArgs | nindent 10 }}
-        {{- else if gt (int .Values.eggrepo.processes) 1 }}
-        args: ["su-exec", "cluerelmgr", "python", "/opt/eggrepo/server.py", "-p", "9090", "-b", "/var/local/eggrepo/files"]
+        {{- else }}
+        args: ["-p", "9090", "-b", "/var/local/eggrepo/files", "--processes", "{{ int .Values.eggrepo.processes }}"]
         {{- end }}
         ports:
         - containerPort: 9090
@@ -41,14 +39,9 @@ spec:
         env:
         - name: TZ
           value: "{{ .Values.timezone }}"
-        - name: EGGREPO_PROCESSES
-          value: "{{ .Values.eggrepo.processes }}"
         volumeMounts:
         - mountPath: /var/local/eggrepo
           name: eggrepo-data
-        - mountPath: /opt/eggrepo
-          name: eggrepo-server
-          readOnly: true
         resources:
           {{- toYaml .Values.eggrepo.resources | nindent 10 }}
         securityContext:
@@ -82,10 +75,6 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       restartPolicy: Always
-      volumes:
-      - name: eggrepo-server
-        configMap:
-          name: {{ .Release.Name }}-repo-cm
 
   volumeClaimTemplates:
   - metadata:

@@ -16,7 +16,8 @@ leave it empty to allow any LDAP user.
   each request. The backend (werkzeug 0.4, python2) is single-threaded with a
   tiny listen backlog, so it refuses connections under load. Threads don't help
   (the render is CPU bound and python2 has the GIL); the chart runs it forking
-  instead, see `eggrepo.processes` and `templates/eggrepo-configmap.yaml`.
+  instead (`cluerelmgr-server --processes`, image 2.4+), see
+  `eggrepo.processes`.
 - mod_cache_disk does not create `CacheRoot`; if it is missing nothing is
   stored and every response is `X-Cache: MISS` (only `cache:debug` logs show
   `store_body failed`). It is the `httpd-cache` emptyDir mount.
