@@ -41,6 +41,9 @@ then bumps `appVersion` and releases through `release.sh`.
 
 ## Releases
 
+### Version 0.105.0 - 21 December 2026
+- Automated release of [eeacms/cca-frontend:4.58.0](https://github.com/eea/cca-frontend/releases) [EEA Jenkins - [`5dfc7add1`](https://github.com/eea/helm-charts/commit/5dfc7add1f4e08001d937184bd197231d4f1e604)]
+
 ### Version 0.104.1 - 18 December 2026
 - add the 2026-12-15 Plone hotfix edge guards to the cca ingress and the front nginx, and merge rather than clobber the values-level configuration-snippet [Tiberiu Ichim - [`4974f6001`](https://github.com/eea/helm-charts/commit/4974f60012a1c900e3ee46d499b82cc96030d150)]
 
