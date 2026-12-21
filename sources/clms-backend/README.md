@@ -15,7 +15,8 @@ The public `/admin` Ingress returns 403 for all paths and methods.
 
 The allowlist is enabled by default. It allows the eight Download API method
 and path pairs and GET access to the technical library importer, the two
-CDSE monitors, and `/api/acl_users/oidc/login` with optional query parameters.
+CDSE monitors, and `/api/acl_users/oidc/login`, `/api/acl_users/oidc/callback`,
+and `/api/acl_users/oidc/logout` with optional query parameters.
 The general `/api` Ingress returns 403 for other methods
 and paths. The dedicated EGMS validation Ingress keeps its rate limit and uses
 an end-anchored path when enabled. Root OAuth token exchange and `/++api++`
