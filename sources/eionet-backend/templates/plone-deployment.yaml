@@ -57,8 +57,6 @@ spec:
           mountPath: /data
         - name: tmp
           mountPath: /tmp
-        - name: package-includes
-          mountPath: /app/etc/package-includes
 
         {{- if (.Values.plone.livenessProbe) }}
         livenessProbe:
@@ -85,9 +83,6 @@ spec:
       - name: tmp
         emptyDir:
           sizeLimit: {{ .Values.emptyDirSizeLimit.tmp }}
-      - name: package-includes
-        emptyDir:
-          sizeLimit: {{ .Values.emptyDirSizeLimit.packageIncludes }}
 
       {{- with .Values.plone.nodeSelector }}
       nodeSelector:

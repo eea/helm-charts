@@ -58,7 +58,9 @@ database only holds the site and the tool settings.
   the ZEO server on the same volume, without migration. The ZEO pod may
   restart a few times until the old Plone pod has released `Data.fs.lock`.
 - All pods run as the plone user (500) with a read-only root filesystem;
-  `/tmp` and `/app/etc/package-includes` are emptyDirs.
+  `/tmp` is an emptyDir. `/app/etc/package-includes` is not overlaid: it holds
+  the image's eionet ZCML, and nothing is written there at runtime (no CORS_*
+  variables).
 - The ZMI, `acl_users` and the control panels stay reachable (this is a
   Classic UI site configured in the ZMI); only the paths of the Plone
   security fixes, `portal_setup`, the Sentry views and XML-RPC are refused.
