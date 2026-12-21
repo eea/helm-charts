@@ -17,8 +17,8 @@ global:
   # Narrows this chart's DNS egress rules from any pod of kube-system to the
   # DNS pods. Empty: any pod of kube-system. The labels differ between
   # distributions and a selector that matches nothing breaks name resolution:
-  # set it only where it was checked on the cluster (on rn2dev, checked
-  # 2026-12-16: {matchExpressions: [{key: k8s-app, operator: In, values:
+  # set it only where it was checked on the cluster (on the dev cluster,
+  # checked 2026-12-16: {matchExpressions: [{key: k8s-app, operator: In, values:
   # [kube-dns, coredns]}]}). Helm passes it to the subcharts too: rn-apache
   # (>= 0.4.1), rn-bdr-ldap (>= 0.1.8) and rn-clamav (>= 1.0.4) apply it;
   # the registries apply it too, with k8s-app In [kube-dns, coredns] when it
@@ -27,34 +27,35 @@ global:
 
 # Egress outside the cluster, by destination (templates/external-egress-netsecpol.yaml).
 # NetworkPolicies match addresses and ports, never host names: each destination
-# lists the hosts it stands for, their ports and who calls them. Several EEA
+# stands for a service (its hosts, set by each deployment), with its ports and
+# who calls it. Several EEA
 # sites share one front proxy address: allowing it reaches every site behind
 # it, so restricted (below) is narrower than "anywhere", not exact.
 #
-# No addresses here: this chart is public. The deployments set each
-# destination's cidrs (and any internal hosts) in their own values; only
-# restricted (and scripts/check-egress.py) needs them.
+# No hosts or addresses here: this chart is public. Each destination has its
+# ports and a comment saying what calls it; every deployment sets its hosts
+# and cidrs in its own egress values (values-<env>-egress.yaml). The render
+# uses the cidrs (restricted) and the hosts (comments, the webforms checks);
+# scripts/check-egress.py needs both.
 #
 # Derived from configuration on 2026-12-11, not measured: the values files of
 # every deployment, the Data.fs (Applications, ReportekEngine, acl_users,
 # Converters) and the outbound calls in Products.Reportek. Restricted, if a
 # host moves, the connection hangs until it times out: check with
-# scripts/check-egress.py. Deployments override a destination or a pod's list
-# of destinations in their values (maps merge, lists replace).
+# scripts/check-egress.py.
+#
+# The pods' lists below are the same for every deployment: do not override
+# them in a deployment's values (a list replaces the whole
+# default, and destinations added to the chart later would not reach that
+# deployment; scripts/check-egress.py warns about it).
 #
 # Not here, on purpose:
-# - Sentry (sentry.eea.europa.eu, served by this cluster's own ingress):
-#   egress is checked after the ingress load balancer's DNAT, so an ipBlock
-#   for it matches nothing; instance.networkPolicy.egress.ingressControllers
-#   allows it, as for any site served by this cluster.
 # - The in-cluster services (ZEO, Valkey, memcached, local converters, ClamAV,
 #   RabbitMQ): pod and namespace selectors in each pod's own NetworkPolicy.
 # - ClamAV's signature updates (database.clamav.net, Cloudflare: addresses
 #   rotate): the clamav subchart keeps HTTPS to anywhere outside the cluster.
 # - Postfix's relay (postfix.mtpRelay, port 25): the postfix chart allows the
 #   relay port to anywhere itself (postfix.networkPolicy.relayEgressCidr).
-# - Sentry for the registries: as for Zope, served by this cluster's ingress
-#   (externalEgress.pods.<registry>.ingressControllers).
 externalEgress:
   # false (default): each pod of "pods" below may reach anywhere outside the
   # cluster (0.0.0.0/0 except global.clusterCidrs), on the ports of its
@@ -64,61 +65,44 @@ externalEgress:
   # (scripts/check-egress.py) and try it on a dev or test deployment first.
   restricted: false
   destinations:
-    eea-front-main:
-      hosts:
-        - rod.eionet.europa.eu
-        - bdr.eionet.europa.eu
+    site:
+      hosts: []
       ports: [443]
       cidrs: []
-      # One EEA front proxy. ROD, obligations and countries: ReportekEngine
-      # cm_rest_url, dfm_rest_url, xmlrpc_dataflow, xmlrpc_localities. The site
-      # itself: Zope's webq_url (https://<site>/webq/RpcRouter, through
-      # Apache). Other deployments: the "sync collection" of ReportekEngine.
-    eea-front-services:
-      hosts:
-        - webq2test.eionet.europa.eu
-        - bdr-test.eionet.europa.eu
+      # This deployment's own site. Zope: its webq_url
+      # (https://<site>/webq/RpcRouter, through Apache). The registries: the
+      # BDR site's frame, side menu and API.
+    webforms:
+      hosts: []
       ports: [443]
       cidrs: []
-      # Another EEA front proxy. The test webforms (apache.defaultWebformsUrl on
-      # bdr-test and bdr-dev). bdr-test itself: its Zope's webq_url and "sync
-      # collection".
-    converters:
-      hosts:
-        - convertersbdr.eionet.europa.eu
-      ports: [443]
-      cidrs: []
-      # The converters Zope calls: QA (XQuery, REST and RabbitMQ QA applications
-      # in /Applications/Common), remote conversions (/Converters api_url) and
-      # the QA result files. Set in the ZODB, not here: a deployment whose ZODB
-      # uses other converters replaces hosts (and cidrs) in its own values.
-    eea-webforms-bdr:
-      hosts:
-        - webformsbdr.eionet.europa.eu
-      ports: [443]
-      cidrs: []
-      # The webforms Apache serves (apache.defaultWebformsUrl, production);
-      # the same front proxy as convertersbdr
+      # The webforms: what Apache serves (apache.defaultWebformsUrl), and Zope
+      # calls them (test deployments: the test webforms).
     webforms-http:
-      # An internal host: the deployments set it (hosts) with its address
       hosts: []
       ports: [80]
       cidrs: []
       # The webforms Apache proxies to, over http (apache.webforms[].webformsURL)
+    converters:
+      hosts: []
+      ports: [443]
+      cidrs: []
+      # The converters Zope calls: QA (XQuery, REST and RabbitMQ QA applications
+      # in /Applications/Common), remote conversions (/Converters api_url) and
+      # the QA result files. Set in the ZODB.
+    eea-rod:
+      hosts: []
+      ports: [443]
+      cidrs: []
+      # ROD: obligations and countries (ReportekEngine cm_rest_url,
+      # dfm_rest_url, xmlrpc_dataflow, xmlrpc_localities)
     eionet-ldap:
-      hosts:
-        - ldap2.eionet.europa.eu
+      hosts: []
       ports: [636]
       cidrs: []
       # The upstream LDAP the BDR LDAP replicates from (ldap.syncURL)
     ec-europa:
-      hosts:
-        - ecas.ec.europa.eu
-        - webgate.ec.europa.eu
-        - ods-licensing.ec.europa.eu
-        - fgas-licensing.ec.europa.eu
-        - acc.ods-licensing.ec.europa.eu
-        - acc.fgas-licensing.ec.europa.eu
+      hosts: []
       ports: [443]
       cidrs: []
       # The European Commission. EU Login (ECAS: login and ticket validation,
@@ -127,12 +111,30 @@ externalEgress:
       # Their addresses move between the Commission's sites: pin its address
       # block rather than single addresses.
     eea-discomap:
-      hosts:
-        - fme.discomap.eea.europa.eu
+      hosts: []
       ports: [443]
       cidrs: []
       # The FME stocks service of the European cache registry
       # (registries.europeanRegistry.config.stocksApiUrl, the sync-stocks job)
+    eea-dd:
+      hosts: []
+      ports: [80, 443]
+      cidrs: []
+      # The Data Dictionary, from Zope: XML schemas and vocabularies
+      # (its /schemas, /GetSchema and /vocabulary, referenced
+      # in the ZODB over http and https). On a cluster whose own ingress
+      # serves dd, only the ingressControllers rule reaches it; on any other
+      # (the dev cluster), only this entry does, and without it the pods time
+      # out.
+    eea-sentry:
+      hosts: []
+      ports: [443]
+      cidrs: []
+      # Error reports, from the pods that have a Sentry DSN: Zope
+      # (instance.env.sentryDSN) and the registries
+      # (registries.<registry>.secrets.sentryDsn). Not served by the
+      # clusters' own ingress (as resolved on 2026-12-18): only this entry
+      # reaches it; check its address in each cluster with scripts/check-egress.py.
   # Which pods reach which destinations. podSelector is added to
   # app.kubernetes.io/instance: <release> and must select the same pods as the
   # pod's own NetworkPolicy (not the helm test pods, which have none);
@@ -147,18 +149,18 @@ externalEgress:
       podSelector:
         matchLabels:
           app.kubernetes.io/component: zope
-      destinations: [eea-front-main, converters, ec-europa]
+      destinations: [site, webforms, converters, eea-rod, ec-europa, eea-dd, eea-sentry]
     apache:
       ownPolicy: apache.networkPolicy.enabled
       # also to the ingress controllers (instance.networkPolicy.egress.ingressControllers):
-      # webforms behind this cluster's own load balancer (webq2test on the
-      # production cluster)
+      # webforms behind this cluster's own load balancer (the test webforms
+      # on the production cluster)
       ingressControllers: true
       podSelector:
         matchLabels:
           app.kubernetes.io/name: apache
           app.kubernetes.io/component: apache
-      destinations: [webforms-http, eea-webforms-bdr]
+      destinations: [webforms-http, webforms]
     ldap:
       ownPolicy: ldap.networkPolicy.enabled
       podSelector:
@@ -168,11 +170,10 @@ externalEgress:
       destinations: [eionet-ldap]
     # The registries (their own charts' HTTPS to anywhere is off:
     # <registry>.networkPolicy.httpsEgress: false). Each calls the BDR site
-    # (frame, side menu, API: eea-front-main in production; a deployment
-    # served by this cluster's ingress, e.g. bdr-test, lists its own front
-    # instead) and Sentry, both through this cluster's ingress where it serves
-    # them (ingressControllers). One entry per Deployment: the web servers and
-    # the workers share a component, not a name.
+    # (site: frame, side menu, API; on a deployment served by this cluster's
+    # own ingress, reached through ingressControllers) and Sentry.
+    # One entry per Deployment: the web servers and the workers share a
+    # component, not a name.
     bdr-registry:
       ownPolicy: bdr-registry.networkPolicy.enabled
       ingressControllers: true
@@ -180,7 +181,7 @@ externalEgress:
         matchLabels:
           app.kubernetes.io/name: bdr-registry
           app.kubernetes.io/component: bdr-registry
-      destinations: [eea-front-main]
+      destinations: [site, eea-sentry]
     notifications:
       ownPolicy: bdr-registry-notifications.networkPolicy.enabled
       ingressControllers: true
@@ -188,7 +189,7 @@ externalEgress:
         matchLabels:
           app.kubernetes.io/name: bdr-registry-notifications
           app.kubernetes.io/component: bdr-registry-notifications
-      destinations: [eea-front-main]
+      destinations: [site, eea-sentry]
     notifications-async:
       ownPolicy: bdr-registry-notifications-async.networkPolicy.enabled
       ingressControllers: true
@@ -196,7 +197,7 @@ externalEgress:
         matchLabels:
           app.kubernetes.io/name: bdr-registry-notifications-async
           app.kubernetes.io/component: bdr-registry-notifications
-      destinations: [eea-front-main]
+      destinations: [site, eea-sentry]
     # Also the licensing services (ec-europa) and the stocks (eea-discomap)
     european-registry:
       ownPolicy: european-registry.networkPolicy.enabled
@@ -205,7 +206,7 @@ externalEgress:
         matchLabels:
           app.kubernetes.io/name: european-registry
           app.kubernetes.io/component: european-cache-registry
-      destinations: [eea-front-main, ec-europa, eea-discomap]
+      destinations: [site, ec-europa, eea-discomap, eea-sentry]
     european-registry-sync:
       ownPolicy: european-registry-sync.networkPolicy.enabled
       ingressControllers: true
@@ -213,7 +214,7 @@ externalEgress:
         matchLabels:
           app.kubernetes.io/name: european-registry-sync
           app.kubernetes.io/component: european-cache-registry
-      destinations: [eea-front-main, ec-europa, eea-discomap]
+      destinations: [site, ec-europa, eea-discomap, eea-sentry]
 
 timezone: Europe/Copenhagen
 
@@ -279,8 +280,8 @@ instance:
       namespace: ""
     egress:
       # Zope calling a site served by this cluster's ingress (its own public
-      # hostname, Sentry, and EEA sites whose front address is this cluster's
-      # own load balancer, e.g. webq2test on the production cluster): any pod of these
+      # hostname, and EEA sites whose front address is this cluster's
+      # own load balancer, e.g. the test webforms on the production cluster): any pod of these
       # namespaces, where the ingress controllers run, on the ports of each
       # entry (default 80, 443). The policy is checked after the load
       # balancer's DNAT: the ports are the controllers' container ports, not

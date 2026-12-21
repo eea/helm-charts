@@ -10,8 +10,9 @@ connections hang until they time out. Run this before turning it on, before
 every upgrade of a restricted deployment, and whenever something hangs. Off
 (the default), the list is checked all the same, as it would apply.
 
-The chart has no addresses: pass the values file that sets the cidrs (and any
-internal hosts) of the deployment's destinations.
+The chart has no addresses: pass the deployment's egress values file, which
+sets the cidrs of every destination and the hosts of those that differ per
+deployment (site, webforms, converters).
 
     scripts/check-egress.py -r <release> -n <namespace> \\
         -f values-<env>-egress.yaml -f values-<env>.yaml -f values-<env>-secrets.yaml \\
@@ -46,6 +47,23 @@ Reported, per pod of externalEgress.pods and destination:
   NO HOSTS the destination has no hosts
 Exit status: 0 all match, 1 something to fix, 2 the check itself failed.
 
+Warned about, in every mode (no effect on the exit status): a values file that
+sets externalEgress.pods.<pod>.destinations. Such a list replaces the chart's
+whole list for that pod, so destinations the chart adds later do not reach
+this deployment. Deployments set hosts and cidrs instead. Only the file and
+pod names are printed. Read as text (no YAML parser): block style with any
+indentation and one-line flow style are found; a flow mapping spread over
+several lines, or anchors, are not.
+
+--annotate FILE: no check, nothing in the cluster. Writes each destination's
+hosts, as this deployment renders them, as a comment on the destination's
+line in FILE (the values file with the cidrs: under externalEgress.destinations,
+"    <name>:  # host, host"), replacing the comment already there, so the
+addresses can be read with their names. A destination no pod uses is not
+rendered: its line is left as it is.
+
+    scripts/check-egress.py -r <release> -n <namespace> -f ... --annotate values-<env>-egress.yaml
+
 Needs helm, python3 and (without --local) kubectl access to the namespace
 (create/delete pods and exec, or exec only with --zope/--pod). A run killed
 outright (kill -9) leaves its pod, stopped after 10 minutes; remove such pods
@@ -66,12 +84,12 @@ CHART = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEMPLATE = "templates/external-egress-netsecpol.yaml"
 
 # Hosts to resolve besides the destinations' own: services the pods reach by
-# another rule (the ingress controllers, HTTPS to anywhere), each with that
-# rule, printed with its addresses. Add to this list rather than delete from it. The chart is
-# public: public names only here; pass internal ones with --host. The list is
-# per chart (the rest of the script is the same in cdr-py3 and bdr-py3).
+# another rule (e.g. a subchart's own HTTPS to anywhere), each with that
+# rule, printed with its addresses. A host that becomes a destination leaves
+# this list (Sentry did: eea-sentry). The chart is public: public names
+# only here; pass internal ones with --host. The list is per chart (the
+# rest of the script is the same in cdr-py3 and bdr-py3).
 EXTRA_HOSTS = {
-    "sentry.eea.europa.eu": "this cluster's own load balancer: the ingressControllers rule",
     "database.clamav.net": "the clamav subchart's HTTPS to anywhere (signature updates; Cloudflare)",
 }
 
@@ -245,7 +263,103 @@ def resolve_locally(hosts):
     return found
 
 
+DEST_LINE = re.compile(r"^    ([\w.-]+):[ \t]*(#.*)?$")
+
+
+def annotate(path, policies):
+    """Rewrite the comment of each destination's line in path (under
+    externalEgress: / destinations:) with its rendered hosts, and list every
+    destination with what was done."""
+    hosts = {}
+    for dests in policies.values():
+        for name, hs, _, _ in dests:
+            hosts[name] = hs
+    try:
+        lines = open(path).read().split("\n")
+    except OSError as e:
+        fail(f"--annotate: {e}")
+    section, changed, seen, report = None, 0, [], []
+    for i, line in enumerate(lines):
+        if re.match(r"^\S", line):
+            section = "egress" if re.match(r"^externalEgress:", line) else None
+        elif section and re.match(r"^  \S", line):
+            section = "dest" if re.match(r"^  destinations:", line) else "egress"
+        elif section == "dest":
+            m = DEST_LINE.match(line)
+            if not m:
+                continue
+            name = m.group(1)
+            seen.append(name)
+            if name not in hosts:
+                report.append(("unused", name, "no pod of this deployment lists it: comment left as it is"))
+                continue
+            new = f"    {name}:" + (f"  # {', '.join(hosts[name])}" if hosts[name] else "")
+            what = ", ".join(hosts[name]) or "(no hosts: comment removed)"
+            if new != line:
+                lines[i] = new
+                changed += 1
+                report.append(("updated", name, what))
+            else:
+                report.append(("ok", name, what))
+    if not seen:
+        fail(f"--annotate: no externalEgress.destinations entries in {path}")
+    for name in sorted(set(hosts) - set(seen)):
+        report.append(("elsewhere", name, f"{', '.join(hosts[name]) or '-'} (not in this file: "
+                       "defined in another values file, nothing to annotate)"))
+    for status, name, what in report:
+        print(f"  {status:9} {name:22} {what}")
+    if changed:
+        with open(path, "w") as f:
+            f.write("\n".join(lines))
+    print(f"\n{path}: {changed} comment(s) updated, {sum(1 for r in report if r[0] == 'ok')} already right")
+
+
 HOSTNAME = re.compile(r"^(?=.{1,253}$)[A-Za-z0-9_]([A-Za-z0-9_-]*[A-Za-z0-9])?(\.[A-Za-z0-9_]([A-Za-z0-9_-]*[A-Za-z0-9])?)*\.?$")
+
+
+KEY_LINE = re.compile(r"""^( *)(?:'([^']+)'|"([^"]+)"|([^\s:#'"{}\[\],-][^:#{}\[\],]*?))\s*:(?:\s+|$)(.*)$""")
+FLOW_POD = re.compile(r"([\w.-]+)\s*:\s*\{[^{}]*?\bdestinations\s*:")
+TARGET = ["externalEgress", "pods"]
+
+
+def list_overrides(path):
+    """The pods whose destinations list a values file sets: externalEgress >
+    pods > <pod> > destinations, in block style with any indentation, or in
+    flow style ({destinations: [...]}) on one line. A flow mapping spread over
+    several lines, or anchors and merge keys, are not followed. Only pod names
+    (letters, digits, ".", "_", "-") are returned, nothing else of the file."""
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            lines = f.read().splitlines()
+    except (OSError, UnicodeDecodeError):
+        return []
+    found, stack = [], []  # stack: (indent, key) of the enclosing keys
+    for line in lines:
+        m = KEY_LINE.match(line)
+        if not m:
+            continue  # blank, comment, list item, continuation
+        indent = len(m.group(1))
+        key = (m.group(2) or m.group(3) or m.group(4)).strip()
+        rest = m.group(5)
+        while stack and stack[-1][0] >= indent:
+            stack.pop()
+        stack.append((indent, key))
+        path_keys = [k for _, k in stack]
+        if path_keys[:2] == TARGET and len(path_keys) == 4 and key == "destinations":
+            found.append(path_keys[2])
+        elif path_keys[:2] == TARGET and len(path_keys) == 3 and re.match(r"\{[^{}]*?\bdestinations\s*:", rest):
+            found.append(key)
+        elif path_keys == TARGET[:len(path_keys)] and "{" in rest:
+            found += FLOW_POD.findall(rest)  # pods: {zope: {destinations: ...}} (or one level up)
+    return [p for p in found if re.fullmatch(r"[\w.-]+", p)]
+
+
+def warn_list_overrides(paths):
+    for path in paths:
+        for pod in list_overrides(path):
+            print(f"WARNING  {os.path.basename(path)} sets externalEgress.pods.{pod}.destinations: it replaces"
+                  " the chart's whole list, so destinations the chart adds later will not reach this"
+                  " deployment (set hosts and cidrs in its egress values file instead)", file=sys.stderr)
 
 
 def interrupted(signum, frame):
@@ -271,13 +385,18 @@ def main():
                     help="image of the temporary pod (needs sh, nslookup, awk; default %(default)s)")
     ap.add_argument("--python", default="/opt/zope/bin/python",
                     help="Python to resolve with, with --zope/--pod (default: Zope's, %(default)s)")
+    ap.add_argument("--annotate", metavar="FILE",
+                    help="no check: write each destination's hosts as a comment on its line in FILE")
     ap.add_argument("--kubectl", default="kubectl", help=argparse.SUPPRESS)  # tests: a stand-in
     ap.add_argument("--exec-prefix", help=argparse.SUPPRESS)  # tests: e.g. "docker exec <container>"
     args = ap.parse_args()
+    # helm accepts -f a.yaml,b.yaml: the same files, one by one
+    args.values = [v for given in args.values for v in given.split(",") if v]
     bad = [h for h in args.host if not HOSTNAME.match(h)]
     if bad:
         ap.error(f"--host: not a host name: {', '.join(bad)}")
 
+    warn_list_overrides(args.values)
     out = render(args)
     restricted = "externalEgress.restricted is off" not in out
     print(f"# externalEgress.restricted: {'on' if restricted else 'off (checking the list as it would apply)'}",
@@ -285,6 +404,21 @@ def main():
     policies = rendered_destinations(out)
     if not any(policies.values()):
         fail("no externalEgress destinations rendered (externalEgress.pods empty, or every ownPolicy off?)")
+    if args.annotate and args.host:
+        ap.error("--host does nothing with --annotate (no check is run): drop one of them")
+    if args.annotate:
+        # The hosts are the rendered ones: every values file of the deployment
+        # must be there, or the comments describe another render than the one
+        # deployed (values-<env>.yaml decides, e.g., which pods' policies exist)
+        m = re.match(r"^values-(.+)-egress\.ya?ml$", os.path.basename(args.annotate))
+        given = {os.path.basename(f) for f in args.values}
+        if os.path.basename(args.annotate) not in given:
+            fail(f"--annotate: pass {args.annotate} with -f too (and the deployment's other values files)")
+        if m and not given & {f"values-{m.group(1)}.yaml", f"values-{m.group(1)}.yml"}:
+            fail(f"--annotate: -f values-{m.group(1)}.yaml is missing: the comments would not describe"
+                 " this deployment's render (pass the same -f files as for helm upgrade)")
+        annotate(args.annotate, policies)
+        return
     hosts = {h for dests in policies.values() for _, hs, _, _ in dests for h in hs}
     extra = sorted((set(EXTRA_HOSTS) | set(args.host)) - hosts)
     everything = hosts | set(extra)

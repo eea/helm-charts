@@ -199,8 +199,8 @@ ready: the old ones read the same ConfigMaps when they restart.
    - **Check the outside addresses** with `scripts/check-egress.py` (see
      "Keeping the list current"): the registries go from HTTPS to anywhere to
      the destinations of `externalEgress.pods.<registry>`. Include the hosts of
-     their `SENTRY_DSN` (`--host`): on the dev and test clusters Sentry is
-     reached only if it is behind that cluster's ingress controllers.
+     their `SENTRY_DSN` (`--host`): Sentry is the `eea-sentry` destination,
+     and its address must be in the deployment's egress values.
    - **Give the health monitor its token.** `/syncfgas-health` and
      `/syncods-health` (Apache, to the European cache registry's
      `/log/check_sync`) answer 401 without `Authorization: <token>` from the
@@ -502,11 +502,21 @@ Two modes, `externalEgress.restricted`:
   after `scripts/check-egress.py` passes there, on a dev or test deployment
   first.
 
-The chart has no addresses: it is public. Each deployment sets the `cidrs` of
-its destinations (and any internal hosts) in its own values, kept with the
-deployment's other values (e.g. a `values-<env>-egress.yaml` passed with `-f`). They
-are needed only restricted, where the render fails while a destination a pod
-lists has none, and by `scripts/check-egress.py`.
+The chart has no hosts and no addresses: it is public. Each destination names
+a service, with its ports and what calls it; each deployment sets every
+destination's `hosts` and `cidrs` in its egress values file
+(`values-<env>-egress.yaml`, passed with `-f`). The addresses are needed only
+restricted, where the render fails while a destination a pod lists has none;
+the hosts are rendered as comments and checked against the webforms settings;
+`scripts/check-egress.py` needs both.
+
+Destinations are named after the service they reach, and each pod's list in
+`values.yaml` is the same for every deployment: a deployment sets hosts and
+addresses, never a pod's `destinations` list. A list in a deployment's values
+replaces the chart's whole list (Helm merges maps, not lists), so a destination
+the chart adds later would not reach that deployment; `scripts/check-egress.py`
+warns about such a list. Several destinations may share one address (one
+front proxy serves many sites): each still names its own hosts.
 
 Each pod entry has `ownPolicy`, the values path of the switch of the pod's own
 NetworkPolicy (e.g. `instance.networkPolicy.enabled`): while that is off, its
@@ -515,21 +525,21 @@ policy and cut it off from DNS and the cluster. Its `podSelector` must select
 the same pods as the pod's own policy, never pods that have none (such as the
 `helm test` pods).
 
-| Destination | Ports | Hosts | Used by |
-|---|---|---|---|
-| `eea-front-main` | 443 | rod, bdr | Zope: ROD (obligations, countries), `webq_url`, "sync collection" |
-| `eea-front-services` | 443 | webq2test, bdr-test | Apache on bdr-test and bdr-dev: the test webforms; Zope on bdr-test: its own hostname |
-| `converters` | 443 | convertersbdr (a deployment sets its own: the ZODB names them) | Zope: QA, remote conversions, QA result files |
-| `eea-webforms-bdr` | 443 | webformsbdr | Apache: the webforms (production) |
-| `webforms-http` | 80 | an internal host, set by the deployment | Apache: the webforms (http) |
-| `eionet-ldap` | 636 | ldap2 | LDAP: the replication (`ldap.syncURL`) |
-| `ec-europa` | 443 | ecas, webgate, ods-licensing, fgas-licensing (and their `acc.` hosts), all `.ec.europa.eu` | Zope: EU Login. The European cache registry: the licensing services. Pin the Commission's address block, not single addresses: they move between its sites |
-| `eea-discomap` | 443 | fme.discomap | The European cache registry: the stocks (`stocksApiUrl`, the `sync-stocks` job) |
+| Destination | Ports | Used by |
+|---|---|---|
+| `site` | 443 | Zope: its `webq_url`. The registries: the BDR site's frame, side menu and API |
+| `webforms` | 443 | Zope and Apache: the webforms |
+| `converters` | 443 | Zope: QA, remote conversions, QA result files |
+| `eea-rod` | 443 | Zope: ROD (obligations, countries) |
+| `webforms-http` | 80 | Apache: the webforms (http) |
+| `eionet-ldap` | 636 | LDAP: the replication (`ldap.syncURL`) |
+| `ec-europa` | 443 | Zope: EU Login. The European cache registry: the licensing services. Pin the Commission's address block, not single addresses: they move between its sites |
+| `eea-discomap` | 443 | The European cache registry: the stocks (`stocksApiUrl`, the `sync-stocks` job) |
+| `eea-dd` | 80, 443 | Zope: the Data Dictionary (schemas, vocabularies). An address, like `eea-sentry` |
+| `eea-sentry` | 443 | Zope and the registries: error reports (their Sentry DSN). See below on why it is an address |
 
-Overriding: a deployment replaces a destination's `hosts` and `cidrs` in its own
-values (maps merge, lists replace), e.g. `converters` with the converters its
-ZODB uses, or adds its own destination and lists it in
-`externalEgress.pods.<pod>.destinations` (a list: give it whole). Apache can
+Per deployment, e.g. `converters` with the converters its ZODB uses, `site`
+with its own hostname and `webforms` with the webforms it serves. Apache can
 have several webforms (`apache.defaultWebformsUrl`, `apache.webforms[]`): the
 render fails while one of their URLs uses a port none of Apache's destinations
 has (it would be blocked) or, with `restricted`, a host none of them lists;
@@ -541,19 +551,17 @@ allowing it reaches every site behind it: restricted is narrower than
 
 The pods with a list: `zope`, `apache`, `ldap`, and the registries
 (`bdr-registry`, `notifications`, `notifications-async`, `european-registry`,
-`european-registry-sync`: the BDR site they call, `eea-front-main` by default
-(a deployment served by this cluster lists its own front instead), plus, for
-the European cache registry, `ec-europa` and `eea-discomap`; with
-`ingressControllers: true` for the site and Sentry where this cluster serves
-them). Apache, LDAP and the registries only lose their own "anywhere" rule
+`european-registry-sync`: the BDR site they call, `site`, plus, for
+the European cache registry, `ec-europa` and `eea-discomap`; all of them
+`eea-sentry`; with `ingressControllers: true` for the site where this cluster
+serves it). Apache, LDAP and the registries only lose their own "anywhere" rule
 with `apache.networkPolicy.httpsEgress: false`,
 `ldap.networkPolicy.ldapsEgress: false` and `<registry>.networkPolicy.httpsEgress: false`
 (set here), which need the subchart releases that have these options: older
 ones ignore them and keep HTTPS / LDAPS to anywhere. That matters only
 restricted: open, their `-outside` policies allow the same ports to anywhere.
 
-Not in it, on purpose: Sentry (served by this cluster's own ingress, see the
-next section), the in-cluster services, ClamAV's signature updates (Cloudflare: the
+Not in it, on purpose: the in-cluster services, ClamAV's signature updates (Cloudflare: the
 clamav subchart keeps HTTPS to anywhere), Postfix's relay (the postfix chart
 allows the relay port to anywhere itself, `postfix.networkPolicy.relayEgressCidr`).
 
@@ -562,10 +570,8 @@ files of every deployment, the CDR and BDR Data.fs (Applications,
 ReportekEngine, acl_users, Converters) and the outbound calls in
 Products.Reportek.
 Restricted, if a host moves, its connections hang until they time out: check
-with `scripts/check-egress.py` (below) and update `cidrs`. A deployment overrides a
-destination's `cidrs`, or a pod's `destinations` list, in its own values file
-(maps merge, lists replace): the test webforms and the dev clusters' own
-hostnames are set that way.
+with `scripts/check-egress.py` (below) and update `cidrs` in the deployment's
+egress values file.
 
 #### Keeping the list current
 
@@ -596,19 +602,28 @@ resolved to. Two things make it go stale:
   they do not change the exit status. `--zope` resolves in a running Zope pod
   instead (`kubectl exec`), `--pod` in another pod, `--local` on your machine
   (EEA network only; internal names may resolve only in the cluster).
+  `--annotate values-<env>-egress.yaml` (with all the `-f` files of the
+  deployment: they decide what is rendered, so it refuses to run without
+  `values-<env>.yaml`) checks
+  nothing and needs no cluster: it writes each destination's hosts, as this
+  deployment renders them, as a comment on the destination's line in that
+  file (`eea-rod:  # <its hosts>`), so the addresses can be
+  read with their names. Run it after changing `hosts`.
   `scripts/` is not packaged with the chart.
 - **Zope gets a new outside dependency**: a new QA, FME or REST application in
   the ZMI, a new ReportekEngine URL, a new environment variable with a URL.
-  Whoever adds it adds its host to a destination (a new one if its address is
-  not listed yet: `getent hosts <host>`, its address in the deployment's values), lists the destination on the pod in
-  `externalEgress.pods`, and runs the check.
+  Whoever adds it adds the service in the chart's `values.yaml`: a new
+  destination named after it (its hosts and ports), listed on the pod in
+  `externalEgress.pods`; then its address (`getent hosts <host>`) in every
+  deployment's `values-<env>-egress.yaml` (a restricted render fails
+  without it), and runs the check. Never in a deployment's own pod list.
 
 ### Calling a site served by this cluster (`instance.networkPolicy.egress.ingressControllers`)
 
-Zope may call public hostnames that this cluster's own ingress serves: Sentry
-(`sentry.eea.europa.eu`), the site itself, and on the production cluster the
-EEA sites behind the front address that is its own load balancer (converters,
-CR, webq2test; measured on cdrtest, 2026-12-14). Such a connection is forwarded
+Zope may call public hostnames that this cluster's own ingress serves: the
+site itself, and on the production cluster the
+EEA sites behind the front address that is its own load balancer (the
+converters, CR, the test webforms; measured on a test deployment, 2026-12-14). Such a connection is forwarded
 to an ingress-controller pod before the NetworkPolicy is checked, so neither an
 ipBlock for that address (restricted) nor `0.0.0.0/0` with the
 `global.clusterCidrs` exclusion (relaxed) lets it through: it times out. This
@@ -618,13 +633,22 @@ are the controllers' **container** ports: `kube-system` (RKE2 ingress-nginx) 80,
 443; `traefik-system` (Traefik) 8000, 8443, its `web` and `websecure`
 entrypoints, not 80/443. Set it to `[]` to disallow.
 
+Which rule a host needs depends on its address *inside the cluster*. Compare
+what the host resolves to there (`scripts/check-egress.py --host <host>` prints
+it) with this cluster's ingress load balancer address (what the deployment's
+own hostname resolves to there): the same address, this rule; another address,
+an `externalEgress` destination with that address. Sentry is the example of
+the second case: it was assumed to be served by each cluster, but on the dev
+cluster its address is not the load balancer's, and it is now a destination
+(`eea-sentry`). Without the right rule, the connection times out either way.
+
 Each entry is a NetworkPolicy peer: add a `podSelector` to allow only the
 controller pods instead of their whole namespace, where their labels are known
 on the cluster (RKE2's ingress-nginx: `app.kubernetes.io/name:
 rke2-ingress-nginx`). A selector that matches no pod blocks these calls.
 
 Other pods that call such sites get the same rules with
-`externalEgress.pods.<pod>.ingressControllers: true`: on by default for Apache (it proxies the webforms, webq2test on the production cluster).
+`externalEgress.pods.<pod>.ingressControllers: true`: on by default for Apache (it proxies the webforms, the test webforms on the production cluster).
 
 ### DNS (`global.clusterDnsPodSelector`)
 
@@ -703,12 +727,12 @@ Valkey: it reads only `REDIS_HOST`/`REDIS_PORT` and has no password setting.
 Each environment is deployed with three values files, on top of this chart's
 `values.yaml` (which Helm loads by itself):
 
-- `values-<env>-egress.yaml`: the addresses (`cidrs`, and any internal hosts)
-  of the `externalEgress` destinations, for that environment's cluster. Private:
-  the chart is public and has none. Required while `externalEgress.restricted`
-  is true (the render fails without the addresses), and read by
-  `scripts/check-egress.py`. First, so that the environment's own values can
-  still override a destination.
+- `values-<env>-egress.yaml`: everything about the environment's egress
+  outside the cluster: the hosts and addresses (`cidrs`) of every
+  `externalEgress` destination, for that environment's cluster. Private: the
+  chart is public and has neither. Required while
+  `externalEgress.restricted` is true (the render fails without the
+  addresses), and read by `scripts/check-egress.py`.
 - `values-<env>.yaml`: the environment's settings (hostnames, resources,
   RabbitMQ namespace, the `synccronjobs` list, ...). No credentials.
 - `values-<env>-secrets.yaml`: the credentials only, kept out of version control
