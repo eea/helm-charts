@@ -38,6 +38,9 @@ database only holds the site and the tool settings.
 | zeo.image.tag | string | 6.2.0 | plone/plone-zeo image (ZEO 6.2, pinned by Plone 6.1) |
 | ingress.blockedPaths | list | security fixes, portal_setup, sentry | Paths refused with 403 for the whole host |
 | ingress.blockXmlRpc | bool | true | Refuse requests with an XML body (XML-RPC) |
+| ingress.securityHeaders | bool | true | HSTS, nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy; removes Server, X-Powered-By |
+| postfix.mtpPassExistingSecret | string | "" | Pre-created Secret with the SMTP relay password (key MTP_PASS), preferred over postfix.mtpPass |
+| postfix.networkPolicy.relayEgressCidr | string | 0.0.0.0/0 | Destination range allowed for outbound SMTP |
 | networkPolicy.enabled | bool | false | Plone only from the ingress controller, ZEO only from its clients |
 
 ## Notes

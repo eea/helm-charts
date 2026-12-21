@@ -59,6 +59,9 @@ ingress:
     - '(^|/)@{0,2}sentry(/|$)'
   # Refuse requests with an XML body (XML-RPC) for the whole host.
   blockXmlRpc: true
+  # HSTS, nosniff, X-Frame-Options, Referrer-Policy and Permissions-Policy
+  # headers; Server, X-Powered-By and the backend headers are removed.
+  securityHeaders: true
 
 plone:
   serviceType: ClusterIP
@@ -219,12 +222,23 @@ networkPolicy:
 postfix:
   fullnameOverride: ''
   dryrun: true
+  # Prefer a pre-created Secret (key MTP_PASS) over the inline mtpPass
+  mtpPassExistingSecret: ''
   serverName: eionet-backend.01dev.eea.europa.eu
   mtpPass: ''
   mtpPort: ''
   mtpRelay: ''
   mtpUser: ''
   serviceName: 'postfix'
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  # Ingress: SMTP only from this namespace. Egress: DNS, and mtpPort (TCP 25
+  # when empty) to relayEgressCidr; set it to the relay's range to restrict
+  # outbound SMTP further.
+  networkPolicy:
+    enabled: true
+    relayEgressCidr: "0.0.0.0/0"
   mailtrap:
     httpenabled: false
     serviceType: ClusterIP

@@ -17,6 +17,10 @@ metadata:
     {{ $className }}.ingress.kubernetes.io/server-snippet: |
 {{ include "appl.blockSnippet" . | indent 6 }}
     {{- end }}
+    {{- if .Values.ingress.securityHeaders }}
+    {{ $className }}.ingress.kubernetes.io/configuration-snippet: |
+{{ include "appl.securityHeadersSnippet" . | indent 6 }}
+    {{- end }}
   {{- if .Values.ingress.letsencrypt }}
     cert-manager.io/cluster-issuer: "{{ .Values.ingress.letsencrypt }}"
   {{- end }}

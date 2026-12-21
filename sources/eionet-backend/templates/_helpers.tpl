@@ -101,6 +101,20 @@ if ($content_type ~* "^(text|application)/xml") { return 403; }
 {{- end }}
 
 {{/*
+Security response headers, and no headers revealing the server software
+(same as the other EEA Plone backends)
+*/}}
+{{- define "appl.securityHeadersSnippet" -}}
+more_clear_headers 'Server' 'X-Powered-By' 'X-Backend-Name' 'X-Backend' 'Via' 'X-Varnish' 'X-Varnish-Caching-Rule-Id' 'X-Varnish-Header-Set-Id' 'X-Cacheable' 'X-Cache-Stream' 'x-url' 'grace';
+more_set_headers
+  'Strict-Transport-Security: max-age=31536000; includeSubDomains; preload'
+  'X-Content-Type-Options: nosniff'
+  'X-Frame-Options: SAMEORIGIN'
+  'Referrer-Policy: strict-origin-when-cross-origin'
+  'Permissions-Policy: accelerometer=(), autoplay=(), camera=(), encrypted-media=(), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), usb=()';
+{{- end }}
+
+{{/*
 Environment shared by Plone and the cron jobs: ZEO client, writable paths for
 a read-only root filesystem, the Secret-backed keys and plone.environment
 */}}
