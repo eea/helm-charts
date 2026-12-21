@@ -890,6 +890,9 @@ schedule deadlines prevent a hung job from blocking future executions under
 
 ## Releases
 
+### Version 1.4.0 - 21 December 2026
+- externalEgress: destinations named per service (adds eea-dd, eea-sentry); hosts and addresses moved to each deployment's egress values file; pods' destination lists fixed in the chart; check-egress.py warns about overridden lists [Olimpiu Rob - [`1320a8d1c`](https://github.com/eea/helm-charts/commit/1320a8d1c529f3312430a45c727d76fe50338ba3)]
+
 ### Version 1.3.1 - 18 December 2026
 - Automated release of [eeacms/reportek-bdr:6.4-3](https://github.com/eea/eea.docker.reportek.bdr-instance/releases) [EEA Jenkins - [`c44af4e0c`](https://github.com/eea/helm-charts/commit/c44af4e0c907edf354382a184e0b7c669ce3e576)]
 
