@@ -69,6 +69,9 @@ database only holds the site and the tool settings.
 
 ## Releases
 
+### Version 0.10.1 - 21 December 2026
+- Do not overlay /app/etc/package-includes with an emptyDir: it hid the image's eionet ZCML (900-eionet-backend-*.zcml) [Dobricean Ioan Dorian - [`9d942191e`](https://github.com/eea/helm-charts/commit/9d942191e26ffe04de068cc0ccf5a47ac99754cf)]
+
 ### Version 0.10.0 - 21 December 2026
 - Security response headers on the ingress (HSTS, nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy; Server and X-Powered-By removed, ingress.securityHeaders); postfix 3.5.0 with its hardening (relay password in a Secret or mtpPassExistingSecret, NetworkPolicies, RuntimeDefault, no service account token) [Dobricean Ioan Dorian - [`688253709`](https://github.com/eea/helm-charts/commit/6882537093a0486b2eefe1b7f08daf83ef9729a2)]
 
