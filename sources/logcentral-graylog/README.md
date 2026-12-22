@@ -260,6 +260,9 @@ and back with `.../override/alive`.
 
 ## Releases
 
+### Version 1.1.0 - 22 December 2026
+- Upgrade versions, add netsecpols, hardening [valentinab25 - [`f78a0fe39`](https://github.com/eea/helm-charts/commit/f78a0fe393e2e840bf2a6353258a92520ad50102)]
+
 ### Version 1.0.6 - 11 November 2026
 - Upgrade graylog 7.2.2, chart to 2.1.1 and increase default mongodb memory [valentinab25 - [`dee9d2c33`](https://github.com/eea/helm-charts/commit/dee9d2c33fd896b1c0bbf85a4ffc5a81d1efe676)]
 
