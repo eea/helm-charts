@@ -37,6 +37,9 @@ spec:
         {{- else }}
         checksum/instance-env-secret: {{ include (print $.Template.BasePath "/instance-env-secret.yaml") . | sha256sum }}
         {{- end }}
+        {{- with include "appl.valkeyAuthChecksum" . }}
+        checksum/valkey-auth: {{ . }}
+        {{- end }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}

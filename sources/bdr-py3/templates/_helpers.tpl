@@ -196,6 +196,21 @@ renders from valkey.auth.password. Key: valkey.auth.existingSecretKey (password)
 {{- if and .Values.valkey.enabled (.Values.valkey.auth | default dict).enabled }}true{{ end }}
 {{- end }}
 
+{{/*
+checksum/valkey-auth for the pod templates that read valkey.auth (Valkey and
+the Zope instances): a new password, or another existingSecret or key, then
+rolls both in the same upgrade, instead of Zope getting the new password while
+Valkey still runs with the old one. A change inside an existingSecret is not
+seen (as for instance.existingSecret): restart both by hand. Empty without
+valkey.auth.
+*/}}
+{{- define "appl.valkeyAuthChecksum" -}}
+{{- if include "appl.valkeyAuthEnabled" . }}
+{{- $a := .Values.valkey.auth }}
+{{- printf "%s/%s/%s" ($a.existingSecret | default "") ($a.existingSecretKey | default "password") (ternary "" ($a.password | default "" | toString) (not (empty $a.existingSecret))) | sha256sum }}
+{{- end }}
+{{- end }}
+
 {{- /*
 Egress to the ingress controllers, for pods that call a site served by this
 cluster (instance.networkPolicy.egress.ingressControllers): one rule per entry,

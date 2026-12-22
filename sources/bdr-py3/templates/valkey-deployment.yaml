@@ -23,6 +23,10 @@ spec:
       labels:
         {{- include "appl.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: valkey
+      {{- with include "appl.valkeyAuthChecksum" . }}
+      annotations:
+        checksum/valkey-auth: {{ . }}
+      {{- end }}
     spec:
       automountServiceAccountToken: false
       {{- with .Values.valkey.podSecurityContext }}
