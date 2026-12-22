@@ -6,6 +6,9 @@ Deploy in the same namespace as `plone-postgres`, `waterhub-backend` and `waterh
 
 ## Releases
 
+### Version 0.10.0 - 22 December 2026
+- Automated release of [eeacms/waterhub-backend:6.1.7-5](https://github.com/eea/waterhub-backend/releases) [EEA Jenkins - [`ee51d14cc`](https://github.com/eea/helm-charts/commit/ee51d14cc49f477687a93d48fec47faf35e4fe88)]
+
 ### Version 0.9.0 - 18 December 2026
 - Security: remove the /admin Ingress (classic Plone UI and ZMI) and its basic auth Secret, with the nginx.basicAuth, ingress.adminSourceRange and ingress.rateLimit.admin values; /admin stays refused with 403 through ingress.blockedPaths
 
