@@ -422,6 +422,9 @@ between the two files.
 
 ## Releases
 
+### Version 1.3.1 - 22 December 2026
+- valkey.auth: a new password (or another existingSecret / key) restarts Valkey and the Zope instances together (checksum/valkey-auth on both pod templates); before, neither restarted, and a Zope restart alone left it with the new password while Valkey kept the old one [Olimpiu Rob - [`6726d60ee`](https://github.com/eea/helm-charts/commit/6726d60ee7349ad8b58598caaaeb98b049e44b77)]
+
 ### Version 1.3.0 - 21 December 2026
 - externalEgress: destinations named per service (adds eea-dd, eea-sentry); hosts and addresses moved to each deployment's egress values file; pods' destination lists fixed in the chart; check-egress.py warns about overridden lists [Olimpiu Rob - [`6ea6e86d8`](https://github.com/eea/helm-charts/commit/6ea6e86d8a4c9dc1f5359a90740c7ae889d293a2)]
 
