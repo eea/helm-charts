@@ -7,18 +7,32 @@ questions:
     label: Cluster Name
     group: "General Configuration"
 
-  - variable: opensearch-master.image
+  - variable: opensearch-master.image.repository
     default: "opensearchproject/opensearch"
-    description: "OpenSearch Docker image repository"
+    description: "OpenSearch Docker image repository (master nodes)"
     type: string
-    label: OpenSearch Image Repository
+    label: Master Image Repository
     group: "Container Images"
 
-  - variable: opensearch-master.imageTag
-    default: "2.19.6"
-    description: "OpenSearch Docker image tag"
+  - variable: opensearch-master.image.tag
+    default: "2.19.9"
+    description: "OpenSearch Docker image tag (master nodes); keep it the same on master and data"
     type: string
-    label: OpenSearch Image Tag
+    label: Master Image Tag
+    group: "Container Images"
+
+  - variable: opensearch-data.image.repository
+    default: "opensearchproject/opensearch"
+    description: "OpenSearch Docker image repository (data nodes)"
+    type: string
+    label: Data Image Repository
+    group: "Container Images"
+
+  - variable: opensearch-data.image.tag
+    default: "2.19.9"
+    description: "OpenSearch Docker image tag (data nodes); keep it the same on master and data"
+    type: string
+    label: Data Image Tag
     group: "Container Images"
 
   - variable: opensearch-master.replicas

@@ -1,0 +1,88 @@
+{{- /*
+Ingress: the other OpenSearch nodes on 9300 (transport) and 9200 (REST, for admin requests run
+from inside an OpenSearch pod, e.g. curl to another node), and the pods in networkPolicy.clients
+(Graylog) on 9200 only. Nothing else (9600, the performance analyzer, is not used). Checked on 02pre
+2026-12-22: the nodes themselves only use 9300 between them.
+Egress: only DNS (CoreDNS in kube-system) and the other OpenSearch nodes on 9200 and 9300. OpenSearch has features
+that call any URL given through the API (notification and alerting webhooks, ML connectors, ip2geo
+datasources, threat intel feeds); without egress they cannot reach anything, so the cluster cannot
+be used as an HTTP proxy. Replies to the clients' connections are not egress.
+Kubelet probes come from the node and are not affected; NFS volumes are mounted by the node.
+*/}}
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-opensearch
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/instance
+        operator: In
+        values: [{{ .Release.Name | quote }}]
+      - key: app.kubernetes.io/name
+        operator: In
+        values: ["opensearch-master", "opensearch-data"]
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/instance
+                operator: In
+                values: [{{ .Release.Name | quote }}]
+              - key: app.kubernetes.io/name
+                operator: In
+                values: ["opensearch-master", "opensearch-data"]
+      ports:
+        - port: 9200
+          protocol: TCP
+        - port: 9300
+          protocol: TCP
+    {{- with .Values.networkPolicy.clients }}
+    - from:
+        {{- range . }}
+        - podSelector:
+            matchLabels:
+              {{- toYaml . | nindent 14 }}
+        {{- end }}
+      ports:
+        - port: 9200
+          protocol: TCP
+    {{- end }}
+    {{- with .Values.networkPolicy.extraIngress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  egress:
+    - to:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/instance
+                operator: In
+                values: [{{ .Release.Name | quote }}]
+              - key: app.kubernetes.io/name
+                operator: In
+                values: ["opensearch-master", "opensearch-data"]
+      ports:
+        - port: 9200
+          protocol: TCP
+        - port: 9300
+          protocol: TCP
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    {{- with .Values.networkPolicy.extraEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}

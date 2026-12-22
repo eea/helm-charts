@@ -1,3 +1,30 @@
+# ---------------------------------------------------------------- Security
+# The security plugin is on: node-to-node traffic uses TLS, the REST API (9200, plain HTTP) needs a
+# user and password. cert-manager (namespaced Issuers) issues the certificates; the chart generates
+# two users, stored in Secrets kept across upgrades and uninstall (see templates/security.yaml):
+#   admin    all_access, security REST API (e.g. to change passwords)
+#   graylog  used by logcentral-graylog, which reads Secret "logcentral-opensearch-credentials"
+# The Secret names are fixed: one release of this chart per namespace.
+security:
+  enabled: true                 # false = no Secrets/Certificates; then also restore the old extraEnvs,
+                                # secretMounts and securityConfig of opensearch-master/-data below
+  # Empty = generated (readable in Secret logcentral-opensearch-credentials). Only used when the
+  # security index is created (first start with security on); later changes: see README.
+  adminPassword: ""
+  graylogPassword: ""
+
+# Only the OpenSearch nodes and these pods (same namespace) can connect to OpenSearch, and OpenSearch
+# can connect only to itself and DNS.
+networkPolicy:
+  enabled: true
+  clients:                      # pod labels, one entry per kind of client; REST port 9200 only
+    - app.kubernetes.io/name: graylog
+      app.kubernetes.io/component: server   # the Graylog servers, not its helm test pods
+  extraIngress: []              # more NetworkPolicy ingress rules, as written in the policy
+  # Egress is limited to DNS and the OpenSearch nodes (no outbound calls: see
+  # templates/networkpolicy.yaml). More rules, as written in the policy, e.g. for an S3 snapshot target:
+  extraEgress: []
+
 # Master nodes configuration
 opensearch-master:
   clusterName: opensearch-cluster
@@ -12,7 +39,7 @@ opensearch-master:
 
   image:
     repository: "opensearchproject/opensearch"
-    tag: "2.19.6"
+    tag: "2.19.9"
 
   opensearchJavaOpts: "-Xmx1g -Xms1g"
 
@@ -24,20 +51,87 @@ opensearch-master:
       cpu: "1"
       memory: "2Gi"
 
+  # Security plugin (see "security" at the top). Set as environment variables, which the image
+  # passes to OpenSearch as -E options: they win over opensearch.yml, so an opensearch.yml in the
+  # deployed values that still says "plugins.security.disabled: true" does not turn it off.
   extraEnvs:
-    - name: DISABLE_SECURITY_PLUGIN
+    - name: DISABLE_INSTALL_DEMO_CONFIG
       value: "true"
+    - name: plugins.security.disabled
+      value: "false"
+    - name: plugins.security.ssl.transport.pemcert_filepath
+      value: certs/tls.crt
+    - name: plugins.security.ssl.transport.pemkey_filepath
+      value: certs/tls.key
+    - name: plugins.security.ssl.transport.pemtrustedcas_filepath
+      value: certs/ca.crt
+    - name: plugins.security.ssl.transport.enforce_hostname_verification
+      value: "false"
+    # REST (9200) stays plain HTTP, with basic authentication; the NetworkPolicy limits who reaches it.
+    - name: plugins.security.ssl.http.enabled
+      value: "false"
+    - name: plugins.security.nodes_dn
+      value: CN=opensearch-node
+    - name: plugins.security.restapi.roles_enabled
+      value: all_access
+    # Creates the security index from the mounted files on the first start with security enabled.
+    - name: plugins.security.allow_default_init_securityindex
+      value: "true"
+    # Outbound calls to URLs given through the API (as Elasticsearch's inference endpoints): a
+    # webhook test returns the remote response, i.e. an HTTP proxy. Off here, and blocked anyway by
+    # the egress NetworkPolicy, since a user with cluster permissions can change these settings.
+    # Lists are comma separated ("[]" would be read as one item).
+    - name: opensearch.notifications.core.http.host_deny_list    # notification channels
+      value: 0.0.0.0/0,::/0
+    - name: plugins.destination.host.deny_list                   # legacy alerting destinations
+      value: 0.0.0.0/0,::/0
+    - name: plugins.ml_commons.remote_inference.enabled          # ML connectors
+      value: "false"
+    - name: plugins.ml_commons.trusted_connector_endpoints_regex
+      value: ^$
+    - name: plugins.ml_commons.agent_framework_enabled
+      value: "false"
+    - name: plugins.geospatial.ip2geo.datasource.endpoint.denylist
+      value: 0.0.0.0/0,::/0
+    - name: plugins.query.datasources.enabled                    # SQL/PPL external datasources
+      value: "false"
+    # Disk watermarks (as in elastic8-search). Only the master node uses them, so they are not
+    # set on the data nodes. Above low: no new replicas on the node; above high: shards move away
+    # and new indices are refused; above flood_stage: indices become read-only (Graylog cannot
+    # write) until the disk is back under high. A value set through the _cluster/settings API
+    # overrides these: see README "Disk watermarks". Changing them restarts the master pod.
+    - name: cluster.routing.allocation.disk.watermark.low
+      value: "93%"
+    - name: cluster.routing.allocation.disk.watermark.high
+      value: "98%"
+    - name: cluster.routing.allocation.disk.watermark.flood_stage
+      value: "99%"
+
+  secretMounts:
+    - name: certs
+      secretName: logcentral-opensearch-certs
+      path: /usr/share/opensearch/config/certs
+      defaultMode: 0440
+
+  securityConfig:
+    enabled: true
+    configSecret: logcentral-opensearch-security
+    internalUsersSecret: logcentral-opensearch-security
+    rolesSecret: logcentral-opensearch-security
+    rolesMappingSecret: logcentral-opensearch-security
 
   config:
     opensearch.yml: |
       cluster.name: opensearch-cluster
       network.host: 0.0.0.0
-      plugins.security.disabled: true
 
   persistence:
     enabled: true
     storageClass: ""
     size: 10Gi
+    # init container that fixes the data folder owner; pinned instead of busybox:latest
+    image: busybox
+    imageTag: "1.37.0"
 
   maxUnavailable: 0
 
@@ -60,7 +154,7 @@ opensearch-data:
 
   image:
     repository: "opensearchproject/opensearch"
-    tag: "2.19.6"
+    tag: "2.19.9"
 
   opensearchJavaOpts: "-Xmx2g -Xms2g"
 
@@ -72,20 +166,76 @@ opensearch-data:
       cpu: "2"
       memory: "4Gi"
 
+  # Security plugin (see "security" at the top). Set as environment variables, which the image
+  # passes to OpenSearch as -E options: they win over opensearch.yml, so an opensearch.yml in the
+  # deployed values that still says "plugins.security.disabled: true" does not turn it off.
   extraEnvs:
-    - name: DISABLE_SECURITY_PLUGIN
+    - name: DISABLE_INSTALL_DEMO_CONFIG
       value: "true"
+    - name: plugins.security.disabled
+      value: "false"
+    - name: plugins.security.ssl.transport.pemcert_filepath
+      value: certs/tls.crt
+    - name: plugins.security.ssl.transport.pemkey_filepath
+      value: certs/tls.key
+    - name: plugins.security.ssl.transport.pemtrustedcas_filepath
+      value: certs/ca.crt
+    - name: plugins.security.ssl.transport.enforce_hostname_verification
+      value: "false"
+    # REST (9200) stays plain HTTP, with basic authentication; the NetworkPolicy limits who reaches it.
+    - name: plugins.security.ssl.http.enabled
+      value: "false"
+    - name: plugins.security.nodes_dn
+      value: CN=opensearch-node
+    - name: plugins.security.restapi.roles_enabled
+      value: all_access
+    # Creates the security index from the mounted files on the first start with security enabled.
+    - name: plugins.security.allow_default_init_securityindex
+      value: "true"
+    # Outbound calls to URLs given through the API (as Elasticsearch's inference endpoints): a
+    # webhook test returns the remote response, i.e. an HTTP proxy. Off here, and blocked anyway by
+    # the egress NetworkPolicy, since a user with cluster permissions can change these settings.
+    # Lists are comma separated ("[]" would be read as one item).
+    - name: opensearch.notifications.core.http.host_deny_list    # notification channels
+      value: 0.0.0.0/0,::/0
+    - name: plugins.destination.host.deny_list                   # legacy alerting destinations
+      value: 0.0.0.0/0,::/0
+    - name: plugins.ml_commons.remote_inference.enabled          # ML connectors
+      value: "false"
+    - name: plugins.ml_commons.trusted_connector_endpoints_regex
+      value: ^$
+    - name: plugins.ml_commons.agent_framework_enabled
+      value: "false"
+    - name: plugins.geospatial.ip2geo.datasource.endpoint.denylist
+      value: 0.0.0.0/0,::/0
+    - name: plugins.query.datasources.enabled                    # SQL/PPL external datasources
+      value: "false"
+
+  secretMounts:
+    - name: certs
+      secretName: logcentral-opensearch-certs
+      path: /usr/share/opensearch/config/certs
+      defaultMode: 0440
+
+  securityConfig:
+    enabled: true
+    configSecret: logcentral-opensearch-security
+    internalUsersSecret: logcentral-opensearch-security
+    rolesSecret: logcentral-opensearch-security
+    rolesMappingSecret: logcentral-opensearch-security
 
   config:
     opensearch.yml: |
       cluster.name: opensearch-cluster
       network.host: 0.0.0.0
-      plugins.security.disabled: true
 
   persistence:
     enabled: true
     storageClass: ""
     size: 50Gi
+    # init container that fixes the data folder owner; pinned instead of busybox:latest
+    image: busybox
+    imageTag: "1.37.0"
 
   maxUnavailable: 0
 
@@ -93,8 +243,9 @@ opensearch-data:
     type: ClusterIP
     port: 9200
 
+  # Off: the NetworkPolicy (networkPolicy) would block the ingress controller anyway.
   ingress:
-    enabled: true
+    enabled: false
     ingressClassName: "nginx"
     annotations: []
     path: /

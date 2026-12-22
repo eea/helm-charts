@@ -1,0 +1,208 @@
+{{- /*
+OpenSearch security plugin: certificates, users and their roles. The opensearch-master and
+opensearch-data values (see values.yaml) mount these Secrets by their fixed names, which is why
+there can be only one release of this chart per namespace.
+
+logcentral-opensearch-certs        node certificate (transport TLS between the nodes), with ca.crt
+logcentral-opensearch-ca           the CA that signs it
+logcentral-opensearch-credentials  admin and graylog users. logcentral-graylog reads "username" and
+                                   "password" from it (graylog.opensearch.auth.existingSecret).
+logcentral-opensearch-security     config.yml, internal_users.yml, roles.yml, roles_mapping.yml.
+
+The certificates are issued by cert-manager (namespaced Issuers, nothing cluster-wide), because
+OpenSearch reads only PKCS#8 keys and Helm's genSignedCert writes PKCS#1. They are valid 10 years.
+The passwords are read back from the cluster on every upgrade (lookup), so they never change once
+created; the Secrets are kept on uninstall (the data volumes keep the security index).
+
+OpenSearch loads these files only once: when it creates its security index (first start with security).
+Later changes go through the security REST API as admin (see README); there is no admin
+certificate, since securityadmin.sh needs HTTPS on the REST port.
+*/}}
+{{- if .Values.security.enabled }}
+{{- $ns := .Release.Namespace }}
+{{- $creds := (lookup "v1" "Secret" $ns "logcentral-opensearch-credentials").data | default dict }}
+
+{{- /* Passwords: the values win, then the stored ones, else generated. The bcrypt hash is
+       recomputed only when the password changes, so upgrades render the same Secret. */}}
+{{- $users := dict }}
+{{- range $user := list "admin" "graylog" }}
+{{- $pwKey := ternary "password" "admin-password" (eq $user "graylog") }}
+{{- $stored := index $creds $pwKey | default "" | b64dec }}
+{{- $pw := index $.Values.security (printf "%sPassword" $user) | default $stored | default (randAlphaNum 32) }}
+{{- $hash := "" }}
+{{- if and (eq $pw $stored) (index $creds (printf "%s-hash" $user)) }}
+{{- $hash = index $creds (printf "%s-hash" $user) | b64dec }}
+{{- else }}
+{{- $hash = bcrypt $pw }}
+{{- end }}
+{{- $_ := set $users $user (dict "password" $pw "hash" $hash) }}
+{{- end }}
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: logcentral-opensearch-selfsigned
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: logcentral-opensearch-ca
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
+spec:
+  isCA: true
+  commonName: opensearch-ca
+  secretName: logcentral-opensearch-ca
+  duration: 87600h
+  privateKey:
+    algorithm: RSA
+    size: 2048
+    # A new CA key would make nodes restarted after the renewal distrust the others.
+    rotationPolicy: Never
+  secretTemplate:
+    annotations:
+      helm.sh/resource-policy: keep
+  issuerRef:
+    name: logcentral-opensearch-selfsigned
+    kind: Issuer
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: logcentral-opensearch-ca
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
+spec:
+  ca:
+    secretName: logcentral-opensearch-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: logcentral-opensearch-certs
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
+spec:
+  # Every node presents this certificate; its DN is plugins.security.nodes_dn in values.yaml.
+  commonName: opensearch-node
+  secretName: logcentral-opensearch-certs
+  duration: 87600h
+  usages: ["server auth", "client auth"]
+  privateKey:
+    algorithm: RSA
+    size: 2048
+    encoding: PKCS8           # the only key format OpenSearch reads
+  secretTemplate:
+    annotations:
+      helm.sh/resource-policy: keep
+  issuerRef:
+    name: logcentral-opensearch-ca
+    kind: Issuer
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: logcentral-opensearch-credentials
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
+  annotations:
+    helm.sh/resource-policy: keep
+type: Opaque
+data:
+  username: {{ "graylog" | b64enc }}
+  password: {{ $users.graylog.password | b64enc }}
+  graylog-hash: {{ $users.graylog.hash | b64enc }}
+  admin-username: {{ "admin" | b64enc }}
+  admin-password: {{ $users.admin.password | b64enc }}
+  admin-hash: {{ $users.admin.hash | b64enc }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: logcentral-opensearch-security
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
+  annotations:
+    helm.sh/resource-policy: keep
+type: Opaque
+stringData:
+  # Users, role and mappings are not "reserved", so admin can change them through the REST API.
+  # HTTP basic authentication against the internal users; no anonymous access.
+  config.yml: |
+    _meta:
+      type: "config"
+      config_version: 2
+    config:
+      dynamic:
+        http:
+          anonymous_auth_enabled: false
+        authc:
+          basic_internal_auth_domain:
+            http_enabled: true
+            order: 0
+            http_authenticator:
+              type: basic
+              challenge: true
+            authentication_backend:
+              type: intern
+  internal_users.yml: |
+    _meta:
+      type: "internalusers"
+      config_version: 2
+    admin:
+      hash: {{ $users.admin.hash | quote }}
+      reserved: false
+      description: "Administrator (all_access, security REST API)"
+    graylog:
+      hash: {{ $users.graylog.hash | quote }}
+      reserved: false
+      description: "Graylog server"
+  # Graylog creates and deletes indices with any prefix (one per index set), index templates and
+  # aliases, and writes with bulk requests, which OpenSearch checks as cluster actions: everything,
+  # except the security index, which OpenSearch hides from every user.
+  roles.yml: |
+    _meta:
+      type: "roles"
+      config_version: 2
+    graylog:
+      reserved: false
+      cluster_permissions:
+        - "*"
+      index_permissions:
+        - index_patterns: ["*"]
+          allowed_actions: ["indices_all"]
+  roles_mapping.yml: |
+    _meta:
+      type: "rolesmapping"
+      config_version: 2
+    all_access:
+      reserved: true
+      users: ["admin"]
+    security_rest_api_access:
+      reserved: true
+      users: ["admin"]
+    graylog:
+      reserved: false
+      users: ["graylog"]
+{{- end }}
