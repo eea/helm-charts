@@ -69,6 +69,9 @@ database only holds the site and the tool settings.
 
 ## Releases
 
+### Version 0.11.0 - 22 December 2026
+- Automated release of [eeacms/eionet-backend:6.1.7-1](https://github.com/eea/eionet-backend/releases) [EEA Jenkins - [`e8d60cb0d`](https://github.com/eea/helm-charts/commit/e8d60cb0def43977699c0470c856b0110a3e8af3)]
+
 ### Version 0.10.1 - 21 December 2026
 - Do not overlay /app/etc/package-includes with an emptyDir: it hid the image's eionet ZCML (900-eionet-backend-*.zcml) [Dobricean Ioan Dorian - [`9d942191e`](https://github.com/eea/helm-charts/commit/9d942191e26ffe04de068cc0ccf5a47ac99754cf)]
 
