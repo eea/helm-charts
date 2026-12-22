@@ -1,5 +1,6 @@
 {{- /*
 Replica set manager, run by the "rs-manager" sidecar of member 0 every 30 seconds:
+  0. after a password rotation: when root only works with the previous password, set the new one;
   1. on an empty member 0: rs.initiate and create the root user (localhost exception);
   2. create or update the graylog user (dbOwner on graylog, clusterMonitor);
   3. add one reachable missing member, or remove one member beyond mongodb.replicas, per pass
@@ -32,14 +33,15 @@ data:
     const wanted = env.RS_MEMBERS.split(',');
     const self = wanted[0];
     const rootPw = env.MONGO_ROOT_PASSWORD;
+    const rootPwPrevious = env.MONGO_ROOT_PASSWORD_PREVIOUS || '';
     const graylogPw = env.MONGO_GRAYLOG_PASSWORD;
     const log = (m) => print(new Date().toISOString() + ' rs-manager: ' + m);
     const sleepS = (s) => sleep(s * 1000);
     // user document plus its password field (MongoDB names it pwd)
     const withSecret = (doc, secret) => ({ ...doc, ['pwd']: secret });
 
-    function open(host, auth) {
-      const cred = auth ? 'root:' + rootPw + '@' : '';
+    function open(host, auth, pw) {
+      const cred = auth ? 'root:' + encodeURIComponent(pw || rootPw) + '@' : '';
       return new Mongo('mongodb://' + cred + host + '/admin?directConnection=true&serverSelectionTimeoutMS=5000&connectTimeoutMS=5000').getDB('admin');
     }
     function reachable(host) {
@@ -53,10 +55,21 @@ data:
       throw new Error('member 0 did not become primary');
     }
 
-    // ---- 1. first start: initiate and create root through the localhost exception
-    function rootWorks() {
-      try { return open('localhost:27017', true).runCommand({ connectionStatus: 1 }).authInfo.authenticatedUsers.length > 0; } catch (e) { return false; }
+    function rootWorks(pw) {
+      try { return open('localhost:27017', true, pw).runCommand({ connectionStatus: 1 }).authInfo.authenticatedUsers.length > 0; } catch (e) { return false; }
     }
+
+    // ---- 0. password rotation: root still has the previous password; change it on the primary
+    if (!rootWorks() && rootPwPrevious && rootWorks(rootPwPrevious)) {
+      const h = open('localhost:27017', true, rootPwPrevious).runCommand({ hello: 1 });
+      if (!h.primary) { log('rotation: no primary yet, waiting'); quit(0); }
+      open(h.primary, true, rootPwPrevious).updateUser('root', withSecret({}, rootPw));
+      log('rotation: root password changed');
+      // the new password reaches this member through replication
+      for (let i = 0; i < 30 && !rootWorks(); i++) sleepS(2);
+    }
+
+    // ---- 1. first start: initiate and create root through the localhost exception
     if (!rootWorks()) {
       const loc = open('localhost:27017', false);
       const r = loc.runCommand({ replSetInitiate: { _id: rsName, members: [{ _id: 0, host: self }] } });

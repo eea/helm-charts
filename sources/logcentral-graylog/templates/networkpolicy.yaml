@@ -1,0 +1,155 @@
+{{- /*
+NetworkPolicies for the pods of this chart (postfix has its own, from the postfix chart):
+
+graylog (server)  ingress: the inputs (graylog.graylog.inputs) from anywhere: log senders inside and
+                    outside the cluster, through the inputs Service (LoadBalancer/NodePort, source
+                    NATed to a node) or the cluster Service; the web/API port 9000 from the
+                    ingress controller (networkPolicy.webNamespaces) and the other Graylog nodes.
+                  egress: DNS; in this namespace MongoDB 27017, OpenSearch 9200, postfix 25 and the
+                    other Graylog nodes 9000; networkPolicy.egressPorts (LDAP) to any address;
+                    the proxy port when proxy.url is set.
+mongodb           ingress 27017 from the Graylog servers and the other members; egress the members
+                    and DNS.
+geoip (jobs)      no ingress; egress DNS and HTTPS (443) to any address, or only the proxy port
+                    when proxy.url is set.
+Kubelet probes come from the node and are not affected. The internet is not reachable from the EEA
+clusters anyway (firewall): only the GeoIP download needs it, through proxy.url.
+*/}}
+{{- if .Values.networkPolicy.enabled }}
+{{- $proxyPort := "" }}
+{{- with .Values.proxy.url }}
+{{- $u := urlParse . }}
+{{- $proxyPort = (splitList ":" $u.host | rest | first) | default (ternary "443" "80" (eq $u.scheme "https")) }}
+{{- end }}
+{{- $graylog := dict "app.kubernetes.io/name" "graylog" "app.kubernetes.io/instance" .Release.Name "app.kubernetes.io/component" "server" }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-graylog
+  labels:
+    {{- include "appl.labels" . | nindent 4 }}
+    app.kubernetes.io/component: graylog
+spec:
+  podSelector:
+    matchLabels:
+      {{- toYaml $graylog | nindent 6 }}
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    # inputs, from anywhere
+    {{- with .Values.graylog.graylog.inputs }}
+    - ports:
+        {{- range . }}
+        - port: {{ .port }}
+          protocol: {{ .protocol | upper }}
+        {{- end }}
+    {{- end }}
+    # web interface and REST API: ingress controller and the other Graylog nodes
+    - from:
+        {{- range .Values.networkPolicy.webNamespaces }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ . }}
+        {{- end }}
+        - podSelector:
+            matchLabels:
+              {{- toYaml $graylog | nindent 14 }}
+      ports:
+        - port: 9000
+          protocol: TCP
+    {{- with .Values.networkPolicy.extraIngress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  egress:
+    {{- include "appl.netpolDns" . | nindent 4 }}
+    # MongoDB, OpenSearch, postfix and the other Graylog nodes, all in this namespace
+    - to:
+        - podSelector: {}
+      ports:
+        - port: 27017
+          protocol: TCP
+        - port: 9200
+          protocol: TCP
+        - port: 25
+          protocol: TCP
+        - port: 9000
+          protocol: TCP
+    {{- with .Values.networkPolicy.egressPorts }}
+    # outside the namespace, e.g. LDAP
+    - ports:
+        {{- toYaml . | nindent 8 }}
+    {{- end }}
+    {{- with $proxyPort }}
+    - ports:
+        - port: {{ . }}
+          protocol: TCP
+    {{- end }}
+    {{- with .Values.networkPolicy.extraEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "appl.mongodbName" . }}
+  labels:
+    {{- include "appl.labels" . | nindent 4 }}
+    app.kubernetes.io/component: mongodb
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "appl.mongodbSelectorLabels" . | nindent 6 }}
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- toYaml $graylog | nindent 14 }}
+        - podSelector:
+            matchLabels:
+              {{- include "appl.mongodbSelectorLabels" . | nindent 14 }}
+      ports:
+        - port: 27017
+          protocol: TCP
+  egress:
+    {{- include "appl.netpolDns" . | nindent 4 }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "appl.mongodbSelectorLabels" . | nindent 14 }}
+      ports:
+        - port: 27017
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-geoip
+  labels:
+    {{- include "appl.labels" . | nindent 4 }}
+    app.kubernetes.io/component: geoip
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "appl.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: geoip
+  policyTypes: ["Ingress", "Egress"]
+  egress:
+    {{- include "appl.netpolDns" . | nindent 4 }}
+    - ports:
+        - port: {{ $proxyPort | default 443 }}
+          protocol: TCP
+{{- end }}
+
+{{- define "appl.netpolDns" -}}
+# DNS (CoreDNS in kube-system)
+- to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+  ports:
+    - port: 53
+      protocol: UDP
+    - port: 53
+      protocol: TCP
+{{- end }}

@@ -1,7 +1,7 @@
 # Logcentral Graylog 
 
 This Helm chart deploys Graylog for the centralized logging solution. It wraps the official
-[Graylog Helm chart](https://github.com/Graylog2/graylog-helm) (`graylog` 2.1.0, run with Graylog 7.2.1 through
+[Graylog Helm chart](https://github.com/Graylog2/graylog-helm) (`graylog` 2.1.1, run with Graylog 7.2.3 through
 `graylog.version`) and the
 `postfix` chart of this repository, runs its own MongoDB replica set, and connects Graylog to an
 **existing OpenSearch cluster** (`logcentral-opensearch1`). The Graylog Data Node is not used.
@@ -36,6 +36,9 @@ operator), in any namespace, one release per namespace.
 - **Postfix**, and the **inputs Service** (below).
 - Required outside this chart: OpenSearch 2.x up to 2.19.x reachable from the namespace
   (`graylog.opensearch.hosts`); `action.auto_create_index: false` is recommended on it.
+  `logcentral-opensearch1` with its security on writes the user and password Graylog uses to Secret
+  `logcentral-opensearch-credentials` (`graylog.opensearch.auth.existingSecret`), and allows only
+  pods labelled `app.kubernetes.io/name: graylog` through its NetworkPolicy.
 
 ## Credentials
 
@@ -53,6 +56,12 @@ outlive the release and hold users with these passwords).
   generated, readable in Secret `<release>-mongodb`, key `graylog-root-password`.
 - MongoDB root and graylog passwords and the keyfile: generated, in Secret `<release>-mongodb`. The
   `mongodb` container has `$MONGO_ROOT_PASSWORD` for admin shells (see the NOTES after install).
+  To replace the passwords (e.g. after a leak), see "Rotating the MongoDB passwords".
+- OpenSearch user and password: read from Secret `logcentral-opensearch-credentials` (written by
+  `logcentral-opensearch1`) when the chart is rendered, into the official chart's Secret
+  `<graylog fullname>-opensearch` (`GRAYLOG_ELASTICSEARCH_HOSTS`). No Secret = no credentials. The
+  Graylog pods are not restarted when only these change: after the first upgrade with them, or a
+  password change, run `kubectl -n <ns> rollout restart sts <graylog fullname>`.
 
 ## Inputs
 
@@ -122,6 +131,85 @@ with the new one. Both print the same `fingerprint` when the contents are unchan
 `passwordSecret` to the new secret and start Graylog. When migrating from logcentral-graylog5, do this
 between restoring the dump and starting Graylog (step 3 and 4 of the migration).
 
+Run the script from a secondary's pod (`rs.status()`): mongosh shares the `mongodb` container's
+memory limit, and on the primary it can get mongod OOMKilled. To roll back an `apply`, run it again
+with the two secrets swapped.
+
+Where a cluster policy lets only `bash` and `mongosh` run in the pod (`mongodump: Operation not
+permitted`), and `kubectl port-forward` to a local mongodump stalls on large collections, take the
+dump as an EJSON export through mongosh, streamed to stdout. The rotation only needs the
+configuration collections, so leave out the large log-like ones:
+
+```sh
+cat > export.js <<'EOF'
+const g = db.getSiblingDB('graylog');
+const skip = ['system_messages', 'index_failures', 'traffic', 'alerts'];
+g.getCollectionNames().filter(c => !c.startsWith('system.') && !skip.includes(c)).sort().forEach(c =>
+  g.getCollection(c).find().forEach(d => print(EJSON.stringify({c: c, d: d}, {relaxed: false}))));
+EOF
+kubectl -n <ns> cp export.js <release>-mongodb-0:/tmp/export.js -c mongodb
+kubectl -n <ns> exec <release>-mongodb-0 -c mongodb -- bash -c \
+  "mongosh --quiet \"mongodb://root:\$MONGO_ROOT_PASSWORD@$M/graylog?replicaSet=rs0&authSource=admin\" \
+   --eval 'load(\"/tmp/export.js\")'" </dev/null > graylog-before-rotate.ejsonl
+```
+
+One `{c: <collection>, d: <document>}` per line (plus a final `true`). The file is only useful with
+the old secret: delete it once the rotation is accepted.
+
+## Rotating the MongoDB passwords
+
+No `kubectl exec` needed. Set `mongodb.passwordRotation` to a value not used before (e.g. the date)
+and upgrade. The chart then:
+
+1. writes new random `mongodb-root-password` and `mongodb-graylog-password` to Secret
+   `<release>-mongodb` (the keyfile stays), keeps the old root password as
+   `mongodb-root-password-previous`, and the new graylog one in the MongoDB URI of
+   `logcentral-graylog-secrets`;
+2. restarts the MongoDB members (pod annotation `password-rotation`), one by one, member 0 last;
+3. member 0's `rs-manager` finds that root only works with the previous password, sets the new one
+   on the primary (`rotation: root password changed` in `kubectl logs <release>-mongodb-0 -c
+   rs-manager`), then sets the graylog password, as on every pass.
+
+From step 3, Graylog's open connections keep working but new ones fail: restart Graylog right away,
+`kubectl -n <ns> rollout restart sts <graylog fullname>` (its pods are not rolled when only this
+Secret changes). Keep the value in the deployed values afterwards; changing it again rotates again.
+Do the rotation in an upgrade of its own, not with a Graylog version change (Graylog pods restarted
+before step 3 cannot log in to MongoDB until it is done). Tested with mongo 7.0 and the rendered
+rs-manager.
+
+## Network access
+
+`networkPolicy` (on by default) writes NetworkPolicies for the Graylog servers, MongoDB and the GeoIP
+jobs; postfix has its own (postfix chart: on production only port 25 in, the relay port and DNS
+out), OpenSearch its own (logcentral-opensearch1).
+
+| Pods | May receive | May open |
+|------|-------------|----------|
+| Graylog | inputs (`graylog.graylog.inputs`) from anywhere; 9000 from the ingress controller (`webNamespaces`, kube-system) and the other Graylog nodes | DNS; in the namespace MongoDB 27017, OpenSearch 9200, postfix 25, Graylog 9000; `egressPorts` anywhere (LDAPS 636); the proxy port |
+| MongoDB | 27017 from Graylog and the other members | DNS; the other members |
+| GeoIP jobs | nothing | DNS; 443 anywhere, or only the proxy port |
+
+The inputs list must contain every port an input listens on (checked on 02pre and production:
+1514, 12201, 12202). An HTTP notification (e.g. the allowlisted matrix.eea.europa.eu) needs 443 in
+`egressPorts` and, as for any internet address, the proxy.
+
+What needs the internet: from the EEA clusters only the internal addresses are reachable (LDAP,
+mail relay; checked 2026-12-16), so:
+
+- **GeoIP download**: needs `proxy.url`, and the proxy must allow HTTPS to `updates.maxmind.com`
+  and to `mm-prod-geoip-databases.a2649acb697e2c09b632799562c076f2.r2.cloudflarestorage.com`
+  (MaxMind redirects the downloads there). The image comes from Docker Hub (`maxmindinc/geoipupdate`); ghcr.io cannot be pulled.
+- **Graylog server**: nothing in the current configuration. Telemetry and usage statistics are off.
+  The leader checks `https://versioncheck.graylog.com/check` every 30 minutes (`versionchecks`,
+  on by default); without the proxy it fails silently. The news feed (graylog.org) and the
+  documentation links are opened by the browser, not by the server.
+  Production still has the lookup tables of the old Threat Intel content pack (OTX, whois, Spamhaus,
+  abuse.ch, Tor exit nodes), used by no pipeline rule; they cannot fetch anything. To use such
+  features, give Graylog the proxy through `graylog.graylog.env`:
+  `GRAYLOG_HTTP_PROXY_URI: http://<proxy>:<port>` and
+  `GRAYLOG_HTTP_NON_PROXY_HOSTS: "localhost,127.0.0.1,*.svc,*.cluster.local,*.eea.europa.eu,*.eionet.europa.eu"`.
+  whois uses TCP 43, which an HTTP proxy does not carry.
+
 ## GeoIP
 
 With `geoip.enabled` and the MaxMind account in `geoip.accountId` / `geoip.licenseKey` (the matomo
@@ -131,6 +219,12 @@ a Job right after each install/upgrade, then a CronJob on `geoip.schedule` (dail
 fetches editions that changed). Point Graylog's MaxMind data adapters there (System > Lookup Tables >
 Data Adapters), e.g. `/usr/share/graylog/geoip/GeoLite2-City.mmdb`; logcentral-graylog5 used
 `/usr/share/graylog/data/geolite/`. The volume exists even with GeoIP off (the pods always mount it).
+
+The download Job is a Helm `post-install,post-upgrade` hook. When the cluster cannot reach MaxMind
+(job log: `dial tcp ...:443: i/o timeout`), `helm upgrade` waits for it until its timeout (5m) and
+marks the release `failed` ("post-upgrade hooks failed"), although every resource was already
+applied. The release keeps working and the next upgrade proceeds normally; to avoid the wait while
+outbound access is broken, upgrade with `geoip.enabled: false` (the volume and its databases stay).
 
 ## Load balancing on overload
 

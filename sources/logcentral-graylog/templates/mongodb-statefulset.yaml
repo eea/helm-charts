@@ -38,6 +38,11 @@ spec:
       annotations:
         # Over the scripts only: the ConfigMap's labels carry the chart version, which must not roll MongoDB.
         checksum/scripts: {{ (include (print $.Template.BasePath "/mongodb-configmap.yaml") . | fromYaml).data | toYaml | sha256sum }}
+        # A password rotation (mongodb.passwordRotation, see templates/secrets.yaml) restarts the
+        # members, so that rs-manager and admin shells get the new passwords.
+        {{- with .Values.mongodb.passwordRotation }}
+        password-rotation: {{ . | toString | quote }}
+        {{- end }}
     spec:
       securityContext:
         runAsUser: 999
@@ -137,6 +142,13 @@ spec:
                 secretKeyRef:
                   name: {{ $name }}
                   key: mongodb-graylog-password
+            # Only after a rotation: the root password before it.
+            - name: MONGO_ROOT_PASSWORD_PREVIOUS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $name }}
+                  key: mongodb-root-password-previous
+                  optional: true
           resources:
             requests:
               cpu: 10m

@@ -32,10 +32,33 @@ geoip:
   licenseKey: ""
   editionIds: "GeoLite2-City GeoLite2-ASN"
   schedule: "0 4 * * *"         # daily; geoipupdate only downloads editions that changed
-  image: ghcr.io/maxmind/geoipupdate:v7.1.1
+  # Docker Hub, not ghcr.io: the EEA clusters pull docker.io images but not ghcr.io ones.
+  image: maxmindinc/geoipupdate:v8.0.0
   persistence:
     storageClass: nfs-client    # must support ReadWriteMany
     size: 1Gi
+
+# ---------------------------------------------------------------- Outbound proxy
+# The EEA clusters do not reach the internet (firewall). The GeoIP download (updates.maxmind.com,
+# which redirects to *.r2.cloudflarestorage.com) does: set the proxy here, e.g.
+# "http://proxy.example.org:3128". Used by the GeoIP jobs (GEOIPUPDATE_PROXY); its port is opened in
+# the NetworkPolicies. Graylog itself needs no internet for this configuration; for features that
+# do (HTTP notifications, threat intel lookup adapters) set graylog.graylog.env
+# GRAYLOG_HTTP_PROXY_URI and GRAYLOG_HTTP_NON_PROXY_HOSTS (see README).
+proxy:
+  url: ""
+
+# ---------------------------------------------------------------- NetworkPolicies
+# What may connect to Graylog, MongoDB and the GeoIP jobs, and where they may connect (see
+# templates/networkpolicy.yaml). Postfix has its own, from the postfix chart; OpenSearch from
+# logcentral-opensearch1. The inputs (graylog.graylog.inputs) stay open to any source.
+networkPolicy:
+  enabled: true
+  webNamespaces: [kube-system]  # where the ingress controller pods run (rke2-ingress-nginx); port 9000
+  egressPorts:                  # Graylog to any address outside the namespace
+    - {port: 636, protocol: TCP}   # LDAPS, ldap3.eionet.europa.eu (authentication backend)
+  extraIngress: []              # more rules for the Graylog pods, as written in a NetworkPolicy
+  extraEgress: []
 
 # Official chart reads every Graylog secret from this Secret (written by templates/secrets.yaml).
 # Fixed name, so one release per namespace.
@@ -49,10 +72,14 @@ global:
 mongodb:
   image:
     repository: mongo
-    tag: "7.0.45"            # Graylog 7 needs MongoDB >= 7.0
+    tag: "7.0.50"            # Graylog 7 needs MongoDB >= 7.0
     pullPolicy: IfNotPresent
   replicas: 3                # odd: 3 survives one member down; 1 for test
   replicaSetName: rs0
+  # Set to a value not used before (e.g. the date, "2026-12-16") to replace the MongoDB root and
+  # graylog passwords with new generated ones on this upgrade; keep it afterwards. The members
+  # restart, the rs-manager sidecar switches the users over, then restart Graylog (see README).
+  passwordRotation: ""
   persistence:
     storageClass: nfs-client
     size: 20Gi
@@ -87,7 +114,7 @@ inputsService:
 graylog:
   # ---- Graylog image tag (graylog/graylog). The official chart 2.1.1 ships 7.1.8; keep this equal
   # to appVersion in Chart.yaml.
-  version: "7.2.2"
+  version: "7.2.3"
 
   # ---- Indexer: your existing OpenSearch (>= 2.x, up to 2.19.x). No Graylog Data Node.
   datanode:
@@ -96,8 +123,16 @@ graylog:
     enabled: true
     hosts:
       - http://opensearch-cluster-master:9200
+    # User and password for OpenSearch, read when the chart is rendered from this Secret, which
+    # logcentral-opensearch1 writes in the same namespace when its security is on. If it is
+    # missing, Graylog connects without credentials. Graylog only picks up a change after a
+    # restart (the StatefulSet is not rolled when only this changes).
+    auth:
+      existingSecret: logcentral-opensearch-credentials
+      usernameKey: username
+      passwordKey: password
     tls:
-      enabled: false
+      enabled: false           # REST stays plain HTTP inside the namespace, limited by a NetworkPolicy
  
   # ---- MongoDB: provided by this chart (see mongodb above), not by the operator.
   mongodb:
