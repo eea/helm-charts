@@ -890,6 +890,9 @@ schedule deadlines prevent a hung job from blocking future executions under
 
 ## Releases
 
+### Version 1.4.1 - 22 December 2026
+- valkey.auth: a new password (or another existingSecret / key) restarts Valkey and the Zope instances together (checksum/valkey-auth on both pod templates); before, neither restarted, and a Zope restart alone left it with the new password while Valkey kept the old one [Olimpiu Rob - [`f6d79a7d1`](https://github.com/eea/helm-charts/commit/f6d79a7d16929e30f24885be4823933fb77848bd)]
+
 ### Version 1.4.0 - 21 December 2026
 - externalEgress: destinations named per service (adds eea-dd, eea-sentry); hosts and addresses moved to each deployment's egress values file; pods' destination lists fixed in the chart; check-egress.py warns about overridden lists [Olimpiu Rob - [`1320a8d1c`](https://github.com/eea/helm-charts/commit/1320a8d1c529f3312430a45c727d76fe50338ba3)]
 
