@@ -2,6 +2,9 @@
 
 ## Releases
 
+### Version 3.66.0 - 22 December 2026
+- Automated release of [eeacms/freshwater-backend:6.1.7-5](https://github.com/eea/freshwater-backend/releases) [EEA Jenkins - [`a9a7fc15a`](https://github.com/eea/helm-charts/commit/a9a7fc15a375137b44309cd09d376eaa0d4208fc)]
+
 ### Version 3.65.0 - 18 December 2026
 - Automated release of [eeacms/freshwater-backend:6.1.7-4](https://github.com/eea/freshwater-backend/releases) [EEA Jenkins - [`28a770f41`](https://github.com/eea/helm-charts/commit/28a770f416acfb9eb9ca552c15552ff2fbd9309a)]
 
