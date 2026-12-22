@@ -126,6 +126,21 @@ renders from valkey.auth.password. Key: valkey.auth.existingSecretKey (password)
 {{- end }}
 
 {{/*
+checksum/valkey-auth for the pod templates that read valkey.auth (Valkey and
+the Zope instances): a new password, or another existingSecret or key, then
+rolls both in the same upgrade, instead of Zope getting the new password while
+Valkey still runs with the old one. A change inside an existingSecret is not
+seen (as for instance.existingSecret): restart both by hand. Empty without
+valkey.auth.
+*/}}
+{{- define "appl.valkeyAuthChecksum" -}}
+{{- if include "appl.valkeyAuthEnabled" . }}
+{{- $a := .Values.valkey.auth }}
+{{- printf "%s/%s/%s" ($a.existingSecret | default "") ($a.existingSecretKey | default "password") (ternary "" ($a.password | default "" | toString) (not (empty $a.existingSecret))) | sha256sum }}
+{{- end }}
+{{- end }}
+
+{{/*
 REDIS_PASSWORD for the pods that run Zope code (the instances and the cron
 jobs): one env entry while Valkey requires a password, else nothing.
 Products.Reportek adds it to REDIS_URL.

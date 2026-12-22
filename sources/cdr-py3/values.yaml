@@ -732,6 +732,9 @@ valkey:
   # REDIS_URL (which stays without it). The password comes from the secrets
   # values file (valkey.auth.password, no whitespace, e.g. openssl rand -hex 32)
   # or from valkey.auth.existingSecret.
+  # A new password (or another existingSecret / key) restarts Valkey and the
+  # Zope instances together; a change inside an existingSecret does not:
+  # restart both by hand then.
   # Off until a Products.Reportek release reads REDIS_PASSWORD (without it,
   # Zope would connect without the password and lose its sessions).
   # On by default: Valkey requires valkey.auth.password (or existingSecret)
