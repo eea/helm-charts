@@ -72,6 +72,13 @@ spec:
             secretKeyRef:
               name: {{ include "airflow.secrets.name" . }}
               key: fernet-key
+        {{- if .Values.airflowSecrets.webserverSecretKey }}
+        - name: AIRFLOW__WEBSERVER__SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "airflow.secrets.name" . }}
+              key: webserver-secret-key
+        {{- end }}
         - name: AIRFLOW__CORE__LOAD_EXAMPLES
           value: "{{ .Values.airflowWebserver.env.AIRFLOW__CORE__LOAD_EXAMPLES }}"
         - name: AIRFLOW__CORE__PARALLELISM

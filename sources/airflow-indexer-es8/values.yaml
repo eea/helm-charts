@@ -11,6 +11,11 @@ airflowSecrets:
   executionApiJwtSecret: ""
   wwwPassword: ""
   sdiAuth: ""
+  # Webserver session signing key (AIRFLOW__WEBSERVER__SECRET_KEY). On 01prod it
+  # used to be a manual deployment patch pointing at an unmanaged secret, so it
+  # was lost to drift and never rotated; it is chart-managed now. Empty => env
+  # not set (Airflow generates a random key at pod start).
+  webserverSecretKey: ""
 airflowInit:
   enabled: true
   image:

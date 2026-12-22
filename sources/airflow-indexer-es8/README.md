@@ -1,5 +1,8 @@
 ## Releases
 
+### Version 0.2.17 - 22 December 2026
+- Make the webserver session signing key chart-managed so a rotated value is persistent (survives upgrades, releases recreation and fresh starts) - values.yaml: new `airflowSecrets.webserverSecretKey` (empty => env not set, Airflow generates a random key at pod start) - templates/airflow-secrets.yaml: the chart Secret gains a `webserver-secret-key` key when the value is set - templates/airflow-webserver-deployment.yaml: `AIRFLOW__WEBSERVER__SECRET_KEY` is now read from the chart Secret when the value is set; on 01prod it used to be a manual deployment patch pointing at an unmanaged 110-day-old secret, replaced by drift on each upgrade - Chart.yaml: version 0.2.16 -> 0.2.17 - README.md: 0.2.17 changelog entry. Refs [#311282](https://taskman.eionet.europa.eu/issues/311282)
+
 ### Version 0.2.16 - 18 December 2026
 - Open worker internet egress (443) for crawler tasks - templates/networkpolicy.yaml: the documented 443-anywhere ipBlock exception (0.0.0.0/0 except RFC1918) now also applies to the airflow-worker policy, same as headless-chrome-api (worker runs the crawler tasks directly); exception documented in the file header - Chart.yaml: version 0.2.15 -> 0.2.16 - README.md: 0.2.16 changelog entry. Note: 01prod cluster internet egress is currently down (headless-chrome-api, which already had this rule, also cannot reach the internet), so this is the network-policy half; the firewall/egress restore is a network-team item. Refs [#311198](https://taskman.eionet.europa.eu/issues/311198) [Silviu Panaite - [`0cdd77bc9`](https://github.com/eea/helm-charts/commit/0cdd77bc96a941efc82438ee58a564ca21d85e25)]
 
