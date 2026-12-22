@@ -2,6 +2,9 @@
 
 ## Releases
 
+### Version 1.121.0 - 22 December 2026
+- Automated release of [eeacms/marine-backend:6.1.7-6](https://github.com/eea/marine-backend/releases) [EEA Jenkins - [`388168102`](https://github.com/eea/helm-charts/commit/38816810241402af9cbb7e713bec6679e246f2f0)]
+
 ### Version 1.120.0 - 18 December 2026
 - Automated release of [eeacms/marine-backend:6.1.7-5](https://github.com/eea/marine-backend/releases) [EEA Jenkins - [`ff0f22b5d`](https://github.com/eea/helm-charts/commit/ff0f22b5d6c9fe26f52e9b077c3546845ae84d05)]
 
