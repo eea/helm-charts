@@ -42,6 +42,7 @@ database only holds the site and the tool settings.
 | postfix.mtpPassExistingSecret | string | "" | Pre-created Secret with the SMTP relay password (key MTP_PASS), preferred over postfix.mtpPass |
 | postfix.networkPolicy.relayEgressCidr | string | 0.0.0.0/0 | Destination range allowed for outbound SMTP |
 | networkPolicy.enabled | bool | false | Plone only from the ingress controller, ZEO only from its clients |
+| egress.enabled | bool | false | Outgoing connections limited to DNS, ZEO, postfix, LDAPS, Graylog and HTTPS, per workload |
 
 ## Notes
 

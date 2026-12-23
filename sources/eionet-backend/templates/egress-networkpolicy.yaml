@@ -1,0 +1,74 @@
+{{- /*
+Outgoing-access allow-list, one policy per workload: anything not listed is
+refused, and a refused connection hangs until it times out. Off by default.
+postfix has its own policy (postfix.networkPolicy).
+*/}}
+{{- $eg := .Values.egress | default dict }}
+{{- if $eg.enabled }}
+{{- range $name, $comp := ($eg.components | default dict) }}
+{{- if $comp.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $.Release.Name }}-egress-{{ $name }}
+  labels:
+    {{- include "appl.labels" $ | nindent 4 }}
+    component: {{ $name }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "appl.selectorLabels" $ | nindent 6 }}
+      component: {{ $name }}
+  policyTypes:
+    - Egress
+  egress:
+    # DNS
+    - to:
+        {{- toYaml $eg.dns | nindent 8 }}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    {{- if $comp.zeo }}
+    # ZEO server
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "appl.selectorLabels" $ | nindent 14 }}
+              component: zeo
+      ports:
+        - protocol: TCP
+          port: {{ $.Values.zeo.port }}
+    {{- end }}
+    {{- if $comp.postfix }}
+    # postfix
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postfix
+              app.kubernetes.io/instance: {{ $.Release.Name }}
+      ports:
+        - protocol: TCP
+          port: 25
+    {{- end }}
+    {{- range $ext := ($comp.external | default list) }}
+    {{- $e := get ($eg.external | default dict) $ext }}
+    {{- if not $e }}
+    {{- fail (printf "egress.components.%s references unknown external destination %q" $name $ext) }}
+    {{- end }}
+    # {{ $ext }}
+    - to:
+        - ipBlock:
+            cidr: {{ $e.cidr }}
+            {{- with $e.except }}
+            except:
+              {{- toYaml . | nindent 14 }}
+            {{- end }}
+      ports:
+        {{- toYaml $e.ports | nindent 8 }}
+    {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

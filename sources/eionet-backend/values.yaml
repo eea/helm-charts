@@ -218,6 +218,57 @@ networkPolicy:
   ingressControllerNamespace: kube-system
   ingressController: {}
 
+# Outgoing-access allow-list (off by default), one NetworkPolicy per workload:
+# anything not listed is refused. NetworkPolicy matches addresses, not host
+# names; set the cidr of an external destination to restrict it further.
+egress:
+  enabled: false
+  dns:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+  external:
+    # Eionet LDAP servers (LDAPS)
+    ldap:
+      cidr: 0.0.0.0/0
+      except:
+        - 169.254.169.254/32
+      ports:
+        - { protocol: TCP, port: 636 }
+    graylog:
+      cidr: 0.0.0.0/0
+      except:
+        - 169.254.169.254/32
+      ports:
+        - { protocol: UDP, port: 12201 }
+        - { protocol: TCP, port: 12201 }
+    # Entra ID (login.microsoftonline.com, graph.microsoft.com) and Sentry
+    https:
+      cidr: 0.0.0.0/0
+      except:
+        - 169.254.169.254/32
+      ports:
+        - { protocol: TCP, port: 443 }
+  components:
+    plone:
+      enabled: true
+      zeo: true
+      postfix: true
+      external: [ldap, graylog, https]
+    # The ZEO server opens no connections
+    zeo:
+      enabled: true
+    entrasync:
+      enabled: true
+      zeo: true
+      external: [graylog, https]
+    ldapdump:
+      enabled: true
+      external: [ldap, graylog]
+
 postfix:
   fullnameOverride: ''
   dryrun: true
