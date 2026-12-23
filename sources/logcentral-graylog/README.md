@@ -284,6 +284,9 @@ and back with `.../override/alive`.
 
 ## Releases
 
+### Version 1.1.1 - 23 December 2026
+- Add security hardening, update postfix [valentinab25 - [`9c9491d7b`](https://github.com/eea/helm-charts/commit/9c9491d7b9b290dad3adaa69b8c0a08a7e9c605f)]
+
 ### Version 1.1.0 - 22 December 2026
 - Upgrade versions, add netsecpols, hardening [valentinab25 - [`f78a0fe39`](https://github.com/eea/helm-charts/commit/f78a0fe393e2e840bf2a6353258a92520ad50102)]
 
