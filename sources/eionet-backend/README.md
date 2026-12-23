@@ -69,6 +69,9 @@ database only holds the site and the tool settings.
 
 ## Releases
 
+### Version 0.12.0 - 23 December 2026
+- Automated release of [eeacms/eionet-backend:6.1.7-2](https://github.com/eea/eionet-backend/releases) [EEA Jenkins - [`a31df4729`](https://github.com/eea/helm-charts/commit/a31df4729409a87e33b640b022d8aafb2975097f)]
+
 ### Version 0.11.0 - 22 December 2026
 - Automated release of [eeacms/eionet-backend:6.1.7-1](https://github.com/eea/eionet-backend/releases) [EEA Jenkins - [`e8d60cb0d`](https://github.com/eea/helm-charts/commit/e8d60cb0def43977699c0470c856b0110a3e8af3)]
 
