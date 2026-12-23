@@ -11,6 +11,11 @@ This chart deployes the Climate Advisory Board backend app
 
 ## Releases
 
+### Version 1.77.0 - 23 December 2026
+- Security: align with insitu-backend: refuse the common Plone/Zope admin paths (portal_modifier, portal_purgepolicy, portal_diff, portal_setup, acl_users, manage_*, control panels, maintenance, manage-* views, sentry, /admin) case-insensitively from a single server-snippet, before URI rewriting; Volto's /controlpanel route stays open
+- Security: refuse XML-RPC (ingress.blockXmlRpc, on by default); serve only the exact Google verification file; /admin basic auth always on (fail closed)
+- Upgrade postfix subchart 3.2.0 -> 3.3.2 (no service account token in the pod)
+
 ### Version 1.76.0 - 23 December 2026
 - Automated release of [eeacms/advisory-board-backend:6.1.7-5](https://github.com/eea/advisory-board-backend/releases) [EEA Jenkins - [`15db2dfad`](https://github.com/eea/helm-charts/commit/15db2dfaded39dabcd521b8ceea85578fa17503d)]
 

@@ -40,17 +40,31 @@ ingress:
     cert-manager.io/cluster-issuer: 01dev-eea-letsencrypt
   certificate: plone.eea.europa.eu-tls
   tls: enabled
+  # Path patterns (regex, matched case-insensitively against the decoded $uri,
+  # before URI rewriting) refused with 403 by nginx for the whole host, from a
+  # single server-snippet. Zope acquisition makes most of these reachable at
+  # any depth, e.g. /folder/page/portal_modifier/...
   blockedPaths:
-    - portal_modifier
-    # Same denylist as eea-website (www.eea.europa.eu): Zope management and
-    # setup tools, the root user folder, Sentry views.
-    - (^|/)portal_setup(/|$)
-    - (^|/)acl_users(/|$)
-    - (^|/)manage(_main|_workspace)?(/|$)
-    - (^|/)@@?sentry(/|$)
-    # Classic Plone UI and ZMI. Disabled on all environments until EEA agrees
-    # on a common way to expose it; remove this entry to open /admin again.
-    - ^/admin(/|$)
+    # Plone security fixes 20261110 (portal_modifier) and 20261215
+    # (portal_purgepolicy, portal_diff).
+    - '(portal_modifier|portal_purgepolicy|portal_diff)'
+    # Zope management and setup tools, the root user folder, classic control
+    # panels, maintenance views and Sentry views.
+    - '(^|/)(portal_setup|acl_users)(/|$)'
+    - '(^|/)manage(_[^/]*)?(/|$)'
+    # Classic control panels, with or without a separator (controlpanel,
+    # control-panel, control_panel). Volto's own /controlpanel route stays
+    # open; it only calls ++api++/@controlpanels, which needs authentication.
+    - '(^|/)(?!controlpanel(/|$))(@@)?[^/]*control[-_]?panel(/|$)'
+    - '(^|/)(@@)?maintenance(/|$)'
+    - '(^|/)(@@)?manage-[^/]+(/|$)'
+    - '(^|/)@{0,2}sentry(/|$)'
+    # Classic Plone UI and ZMI, matched like the /admin(.*) ingress path.
+    # Disabled on all environments until EEA agrees on a common way to expose
+    # it; remove this entry to open /admin again.
+    - '^/admin'
+  # Refuse requests with an XML body (XML-RPC) for the whole host.
+  blockXmlRpc: true
   # Refuse POST to the plone.restapi endpoints used for local (password)
   # accounts: @login (password login; GET stays open, Volto reads the Entra
   # login button from it), @users (registration) and reset-password. Local

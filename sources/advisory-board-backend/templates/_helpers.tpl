@@ -20,8 +20,9 @@
 {{- end }}
 
 {{- define "appl.blockSnippet" -}}
-{{- range .Values.ingress.blockedPaths -}}
-if ($uri ~ "{{ . }}") { return 403; }
+{{- range $i, $path := .Values.ingress.blockedPaths }}
+{{- if $i }}{{ "\n" }}{{ end -}}
+if ($uri ~* "{{ $path }}") { return 403; }
 {{- end }}
 {{- end }}
 
