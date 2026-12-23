@@ -10,6 +10,9 @@ This chart deployes the European Industrial Emissions Portal backend app
 
 ## Releases
 
+### Version 2.48.0 - 23 December 2026
+- Automated release of [eeacms/ied-backend:6.1.7-8](https://github.com/eea/ied-backend/releases) [EEA Jenkins - [`5da3d3155`](https://github.com/eea/helm-charts/commit/5da3d3155a992698903949792730a97bc04aa552)]
+
 ### Version 2.47.0 - 22 December 2026
 - Automated release of [eeacms/ied-backend:6.1.7-7](https://github.com/eea/ied-backend/releases) [EEA Jenkins - [`86057b122`](https://github.com/eea/helm-charts/commit/86057b122973d09b3b4c69d9b5a1833ca4e3338a)]
 
