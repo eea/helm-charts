@@ -128,6 +128,9 @@ Do not remove them before: without any value OpenSearch falls back to 85/90/95%.
 
 ## Releases
 
+### Version 4.0.1 - 23 December 2026
+- Add security hardening [valentinab25 - [`12e06b7db`](https://github.com/eea/helm-charts/commit/12e06b7dbb3b5e4862627d4e0578b03a70a60569)]
+
 ### Version 4.0.0 - 22 December 2026
 - Upgrade version, enable security, add netsecpol [valentinab25 - [`1f4841ffe`](https://github.com/eea/helm-charts/commit/1f4841ffe2cd5f14dbbeb2217e608f9e3dca0095)]
 
