@@ -1,5 +1,8 @@
 # Releases
 
+### Version 1.2.0 - 23 December 2026
+- Automated release of [eeacms/jenkins-master:2.596](https://github.com/eea/eea.docker.jenkins.master/releases) [EEA Jenkins - [`feb2df977`](https://github.com/eea/helm-charts/commit/feb2df9770e87d48b3258cbe806d517fe803e0c4)]
+
 ### Version 1.1.0 - 16 December 2026
 - Automated release of [eeacms/jenkins-master:2.595](https://github.com/eea/eea.docker.jenkins.master/releases) [EEA Jenkins - [`a7ccb85cc`](https://github.com/eea/helm-charts/commit/a7ccb85cc14aedc1a013095cb63136828335f237)]
 
