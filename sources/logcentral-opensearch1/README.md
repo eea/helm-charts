@@ -86,6 +86,20 @@ To re-create the security index from the files (e.g. admin password lost): run t
 `DISABLE_SECURITY_PLUGIN=true` (no authentication), delete the index `.opendistro_security`, and
 upgrade back. Same downtime as turning security on.
 
+## Pod security
+
+Master and data pods run as uid 1000 (non-root), without privilege escalation, capabilities or a
+service account token, with seccomp `RuntimeDefault` and a read-only root filesystem. OpenSearch
+writes to its data volume and to emptyDirs: `/tmp`, `logs` (GC log) and `config`. The `config-dir`
+init container copies the image's config directory there (OpenSearch creates `opensearch.keystore`
+in it at start); `opensearch.yml`, the security files and the certificates are mounted over it.
+When overriding `extraVolumes`, `extraVolumeMounts` or `extraInitContainers`, keep these.
+
+The `fsgroup-volume` init container, which ran as root to chown the data volume, is off
+(`persistence.enableInitChown: false`). Existing data already belongs to uid 1000, `fsGroup` sets it
+on volume types that support it, and nfs-client volumes are mode 0777. On another storage class
+whose new volumes are owned by root, turn it back on for the first start.
+
 ## Disk watermarks
 
 Set in `opensearch-master.extraEnvs` (only the master node uses them), defaults:

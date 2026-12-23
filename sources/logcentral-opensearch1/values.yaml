@@ -129,9 +129,63 @@ opensearch-master:
     enabled: true
     storageClass: ""
     size: 10Gi
-    # init container that fixes the data folder owner; pinned instead of busybox:latest
+    # No init container running as root to chown the data volume to uid 1000: fsGroup does it
+    # where the volume type supports it; nfs-client volumes are created with mode 0777, and
+    # existing data already belongs to uid 1000. Its image, if turned back on: pinned busybox.
+    enableInitChown: false
     image: busybox
     imageTag: "1.37.0"
+
+  # Hardening (both node groups): non-root uid 1000, no privilege escalation, no capabilities,
+  # RuntimeDefault seccomp, read-only root filesystem; no service account token (the opensearch
+  # chart's default). OpenSearch writes to its data volume and to these emptyDirs: /tmp, logs (GC
+  # log) and the config directory (it creates opensearch.keystore at start), which the init
+  # container "config-dir" fills from the image; the chart mounts opensearch.yml, the security
+  # files and the certificates over it. Keep all three when overriding these lists.
+  podSecurityContext:
+    fsGroup: 1000
+    runAsUser: 1000
+    runAsGroup: 1000
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    capabilities:
+      drop: ["ALL"]
+    runAsNonRoot: true
+    runAsUser: 1000
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+  extraVolumes:
+    - name: tmp
+      emptyDir:
+        sizeLimit: 1Gi
+    - name: logs
+      emptyDir:
+        sizeLimit: 2Gi          # GC logs: at most 32 x 64 MB
+    - name: config-dir
+      emptyDir:
+        sizeLimit: 64Mi
+  extraVolumeMounts:
+    - name: tmp
+      mountPath: /tmp
+    - name: logs
+      mountPath: /usr/share/opensearch/logs
+    - name: config-dir
+      mountPath: /usr/share/opensearch/config
+  # A string, so the image and securityContext come from the values above.
+  extraInitContainers: |
+    - name: config-dir
+      image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+      imagePullPolicy: "{{ .Values.image.pullPolicy }}"
+      command: ["sh", "-c", "cp -r /usr/share/opensearch/config/. /config-dir/"]
+      securityContext:
+        {{- toYaml .Values.securityContext | nindent 8 }}
+      resources:
+        {{- toYaml .Values.initResources | nindent 8 }}
+      volumeMounts:
+        - name: config-dir
+          mountPath: /config-dir
 
   maxUnavailable: 0
 
@@ -233,9 +287,63 @@ opensearch-data:
     enabled: true
     storageClass: ""
     size: 50Gi
-    # init container that fixes the data folder owner; pinned instead of busybox:latest
+    # No init container running as root to chown the data volume to uid 1000: fsGroup does it
+    # where the volume type supports it; nfs-client volumes are created with mode 0777, and
+    # existing data already belongs to uid 1000. Its image, if turned back on: pinned busybox.
+    enableInitChown: false
     image: busybox
     imageTag: "1.37.0"
+
+  # Hardening (both node groups): non-root uid 1000, no privilege escalation, no capabilities,
+  # RuntimeDefault seccomp, read-only root filesystem; no service account token (the opensearch
+  # chart's default). OpenSearch writes to its data volume and to these emptyDirs: /tmp, logs (GC
+  # log) and the config directory (it creates opensearch.keystore at start), which the init
+  # container "config-dir" fills from the image; the chart mounts opensearch.yml, the security
+  # files and the certificates over it. Keep all three when overriding these lists.
+  podSecurityContext:
+    fsGroup: 1000
+    runAsUser: 1000
+    runAsGroup: 1000
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    capabilities:
+      drop: ["ALL"]
+    runAsNonRoot: true
+    runAsUser: 1000
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+  extraVolumes:
+    - name: tmp
+      emptyDir:
+        sizeLimit: 1Gi
+    - name: logs
+      emptyDir:
+        sizeLimit: 2Gi          # GC logs: at most 32 x 64 MB
+    - name: config-dir
+      emptyDir:
+        sizeLimit: 64Mi
+  extraVolumeMounts:
+    - name: tmp
+      mountPath: /tmp
+    - name: logs
+      mountPath: /usr/share/opensearch/logs
+    - name: config-dir
+      mountPath: /usr/share/opensearch/config
+  # A string, so the image and securityContext come from the values above.
+  extraInitContainers: |
+    - name: config-dir
+      image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+      imagePullPolicy: "{{ .Values.image.pullPolicy }}"
+      command: ["sh", "-c", "cp -r /usr/share/opensearch/config/. /config-dir/"]
+      securityContext:
+        {{- toYaml .Values.securityContext | nindent 8 }}
+      resources:
+        {{- toYaml .Values.initResources | nindent 8 }}
+      volumeMounts:
+        - name: config-dir
+          mountPath: /config-dir
 
   maxUnavailable: 0
 
@@ -247,7 +355,7 @@ opensearch-data:
   ingress:
     enabled: false
     ingressClassName: "nginx"
-    annotations: []
+    annotations: {}
     path: /
     hosts:
       - opensearch.01dev.eea.europa.eu
