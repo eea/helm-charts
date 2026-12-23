@@ -422,6 +422,9 @@ between the two files.
 
 ## Releases
 
+### Version 1.3.2 - 23 December 2026
+- Automated release of [eeacms/reportek-cdr:6.4-4](https://github.com/eea/eea.docker.reportek.cdr-instance/releases) [EEA Jenkins - [`f01a4ba96`](https://github.com/eea/helm-charts/commit/f01a4ba96c16139062a869a027f074b3b6c7e40f)]
+
 ### Version 1.3.1 - 22 December 2026
 - valkey.auth: a new password (or another existingSecret / key) restarts Valkey and the Zope instances together (checksum/valkey-auth on both pod templates); before, neither restarted, and a Zope restart alone left it with the new password while Valkey kept the old one [Olimpiu Rob - [`6726d60ee`](https://github.com/eea/helm-charts/commit/6726d60ee7349ad8b58598caaaeb98b049e44b77)]
 
