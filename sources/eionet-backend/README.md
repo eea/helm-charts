@@ -70,6 +70,9 @@ database only holds the site and the tool settings.
 
 ## Releases
 
+### Version 0.13.0 - 23 December 2026
+- Optional egress NetworkPolicies (egress.enabled, off by default): outgoing connections of Plone, ZEO and the cron jobs limited to DNS, ZEO, postfix, LDAPS, Graylog and HTTPS [Dobricean Ioan Dorian - [`88b07d38e`](https://github.com/eea/helm-charts/commit/88b07d38e287138e7c36ff77198c1a9074efb7ba)]
+
 ### Version 0.12.0 - 23 December 2026
 - Automated release of [eeacms/eionet-backend:6.1.7-2](https://github.com/eea/eionet-backend/releases) [EEA Jenkins - [`a31df4729`](https://github.com/eea/helm-charts/commit/a31df4729409a87e33b640b022d8aafb2975097f)]
 
