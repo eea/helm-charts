@@ -44,10 +44,15 @@ spec:
         password-rotation: {{ . | toString | quote }}
         {{- end }}
     spec:
+      # No Kubernetes API access needed: no service account token in the pods.
+      automountServiceAccountToken: false
       securityContext:
-        runAsUser: 999
+        runAsUser: 999               # the image's mongodb user
         runAsGroup: 999
+        runAsNonRoot: true
         fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
       {{- with .Values.mongodb.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -76,6 +81,8 @@ spec:
           image: "{{ .Values.mongodb.image.repository }}:{{ .Values.mongodb.image.tag }}"
           imagePullPolicy: {{ .Values.mongodb.image.pullPolicy }}
           command: ["sh", "-c", "cp /secret/keyfile /keyfile/keyfile && chmod 0400 /keyfile/keyfile"]
+          securityContext:
+            {{- include "appl.containerSecurityContext" . | nindent 12 }}
           volumeMounts:
             - name: secret
               mountPath: /secret
@@ -91,6 +98,8 @@ spec:
             - --bind_ip_all
             - --keyFile=/keyfile/keyfile
             - --dbpath=/data/db
+          securityContext:
+            {{- include "appl.containerSecurityContext" . | nindent 12 }}
           env:
             # Not used by mongod; for "kubectl exec" admin shells and restores.
             - name: MONGO_ROOT_PASSWORD
@@ -123,11 +132,19 @@ spec:
               mountPath: /data/db
             - name: keyfile
               mountPath: /keyfile
+            # mongod's socket (and mongosh files of "kubectl exec" admin shells)
+            - name: tmp
+              mountPath: /tmp
         - name: rs-manager
           image: "{{ .Values.mongodb.image.repository }}:{{ .Values.mongodb.image.tag }}"
           imagePullPolicy: {{ .Values.mongodb.image.pullPolicy }}
           command: ["bash", "/scripts/rs-manager.sh"]
+          securityContext:
+            {{- include "appl.containerSecurityContext" . | nindent 12 }}
           env:
+            # mongosh keeps its history and logs under HOME; the root filesystem is read-only.
+            - name: HOME
+              value: /tmp
             - name: RS_NAME
               value: {{ .Values.mongodb.replicaSetName | quote }}
             - name: RS_MEMBERS
@@ -158,6 +175,8 @@ spec:
           volumeMounts:
             - name: scripts
               mountPath: /scripts
+            - name: rs-manager-tmp
+              mountPath: /tmp
       volumes:
         - name: secret
           secret:
@@ -171,6 +190,12 @@ spec:
         - name: scripts
           configMap:
             name: {{ $name }}
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: rs-manager-tmp
+          emptyDir:
+            sizeLimit: 64Mi
   volumeClaimTemplates:
     - metadata:
         name: data

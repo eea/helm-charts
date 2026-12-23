@@ -7,6 +7,10 @@ into the shared volume "logcentral-graylog-geoip" that every Graylog pod mounts 
 The volume always exists (the pods mount it whatever geoip.enabled says); it stays empty when off.
 Replaces the official chart's per-pod sidecar, which ignored SIGTERM and held every Graylog pod
 for its whole 300 s termination grace period.
+The job runs as uid 1100 (Graylog's), with a read-only root filesystem (/tmp is an emptyDir). The
+volume must be writable by that user: fsGroup is not applied on NFS, but nfs-client creates the
+directory with mode 0777. Files left by older chart versions, which ran it as root, are replaced
+(new file, then rename); the lock file has a new name because the old one is root's, mode 0600.
 */}}
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -45,14 +49,17 @@ data:
         "metadata" (dict "labels" (dict "app.kubernetes.io/name" (include "appl.name" .) "app.kubernetes.io/instance" .Release.Name "app.kubernetes.io/component" "geoip"))
         "spec" (dict
           "restartPolicy" "OnFailure"
+          "automountServiceAccountToken" false
+          "securityContext" (dict "runAsUser" 1100 "runAsGroup" 1100 "runAsNonRoot" true "fsGroup" 1100 "seccompProfile" (dict "type" "RuntimeDefault"))
           "containers" (list (dict
             "name" "geoipupdate"
             "image" .Values.geoip.image
+            "securityContext" (include "appl.containerSecurityContext" . | fromYaml)
             "envFrom" (list (dict "secretRef" (dict "name" "logcentral-graylog-maxmind")))
-            "env" (concat (list (dict "name" "GEOIPUPDATE_EDITION_IDS" "value" .Values.geoip.editionIds) (dict "name" "GEOIPUPDATE_VERBOSE" "value" "1")) (ternary (list (dict "name" "GEOIPUPDATE_PROXY" "value" .Values.proxy.url)) (list) (ne .Values.proxy.url "")))
+            "env" (concat (list (dict "name" "GEOIPUPDATE_EDITION_IDS" "value" .Values.geoip.editionIds) (dict "name" "GEOIPUPDATE_VERBOSE" "value" "1") (dict "name" "GEOIPUPDATE_LOCK_FILE" "value" "/usr/share/GeoIP/.geoipupdate-1100.lock")) (ternary (list (dict "name" "GEOIPUPDATE_PROXY" "value" .Values.proxy.url)) (list) (ne .Values.proxy.url "")))
             "resources" (dict "requests" (dict "cpu" "10m" "memory" "64Mi") "limits" (dict "memory" "256Mi"))
-            "volumeMounts" (list (dict "name" "geoip" "mountPath" "/usr/share/GeoIP"))))
-          "volumes" (list (dict "name" "geoip" "persistentVolumeClaim" (dict "claimName" "logcentral-graylog-geoip")))))) }}
+            "volumeMounts" (list (dict "name" "geoip" "mountPath" "/usr/share/GeoIP") (dict "name" "tmp" "mountPath" "/tmp"))))
+          "volumes" (list (dict "name" "geoip" "persistentVolumeClaim" (dict "claimName" "logcentral-graylog-geoip")) (dict "name" "tmp" "emptyDir" (dict "sizeLimit" "64Mi")))))) }}
 ---
 apiVersion: batch/v1
 kind: CronJob

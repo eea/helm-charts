@@ -210,6 +210,30 @@ mail relay; checked 2026-12-16), so:
   `GRAYLOG_HTTP_NON_PROXY_HOSTS: "localhost,127.0.0.1,*.svc,*.cluster.local,*.eea.europa.eu,*.eionet.europa.eu"`.
   whois uses TCP 43, which an HTTP proxy does not carry.
 
+## Pod security
+
+| Pod | User | Root filesystem | Writable | Service account token |
+|-----|------|-----------------|----------|-----------------------|
+| Graylog | 1100, non-root | read-only | data volume; emptyDirs `/tmp`, `/usr/share/graylog/plugins-merged` | not mounted (`graylog.serviceAccount.automount: false`) |
+| MongoDB (`mongodb`, `rs-manager`, `keyfile`) | 999, non-root | read-only | data volume; emptyDirs `/tmp`, `/keyfile` | not mounted |
+| GeoIP jobs | 1100, non-root | read-only | GeoIP volume; emptyDir `/tmp` | not mounted |
+| postfix / mailtrap | root (the images need it) | writable (they write their configuration at start) | | not mounted |
+
+All containers: no privilege escalation (except postfix), all capabilities dropped (Graylog keeps
+`NET_BIND_SERVICE`; postfix keeps only the ones it uses), seccomp `RuntimeDefault`, no host paths, no
+host network. The official chart's MongoDB operator service account and Role are not created
+(`graylog.mongodb.serviceAccount.create: false`). Postfix security comes from the postfix chart
+(>= 3.5.0): passwords in a Secret, NetworkPolicies (mailtrap: egress DNS only; relay: DNS and
+`mtpPort`); this chart only reduces mailtrap's capabilities (`postfix.mailtrap.securityContext`).
+The official chart's `helm test` pods have no securityContext (not configurable).
+
+When overriding `graylog.graylog.extraVolumes` / `extraVolumeMounts`, keep `tmp` and
+`plugins-merged`, or Graylog cannot start with the read-only root filesystem.
+
+The GeoIP jobs no longer run as root: the GeoIP volume must be writable by uid 1100 (nfs-client
+volumes are mode 0777). Files written by older versions are replaced; the lock file is
+`.geoipupdate-1100.lock`.
+
 ## GeoIP
 
 With `geoip.enabled` and the MaxMind account in `geoip.accountId` / `geoip.licenseKey` (the matomo

@@ -138,6 +138,13 @@ graylog:
   mongodb:
     communityResource:
       enabled: false
+    # The operator's service account and Role (read every Secret, delete pods); not used here.
+    serviceAccount:
+      create: false
+
+  # ---- Graylog server service account: Graylog needs no Kubernetes API access, so no token.
+  serviceAccount:
+    automount: false
 
   # ---- Graylog server
   graylog:
@@ -197,16 +204,35 @@ graylog:
         useSsl: "false"
         useTls: "false"
         webInterfaceUrl: ""
-    # ---- GeoLite2 databases (see geoip at the top of this file)
+    # ---- Security: the chart's defaults (uid 1100, non-root, no privilege escalation, all
+    # capabilities dropped but NET_BIND_SERVICE, RuntimeDefault seccomp) plus a read-only root
+    # filesystem. Graylog writes to its data volume and to the emptyDirs tmp and plugins below.
+    containerSecurityContext:
+      readOnlyRootFilesystem: true
+    initContainerSecurityContext:
+      readOnlyRootFilesystem: true
+    # ---- GeoLite2 databases (see geoip at the top of this file), and the writable directories
+    # for the read-only root filesystem: /tmp (JVM files, pid) and the plugin directory, which the
+    # image's entrypoint fills at every start (~80 MB). Keep all four when overriding these lists.
     extraVolumes:
       - name: geoip
         persistentVolumeClaim:
           claimName: logcentral-graylog-geoip
           readOnly: true
+      - name: tmp
+        emptyDir:
+          sizeLimit: 1Gi
+      - name: plugins-merged
+        emptyDir:
+          sizeLimit: 512Mi
     extraVolumeMounts:
       - name: geoip
         mountPath: /usr/share/graylog/geoip
         readOnly: true
+      - name: tmp
+        mountPath: /tmp
+      - name: plugins-merged
+        mountPath: /usr/share/graylog/plugins-merged
     # ---- Probes on /api/system/lbstatus: 200 ALIVE, 429 THROTTLED (journal over the threshold above),
     # 503 DEAD (shutting down / drained by hand).
     # Startup: ALIVE or THROTTLED, so a node restarting with a full journal is not killed.
@@ -297,3 +323,15 @@ postfix:
       memory: 256Mi
     limits:
       memory: 512Mi
+  # Security (postfix chart >= 3.5.0): passwords in a Secret, no service account token, seccomp
+  # RuntimeDefault, NetworkPolicies (mailtrap: egress DNS only; relay: DNS and mtpPort), and in
+  # relay mode only the capabilities postfix needs. Both images start as root and write their
+  # configuration at start: no non-root user, no read-only root filesystem.
+  # mailtrap (dryrun): the chart only blocks privilege escalation; also drop the capabilities it
+  # does not need (tested with eaudeweb/mailtrap:2.6: SMTP, local delivery).
+  mailtrap:
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: ["ALL"]
+        add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "KILL", "SETGID", "SETUID", "NET_BIND_SERVICE", "SYS_CHROOT"]

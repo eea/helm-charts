@@ -67,3 +67,15 @@ contains "graylog", else "<release>-graylog" (e.g. Service "<this>-svc").
 {{- printf "%s-graylog" .Release.Name | trunc 63 | trimSuffix "-" }}
 {{- end }}
 {{- end }}
+
+{{/*
+Container securityContext of the pods written by this chart (MongoDB, GeoIP): no privilege
+escalation, no capabilities, read-only root filesystem (writable paths are emptyDir or PVC volumes).
+The pod securityContext sets the user.
+*/}}
+{{- define "appl.containerSecurityContext" -}}
+allowPrivilegeEscalation: false
+readOnlyRootFilesystem: true
+capabilities:
+  drop: ["ALL"]
+{{- end }}
