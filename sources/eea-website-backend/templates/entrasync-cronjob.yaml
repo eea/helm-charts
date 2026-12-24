@@ -16,7 +16,7 @@ spec:
   failedJobsHistoryLimit: {{ .Values.cronjobs.entrasync.failedJobsHistoryLimit | default 3 }}
   jobTemplate:
     spec:
-      backoffLimit: {{ .Values.cronjobs.entrasync.backoffLimit | default 1 }}
+      backoffLimit: {{ .Values.cronjobs.entrasync.backoffLimit | default 3 }}
       activeDeadlineSeconds: {{ .Values.cronjobs.entrasync.activeDeadlineSeconds | default 2700 }}
       template:
         metadata:
@@ -34,11 +34,11 @@ spec:
           securityContext:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          restartPolicy: Never
+          restartPolicy: OnFailure
           dnsConfig:
             options:
               - name: attempts
-                value: "10"
+                value: "5"
               - name: timeout
                 value: "2"
               - name: single-request-reopen
