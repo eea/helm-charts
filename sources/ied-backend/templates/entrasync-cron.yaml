@@ -16,6 +16,7 @@ spec:
   failedJobsHistoryLimit: {{ .Values.entrasync.keepFailedPods }}
   jobTemplate:
     spec:
+      backoffLimit: {{ .Values.entrasync.backoffLimit | default 3 }}
       activeDeadlineSeconds: {{ .Values.entrasync.activeDeadlineSeconds }}
       template:
         metadata:
@@ -128,5 +129,12 @@ spec:
           tolerations:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          restartPolicy: Never
+          restartPolicy: OnFailure
+          dnsConfig:
+            options:
+              - name: attempts
+                value: "5"
+              - name: timeout
+                value: "2"
+              - name: single-request-reopen
 {{- end }}

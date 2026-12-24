@@ -15,6 +15,7 @@ spec:
   failedJobsHistoryLimit: {{ .Values.entrasync.keepFailedPods }}
   jobTemplate:
     spec:
+      backoffLimit: {{ .Values.entrasync.backoffLimit | default 3 }}
       activeDeadlineSeconds: {{ .Values.entrasync.activeDeadlineSeconds }}
       template:
         metadata:
@@ -132,5 +133,12 @@ spec:
           - name: {{ .Release.Name }}-storage
             persistentVolumeClaim:
               claimName: {{ .Values.zeoserver.storageName | default (printf "%s-storage-v2" .Release.Name) }}
-          restartPolicy: Never
+          restartPolicy: OnFailure
+          dnsConfig:
+            options:
+              - name: attempts
+                value: "5"
+              - name: timeout
+                value: "2"
+              - name: single-request-reopen
 {{- end }}
