@@ -100,7 +100,7 @@ spec:
           volumes:
           - name: data
             emptyDir:
-              sizeLimit: {{ .Values.cronjobs.zodbpack.dataSizeLimit | default "2Gi" }}
+              sizeLimit: {{ .Values.cronjobs.zodbpack.dataSizeLimit | default "4Gi" }}
           - name: tmp
             emptyDir:
               sizeLimit: {{ .Values.cronjobs.zodbpack.tmpSizeLimit | default "2Gi" }}
