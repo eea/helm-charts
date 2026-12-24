@@ -112,7 +112,7 @@ spec:
           volumes:
           - name: data
             emptyDir:
-              sizeLimit: {{ .Values.cronjobs.entrasync.dataSizeLimit | default "2Gi" }}
+              sizeLimit: {{ .Values.cronjobs.entrasync.dataSizeLimit | default "4Gi" }}
           - name: tmp
             emptyDir:
               sizeLimit: {{ .Values.cronjobs.entrasync.tmpSizeLimit | default "2Gi" }}
