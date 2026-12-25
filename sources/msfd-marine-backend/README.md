@@ -2,6 +2,9 @@
 
 ## Releases
 
+### Version 0.114.0 - 25 December 2026
+- Automated release of [eeacms/msfd-backend:6.1.7-7](https://github.com/eea/msfd-backend/releases) [EEA Jenkins - [`30852fd80`](https://github.com/eea/helm-charts/commit/30852fd80fabf9db9e5136c4dc604f297648d9bf)]
+
 ### Version 0.113.0 - 23 December 2026
 - Automated release of [eeacms/msfd-backend:6.1.7-6](https://github.com/eea/msfd-backend/releases) [EEA Jenkins - [`23667f00f`](https://github.com/eea/helm-charts/commit/23667f00f9af71166ee11e0c367c9f7420d843a2)]
 
