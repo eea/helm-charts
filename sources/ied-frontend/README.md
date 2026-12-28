@@ -10,6 +10,9 @@ This chart deployes the European Industrial Emissions Portal frontend app
 
 ## Releases
 
+### Version 1.50.1 - 28 December 2026
+- fix Varnish VCL stamping Cache-Control=no-cache on every miss, defeating cache [Claudia Ifrim - [`e2be67e2f`](https://github.com/eea/helm-charts/commit/e2be67e2fd16f0fd50b00f1a9fd0f5223a3ad537)]
+
 ### Version 1.50.0 - 16 December 2026
 - Return 404 for local login pages (fallback_login, register, passwordreset, change-password), like advisory-board [Dobricean Ioan Dorian - [`ccf02d9`](https://github.com/eea/helm-charts/commit/ccf02d9343a474ee067541a982047959b5db81e2)]
 
