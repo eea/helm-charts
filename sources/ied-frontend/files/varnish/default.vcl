@@ -343,7 +343,6 @@ sub vcl_backend_response {
     # Cache-Control header on the response at all
     if (!beresp.http.Cache-Control) {
          set beresp.ttl = <VARNISH_BERESP_TTL>;
-         set beresp.http.Cache-Control = "no-cache, max-age=0, must-revalidate";
     }
 
     # The object is not cacheable
