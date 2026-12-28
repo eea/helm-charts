@@ -890,6 +890,9 @@ schedule deadlines prevent a hung job from blocking future executions under
 
 ## Releases
 
+### Version 1.4.2 - 28 December 2026
+- Automated release of [eeacms/reportek-bdr:6.4-5](https://github.com/eea/eea.docker.reportek.bdr-instance/releases) [EEA Jenkins - [`4a5cee63f`](https://github.com/eea/helm-charts/commit/4a5cee63fadae2293941072f7adb9cd4f10fc307)]
+
 ### Version 1.4.1 - 22 December 2026
 - valkey.auth: a new password (or another existingSecret / key) restarts Valkey and the Zope instances together (checksum/valkey-auth on both pod templates); before, neither restarted, and a Zope restart alone left it with the new password while Valkey kept the old one [Olimpiu Rob - [`f6d79a7d1`](https://github.com/eea/helm-charts/commit/f6d79a7d16929e30f24885be4823933fb77848bd)]
 
