@@ -47,15 +47,36 @@ spec:
             - name: DB_NAME
               value: "{{ .Values.db.name }}"
             - name: DB_PASSWORD
+              {{- if .Values.credentials.existingSecret }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.credentials.existingSecret }}
+                  key: {{ .Values.credentials.keys.dbPass }}
+              {{- else }}
               value: "{{ .Values.db.pass }}"
+              {{- end }}
             - name: DB_USER
               value: "{{ .Values.db.user }}"
             - name: EMAIL_FROM
               value: "{{ .Values.matrix.emailFromName }} <{{ .Values.matrix.emailFromAddress }}>"
             - name: MXISD_AS_TOKEN
+              {{- if .Values.credentials.existingSecret }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.credentials.existingSecret }}
+                  key: {{ .Values.credentials.keys.mxisdAsToken }}
+              {{- else }}
               value: "{{ .Values.synapseMxisd_AStoken }}"
+              {{- end }}
             - name: MXISD_TOKEN
+              {{- if .Values.credentials.existingSecret }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.credentials.existingSecret }}
+                  key: {{ .Values.credentials.keys.mxisdHsToken }}
+              {{- else }}
               value: "{{ .Values.synapseMxisd_HStoken }}"
+              {{- end }}
             - name: POSTGRES_HOST
               value: db
             - name: PUBLIC_BASE_URL
@@ -75,7 +96,14 @@ spec:
             - name: TURN_SERVER_NAME
               value: "{{ .Values.turnRealm }}"
             - name: turnkey
+              {{- if .Values.credentials.existingSecret }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.credentials.existingSecret }}
+                  key: {{ .Values.credentials.keys.turnkey }}
+              {{- else }}
               value: "{{ .Values.turnkey }}"
+              {{- end }}
 
           ports:
             - name: http

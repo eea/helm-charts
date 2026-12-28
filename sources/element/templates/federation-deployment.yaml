@@ -39,7 +39,11 @@ spec:
           securityContext:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+          {{- if .Values.federation.image.digest }}
+          image: "{{ .Values.federation.image.repository }}:{{ .Values.federation.image.tag }}@{{ .Values.federation.image.digest }}"
+          {{- else }}
           image: "{{ .Values.federation.image.repository }}:{{ .Values.federation.image.tag }}"
+          {{- end }}
           imagePullPolicy: {{ .Values.federation.image.pullPolicy }}
           env:
             - name: TZ

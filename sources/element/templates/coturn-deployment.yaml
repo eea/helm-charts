@@ -57,6 +57,14 @@ spec:
           {{- end }}
           image: "{{ .Values.coturn.image.repository }}:{{ .Values.coturn.image.tag }}"
           imagePullPolicy: {{ .Values.coturn.image.pullPolicy }}
+          {{- if .Values.credentials.existingSecret }}
+          env:
+            - name: TURNKEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.credentials.existingSecret }}
+                  key: {{ .Values.credentials.keys.turnkey }}
+          {{- end }}
           args:
             - -n
             - --use-auth-secret
@@ -74,7 +82,13 @@ spec:
             - --user-quota=12
             - --total-quota=1200
             - --log-file=stdout
+            {{- if .Values.credentials.existingSecret }}
+            # The image entrypoint evals each arg, so $TURNKEY is expanded
+            # from the env above (sourced from the Secret) before exec.
+            - --static-auth-secret=$TURNKEY
+            {{- else }}
             - --static-auth-secret="{{ .Values.turnkey }}"
+            {{- end }}
             - --realm="{{ .Values.turnRealm }}"
           {{- if .Values.coturn.tls.enabled }}
             - --tls-listening=5349

@@ -84,4 +84,56 @@ The ports that must be accessed are:
 ### Notes
 * Starting with version 1.7, we are not using port 8448 for federation, but creating a redirect to the https of the matrix server. Documentation is available: https://github.com/matrix-org/synapse/blob/master/docs/federate.md
 
+## Credentials (v0.3.0+)
+
+All secrets (database passwords, TURN key, mxisd appservice tokens, LDAP
+bind password, MTP password) are read from one existing Kubernetes Secret
+in the release namespace when `credentials.existingSecret` is set. Nothing
+secret is rendered into pod env values or stored in Helm release values.
+
+Create the Secret once, before upgrading:
+
+```
+kubectl -n matrix-element create secret generic matrix-credentials \
+  --from-literal db-pass='...' \
+  --from-literal db-psqlpw='...' \
+  --from-literal turnkey='...' \
+  --from-literal mxisd-as-token='...' \
+  --from-literal mxisd-hs-token='...' \
+  --from-literal ldap-binddn-pass='...' \
+  --from-literal mtp-pass='...'
+```
+
+Then upgrade with:
+
+```
+helm upgrade element element-<version>.tgz \
+  --set credentials.existingSecret=matrix-credentials \
+  -f values.yaml   # without the individual secret values
+```
+
+Key mapping (change with `credentials.keys.*` if your Secret uses other names):
+
+| Secret key         | Used by                              |
+|--------------------|--------------------------------------|
+| `db-pass`          | synapse, mxisd, postgres             |
+| `db-psqlpw`        | postgres (superuser)                 |
+| `turnkey`          | coturn (`--static-auth-secret`), synapse |
+| `mxisd-as-token`   | synapse + mxisd (must match)         |
+| `mxisd-hs-token`   | synapse + mxisd (must match)         |
+| `ldap-binddn-pass` | mxisd LDAP login                     |
+| `mtp-pass`         | postfix MTP relay (postfix.mtpPassExistingSecret) |
+
+Rotation: `kubectl -n matrix-element patch secret matrix-credentials
+-p '{"data": {"<key-base64>": "<new-base64>"}}'` (or `kubectl create secret
+generic ... --dry-run=client -o yaml | kubectl apply -f -`), then roll the
+affected workloads (`kubectl -n matrix-element rollout restart
+deploy/matrix deploy/identity deploy/coturn statefulset/db`).
+
+Note: when `credentials.existingSecret` is empty, the individual values
+(`db.pass`, `db.psqlpw`, `turnkey`, ...) are rendered as plaintext env -
+dev fallback only. The chart defaults for `db.pass`/`db.psqlpw` are
+deliberately empty so such a deploy fails visibly instead of booting with a
+guessable password.
+
 

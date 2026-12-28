@@ -43,9 +43,23 @@ spec:
           imagePullPolicy: {{ .Values.identity.image.pullPolicy }}
           env:
             - name: HOMESERVER_MXISD_TOKEN
+              {{- if .Values.credentials.existingSecret }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.credentials.existingSecret }}
+                  key: {{ .Values.credentials.keys.mxisdHsToken }}
+              {{- else }}
               value: "{{ .Values.synapseMxisdHStoken }}"
+              {{- end }}
             - name: HOMESERVER_MXISD_AS_TOKEN
+              {{- if .Values.credentials.existingSecret }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.credentials.existingSecret }}
+                  key: {{ .Values.credentials.keys.mxisdAsToken }}
+              {{- else }}
               value: "{{ .Values.synapseMxisdAStoken }}"
+              {{- end }}
             - name: IDENTITY_EMAIL_FROM
               value: "{{ .Values.matrix.emailFromAddress }}"
             - name: IDENTITY_EMAIL_NAME
@@ -57,7 +71,14 @@ spec:
             - name: LDAP_BINDDN
               value: "{{ .Values.ldap.binddn }}"
             - name: LDAP_BINDDN_PASS
+              {{- if .Values.credentials.existingSecret }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.credentials.existingSecret }}
+                  key: {{ .Values.credentials.keys.ldapBinddnPass }}
+              {{- else }}
               value: "{{ .Values.ldap.binddnPass }}"
+              {{- end }}
             - name: LDAP_FILTER
               value: "{{ .Values.ldap.filter }}"
             - name: LDAP_HOST
@@ -73,7 +94,14 @@ spec:
             - name: POSTGRES_DBNAME
               value: "{{ .Values.db.name }}"
             - name: POSTGRES_DBPASS
+              {{- if .Values.credentials.existingSecret }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.credentials.existingSecret }}
+                  key: {{ .Values.credentials.keys.dbPass }}
+              {{- else }}
               value: "{{ .Values.db.pass }}"
+              {{- end }}
             - name: POSTGRES_DBUSER
               value: "{{ .Values.db.user }}"
             - name: SMTP_HOST

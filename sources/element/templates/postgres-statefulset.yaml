@@ -31,11 +31,25 @@ spec:
             - name: POSTGRES_USER
               value: postgres
             - name: POSTGRES_PASSWORD
+              {{- if .Values.credentials.existingSecret }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.credentials.existingSecret }}
+                  key: {{ .Values.credentials.keys.dbPsqlPw }}
+              {{- else }}
               value: "{{ .Values.db.psqlpw }}"
+              {{- end }}
             - name: POSTGRES_DBUSER
               value: "{{ .Values.db.user }}"
             - name: POSTGRES_DBPASS
+              {{- if .Values.credentials.existingSecret }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.credentials.existingSecret }}
+                  key: {{ .Values.credentials.keys.dbPass }}
+              {{- else }}
               value: "{{ .Values.db.pass }}"
+              {{- end }}
             - name: POSTGRES_DBNAME
               value: "{{ .Values.db.name }}"
             - name: POSTGRES_DBPARAMS

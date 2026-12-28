@@ -6,6 +6,30 @@ turnkey: ""
 turnRealm: "matrix-turn"
 cspExtraSource: ""
 
+# All stack credentials in one existing Kubernetes Secret in the release
+# namespace. When existingSecret is set, every credential below (db.pass,
+# db.psqlpw, turnkey, synapseMxisdHStoken, synapseMxisdAStoken,
+# ldap.binddnPass, postfix.mtpPass) is read from that Secret via
+# secretKeyRef and the individual values are ignored.
+# When empty (default), the individual values are rendered as plaintext
+# env as before - dev/fallback only, not for production.
+# Create it with:
+#   kubectl -n <ns> create secret generic matrix-credentials \
+#     --from-literal db-pass=... --from-literal db-psqlpw=... \
+#     --from-literal turnkey=... --from-literal mxisd-as-token=... \
+#     --from-literal mxisd-hs-token=... --from-literal ldap-binddn-pass=... \
+#     --from-literal mtp-pass=...
+credentials:
+  existingSecret: ""
+  keys:
+    dbPass: db-pass
+    dbPsqlPw: db-psqlpw
+    turnkey: turnkey
+    mxisdAsToken: mxisd-as-token
+    mxisdHsToken: mxisd-hs-token
+    ldapBinddnPass: ldap-binddn-pass
+    mtpPass: mtp-pass
+
 serviceAccount:
   create: true
   automount: false
@@ -95,7 +119,13 @@ coturn:
   # ephemeral range.
   relayPortMin: 0
   relayPortMax: 0
-  resources: {}
+  resources:
+    limits:
+      cpu: 1
+      memory: 1Gi
+    requests:
+      cpu: 100m
+      memory: 256Mi
   podAnnotations: {}
   podLabels: {}
   podSecurityContext: {}
@@ -103,7 +133,13 @@ coturn:
   nodeSelector: {}
   tolerations: []
   affinity: {}
-  livenessProbe: {}
+  livenessProbe:
+    tcpSocket:
+      port: 3478
+    initialDelaySeconds: 15
+    periodSeconds: 30
+    timeoutSeconds: 3
+    failureThreshold: 5
   readinessProbe: {}
   startupProbe: {}
 
@@ -116,6 +152,7 @@ db:
     limits:
       memory: 3Gi
     requests:
+      cpu: 250m
       memory: 2Gi
   podAnnotations: {}
   podLabels: {}
@@ -123,16 +160,32 @@ db:
   securityContext: {}
   nodeSelector: {}
   tolerations: []
-  affinity: {}
-  livenessProbe: {}
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: element
+          topologyKey: kubernetes.io/hostname
+  livenessProbe:
+    tcpSocket:
+      port: 5432
+    initialDelaySeconds: 15
+    periodSeconds: 20
+    timeoutSeconds: 3
   readinessProbe: {}
   startupProbe: {}
   storageClassName: ""
   storage: "15Gi"
   user: matrix
-  pass: matrix
+  # Set credentials.existingSecret (recommended) instead of a plaintext
+  # password. Empty on purpose: a fresh install without it should fail
+  # visibly rather than boot with a guessable default.
+  pass: ""
   name: matrix
-  psqlpw: REPLACEME
+  psqlpw: ""
   command: []
 
 element:
@@ -144,6 +197,7 @@ element:
     limits:
       memory: 64Mi
     requests:
+      cpu: 50m
       memory: 64Mi
   service:
     type: ClusterIP
@@ -157,9 +211,30 @@ element:
   securityContext: {}
   nodeSelector: {}
   tolerations: []
-  affinity: {}
-  livenessProbe: {}
-  readinessProbe: {}
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: element
+          topologyKey: kubernetes.io/hostname
+  livenessProbe:
+    httpGet:
+      path: /
+      port: http
+    initialDelaySeconds: 10
+    periodSeconds: 30
+    timeoutSeconds: 3
+    failureThreshold: 3
+  readinessProbe:
+    httpGet:
+      path: /
+      port: http
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 3
   startupProbe: {}
   serverName: "element.eea.europa.eu"
 
@@ -167,7 +242,10 @@ federation:
   image:
     pullPolicy: IfNotPresent
     repository: eeacms/matrix-federation
+    # "latest" drifts silently; pin a real tag, or keep the tag and set
+    # digest to the image ID digest (sha256:...) of what actually runs.
     tag: "latest"
+    digest: ""
   # Override /.well-known/matrix/server (single-line JSON string).
   # The image replaces its /tmp/server template with this content at boot,
   # so e.g. '{"m.server": "matrix.example.org:443"}' makes peers discover
@@ -179,6 +257,7 @@ federation:
     limits:
       memory: 64Mi
     requests:
+      cpu: 50m
       memory: 64Mi
   podAnnotations: {}
   podLabels: {}
@@ -186,7 +265,15 @@ federation:
   securityContext: {}
   nodeSelector: {}
   tolerations: []
-  affinity: {}
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: element
+          topologyKey: kubernetes.io/hostname
   livenessProbe:
     httpGet:
       path: /.well-known/matrix/server
@@ -206,6 +293,7 @@ identity:
     limits:
       memory: 1024Mi
     requests:
+      cpu: 100m
       memory: 512Mi
   serverName: "matrix-identity.eea.europa.eu"
   ingress:
@@ -218,7 +306,15 @@ identity:
   securityContext: {}
   nodeSelector: {}
   tolerations: []
-  affinity: {}
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: element
+          topologyKey: kubernetes.io/hostname
   livenessProbe:
     tcpSocket:
       port: 8090
@@ -243,6 +339,7 @@ matrix:
     limits:
       memory: 2Gi
     requests:
+      cpu: 200m
       memory: 2Gi
   ingress:
     annotations: {}
@@ -256,8 +353,24 @@ matrix:
   securityContext: {}
   nodeSelector: {}
   tolerations: []
-  affinity: {}
-  livenessProbe: {}
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: element
+          topologyKey: kubernetes.io/hostname
+  # tcpSocket until Synapse is upgraded (>=1.94 /_synapse/health is
+  # unreliable on 1.98); switch to httpGet /_synapse/health afterwards.
+  livenessProbe:
+    tcpSocket:
+      port: 8008
+    initialDelaySeconds: 30
+    periodSeconds: 30
+    timeoutSeconds: 3
+    failureThreshold: 5
   readinessProbe: {}
   startupProbe: {}
   data:
@@ -274,6 +387,8 @@ postfix:
   mtpRelay: ""
   mtpUser: ""
   mtpPass: ""
+  mtpPassExistingSecret: ""
+  mtpPassSecretKey: mtp-pass
   resources:
     limits:
       memory: 128Mi
