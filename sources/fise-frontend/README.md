@@ -10,6 +10,9 @@ This chart deployes the Forest Information System of Europe website frontend app
 
 ## Releases
 
+### Version 1.37.2 - 28 December 2026
+- fix Varnish VCL stamping Cache-Control=no-cache on every miss, defeating cache [Claudia Ifrim - [`c18629339`](https://github.com/eea/helm-charts/commit/c186293397a3f45cfcb7c018dd83264a4f1864fc)]
+
 ### Version 1.37.1 - 28 December 2026
 - improve fise-frontend: align security headers/CSP, clean up values.yaml [Claudia Ifrim - [`51e30305b`](https://github.com/eea/helm-charts/commit/51e30305b4a860649593bc648ead116efa5a57cd)]
 
