@@ -87,6 +87,10 @@ data:
             Require all granted
             <IfModule mod_headers.c>
                   RequestHeader set X-Forwarded-Script-Name "/notifications"
+                  # The site is served over HTTPS only (TLS ends at the ingress). The
+                  # Django apps take the scheme only from this header, and without
+                  # "https" their CSRF Origin check rejects every form POST
+                  RequestHeader set X-Forwarded-Scheme "https"
             </IfModule>
       </Location>
 
@@ -102,6 +106,10 @@ data:
             Require all granted
             <IfModule mod_headers.c>
                   RequestHeader set X-Forwarded-Script-Name "/registry"
+                  # The site is served over HTTPS only (TLS ends at the ingress). The
+                  # Django apps take the scheme only from this header, and without
+                  # "https" their CSRF Origin check rejects every form POST
+                  RequestHeader set X-Forwarded-Scheme "https"
             </IfModule>
       </Location>
 
