@@ -10,6 +10,9 @@ This chart deployes the Wise Marine frontend app
 
 ## Releases
 
+### Version 1.53.2 - 28 December 2026
+- fix Varnish VCL stamping Cache-Control=no-cache on every miss, defeating cache [Claudia Ifrim - [`2fe2782ff`](https://github.com/eea/helm-charts/commit/2fe2782ff5ec4fef484312d5e26b922f65094b9c)]
+
 ### Version 1.53.1 - 18 December 2026
 - Automated release of nginx:1.31.11 [EEA Jenkins - [`e1b34cc57`](https://github.com/eea/helm-charts/commit/e1b34cc5750878da0c22bc6b107d1d396b21b3da)]
 
