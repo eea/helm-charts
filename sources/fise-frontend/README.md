@@ -10,6 +10,9 @@ This chart deployes the Forest Information System of Europe website frontend app
 
 ## Releases
 
+### Version 1.37.1 - 28 December 2026
+- improve fise-frontend: align security headers/CSP, clean up values.yaml [Claudia Ifrim - [`51e30305b`](https://github.com/eea/helm-charts/commit/51e30305b4a860649593bc648ead116efa5a57cd)]
+
 ### Version 1.37.0 - 22 December 2026
 - Automated release of [eeacms/fise-frontend:5.6.0](https://github.com/eea/fise-frontend/releases) [EEA Jenkins - [`66d46d08f`](https://github.com/eea/helm-charts/commit/66d46d08f26ad732893f260cadcfe04da38e3150)]
 
