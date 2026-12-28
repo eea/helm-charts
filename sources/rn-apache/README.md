@@ -29,6 +29,9 @@ Network Policy:
 
 ## Releases
 
+### Version 0.4.3 - 28 December 2026
+- rn-apache: send X-Forwarded-Scheme https to the BDR registries [Olimpiu Rob - [`6db1f318f`](https://github.com/eea/helm-charts/commit/6db1f318f740e56e965ca958d35f05918671caa0)]
+
 ### Version 0.4.2 - 16 December 2026
 - Added securityHeaders true/false, default true [Olimpiu Rob - [`56d5c59a0`](https://github.com/eea/helm-charts/commit/56d5c59a0377cc6891e26a3035d01741967e75ba)]
 
