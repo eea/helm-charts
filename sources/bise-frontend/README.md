@@ -10,6 +10,9 @@ This chart deployes the BISE frontend app
 
 ## Releases
 
+### Version 2.29.4 - 28 December 2026
+- fix Varnish VCL stamping Cache-Control=no-cache on every miss, defeating cache [Claudia Ifrim - [`418acfd44`](https://github.com/eea/helm-charts/commit/418acfd440e7930a1ecf2610665cadf643a1fd75)]
+
 ### Version 2.29.3 - 16 December 2026
 - improve bise-frontend: restrict paths to VPN, rename ied- resources to bise- [Claudia Ifrim - [`0c0848a05`](https://github.com/eea/helm-charts/commit/0c0848a0501715adc4a75c3650bcde06010c3f12)]
 
