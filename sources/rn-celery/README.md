@@ -173,6 +173,9 @@ workers:
 
 ## Releases
 
+### Version 0.3.2 - 29 December 2026
+- rn-celery: ask forwardState for JSON [Olimpiu Rob - [`134f9e262`](https://github.com/eea/helm-charts/commit/134f9e2623cc50237aefc4904b8cc5ee961c29d1)]
+
 ### Version 0.3.1 - 29 December 2026
 - rn-celery: retry when Reportek answers with something that isn't its JSON [Olimpiu Rob - [`3cfe0f5d8`](https://github.com/eea/helm-charts/commit/3cfe0f5d8c445d188edfcadc44f27a1b48584e7a)]
 
