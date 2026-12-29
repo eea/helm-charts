@@ -206,7 +206,15 @@ def process_envelope(env):
         auth = get_auth(url)
         trigger_url = "{}/{}".format(url, Config.FWD_ENDPOINT)
 
-        response = requests.get(trigger_url, auth=auth, timeout=Config.TIMEOUT)
+        # Without this Accept header, forwardState's workitem handling
+        # (handle_wk_response) redirects to the envelope page instead of
+        # answering with JSON
+        response = requests.get(
+            trigger_url,
+            headers={"Accept": "application/json"},
+            auth=auth,
+            timeout=Config.TIMEOUT,
+        )
 
         if response.ok:
             info = json_reply(response)
