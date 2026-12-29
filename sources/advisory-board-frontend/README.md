@@ -11,6 +11,9 @@ This chart deployes the Climate Advisory Board frontend app
 
 ## Releases
 
+### Version 1.25.0 - 29 December 2026
+- Automated release of [eeacms/advisory-board-frontend:1.35.0](https://github.com/eea/advisory-board-frontend/releases) [EEA Jenkins - [`ab5f0adb2`](https://github.com/eea/helm-charts/commit/ab5f0adb25ec21b073d030a0877147b313d0edc7)]
+
 ### Version 1.24.0 - 16 December 2026
 - Security: return 404 for the local login and account pages (fallback_login, register, passwordreset, change-password), like eea-website
 
