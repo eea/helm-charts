@@ -4,6 +4,9 @@ A Helm chart for deploying the WISE Freshwater frontend application.
 
 ## Releases
 
+### Version 2.28.5 - 29 December 2026
+- Automated release of [eeacms/freshwater-frontend:2.45.0-beta.01](https://github.com/eea/freshwater-frontend/releases) [EEA Jenkins - [`04fc1e68a`](https://github.com/eea/helm-charts/commit/04fc1e68a13f1eceb57049ebeb2fd8aa0375f49d)]
+
 ### Version 2.28.4 - 28 December 2026
 - fix Varnish VCL stamping Cache-Control=no-cache on every miss, defeating cache [Claudia Ifrim - [`52789ce78`](https://github.com/eea/helm-charts/commit/52789ce781049ae6e2af777749793ae7b5ea9483)]
 
