@@ -59,6 +59,38 @@ class HTTPNotOKError(Exception):
     """Custom exception for non-200 HTTP responses."""
 
 
+def json_reply(response):
+    # type: (requests.Response) -> dict
+    """The JSON object a Reportek call answered with.
+
+    Anything else counts as a failed attempt and raises HTTPNotOKError, so
+    the task is retried: an empty body, or an HTML page from Zope or a proxy
+    in front of it, such as the login form a rejected login is redirected to
+    (the message then names the redirect).
+    """
+    try:
+        info = response.json()
+    except ValueError:  # requests' JSONDecodeError is a ValueError
+        info = None
+    if not isinstance(info, dict):
+        where = ""
+        if response.history:
+            where = " after a redirect from {}".format(
+                urlsplit(response.history[0].url or "").path or "?"
+            )
+        raise HTTPNotOKError(
+            "Unexpected answer from {}{}: HTTP {}, {}, {} bytes; "
+            "not a JSON object. Re-scheduling".format(
+                urlsplit(response.url or "").path,
+                where,
+                response.status_code,
+                response.headers.get("Content-Type", "no content type"),
+                len(response.content or b""),
+            )
+        )
+    return info
+
+
 def load_credentials():
     # type: () -> None
     """Load credentials from environment variables."""
@@ -196,11 +228,9 @@ def process_qa_result(env, payload):
         )
 
         if response.ok:
-            try:
-                info = response.json()
-                print("ForwardState response: {}".format(info))
-            except ValueError:
-                print("Response: {}".format(response.content))
+            # Not JSON (e.g. the login form): the result wasn't delivered
+            info = json_reply(response)
+            print("ForwardState response: {}".format(info))
         elif response.status_code == 404:
             print(
                 "Received: {}. Abandoning envelope: {}".format(

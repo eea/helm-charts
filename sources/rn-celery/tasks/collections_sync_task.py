@@ -52,6 +52,39 @@ class HTTPNotOKError(Exception):
     """Custom exception for non-200 HTTP responses."""
 
 
+def json_reply(response):
+    # type: (requests.Response) -> object
+    """The JSON a Reportek call answered with: sync_collection answers with a
+    list of results, or with an object holding an "error".
+
+    Anything else counts as a failed attempt and raises HTTPNotOKError, so
+    the task is retried: an empty body, or an HTML page from Zope or a proxy
+    in front of it, such as the login form a rejected login is redirected to
+    (the message then names the redirect).
+    """
+    try:
+        info = response.json()
+    except ValueError:  # requests' JSONDecodeError is a ValueError
+        info = None
+    if not isinstance(info, (list, dict)):
+        where = ""
+        if response.history:
+            where = " after a redirect from {}".format(
+                urlsplit(response.history[0].url or "").path or "?"
+            )
+        raise HTTPNotOKError(
+            "Unexpected answer from {}{}: HTTP {}, {}, {} bytes; "
+            "not a JSON list or object. Re-scheduling".format(
+                urlsplit(response.url or "").path,
+                where,
+                response.status_code,
+                response.headers.get("Content-Type", "no content type"),
+                len(response.content or b""),
+            )
+        )
+    return info
+
+
 def load_credentials():
     # type: () -> None
     """Load credentials from environment variables."""
@@ -185,7 +218,7 @@ def trigger_col_sync(data):
         )
 
         if response.ok:
-            info = response.json()
+            info = json_reply(response)
             print("Sync collection response: {}".format(info))
         else:
             print(
