@@ -10,6 +10,9 @@ This chart deployes the EEA Website Plone 6 backend app
 
 ## Releases
 
+### Version 1.108.0 - 30 December 2026
+- Automated release of [eeacms/eea-website-backend:6.1.7-9](https://github.com/eea/eea-website-backend/releases) [EEA Jenkins - [`a0855fe7e`](https://github.com/eea/helm-charts/commit/a0855fe7e7ef06d33de089598e60c7c8e2f495e8)]
+
 ### Version 1.107.0 - 25 December 2026
 - Automated release of [eeacms/eea-website-backend:6.1.7-8](https://github.com/eea/eea-website-backend/releases) [EEA Jenkins - [`cfafb9e27`](https://github.com/eea/helm-charts/commit/cfafb9e27a30fd2541de474d350a1de8c732d9ff)]
 
