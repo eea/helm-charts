@@ -890,6 +890,9 @@ schedule deadlines prevent a hung job from blocking future executions under
 
 ## Releases
 
+### Version 1.4.4 - 30 December 2026
+- Automated release of [eeacms/reportek-bdr:6.4-6](https://github.com/eea/eea.docker.reportek.bdr-instance/releases) [EEA Jenkins - [`07b6e9e42`](https://github.com/eea/helm-charts/commit/07b6e9e42747b29b036af172dcb7dad8d42bf071)]
+
 ### Version 1.4.3 - 28 December 2026
 - Updated rn-apache to 0.4.3 [Olimpiu Rob - [`18ca4a17a`](https://github.com/eea/helm-charts/commit/18ca4a17ae8c21b0ce45e00d3553afbd6a5b977d)]
 
