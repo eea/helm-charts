@@ -422,6 +422,9 @@ between the two files.
 
 ## Releases
 
+### Version 1.3.5 - 30 December 2026
+- Automated release of [eeacms/reportek-cdr:6.4-7](https://github.com/eea/eea.docker.reportek.cdr-instance/releases) [EEA Jenkins - [`6b39735f5`](https://github.com/eea/helm-charts/commit/6b39735f5d4189a64deda4de97fcfb6faa696cb0)]
+
 ### Version 1.3.4 - 30 December 2026
 - Automated release of [eeacms/reportek-cdr:6.4-6](https://github.com/eea/eea.docker.reportek.cdr-instance/releases) [EEA Jenkins - [`7e138d8e4`](https://github.com/eea/helm-charts/commit/7e138d8e4077bf9ec5c52c89177cc92a1563aacf)]
 
